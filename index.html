@@ -4,26 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="monetag" content="00193a97e6f18825591dfd455d6ac818">
-<title>شطرنج الدوك — Sharng El Dok</title>
+<title>ألعاب الدوك — Duke Games</title>
 <style>
   :root { color-scheme: dark; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
-         background:#0e1117; color:#e8e8ea; display:flex; min-height:100vh; align-items:center; justify-content:center; }
-  .card { max-width: 560px; padding: 32px 28px; text-align:center; }
-  h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: .5px; }
-  p  { color:#a9adb8; line-height: 1.7; margin: 0 0 22px; }
-  a.btn { display:inline-block; background:#c9a227; color:#141414; text-decoration:none;
-          font-weight:700; padding:14px 28px; border-radius:10px; font-size:17px; }
-  a.btn:hover { background:#e0b93a; }
-  .sub { margin-top:26px; font-size:13px; color:#6b7280; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; background:radial-gradient(circle at 50% 0,#1b2a3f,#0e1117 60%); color:#e8e8ea; min-height:100vh; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 36px 20px; text-align:center; }
+  h1 { font-size: 32px; margin: 0 0 6px; }
+  p.lead { color:#a9adb8; margin: 0 0 26px; line-height:1.7; }
+  .g { display:block; text-decoration:none; color:inherit; background:#ffffff0d; border:1px solid #ffffff1f; border-radius:18px; padding:22px 18px; margin:14px 0; transition:transform .15s, background .15s; }
+  .g:hover,.g:active { transform:translateY(-3px); background:#ffffff18; }
+  .g .ic { font-size:46px; display:block; margin-bottom:6px; }
+  .g b { font-size:22px; display:block; }
+  .g span.d { color:#a9adb8; font-size:14px; display:block; margin-top:4px; line-height:1.6; }
+  .g .go { display:inline-block; margin-top:12px; background:#c9a227; color:#141414; font-weight:700; padding:10px 26px; border-radius:10px; }
+  .sub { margin-top:28px; font-size:13px; color:#6b7280; }
+  .sub a { color:#9aa3b2; }
 </style>
 </head>
 <body>
-  <div class="card">
-    <h1>شطرنج الدوك</h1>
-    <p>لعبة شطرنج عربية ثلاثية الأبعاد — العب مجانًا من المتصفح.</p>
-    <a class="btn" href="/sharng-el-dok/play/">ابدأ اللعب</a>
-    <div class="sub">Grandmaster Chronicles · Sharng El Dok</div>
+  <div class="wrap">
+    <h1>🎮 ألعاب الدوك</h1>
+    <p class="lead">لعبتين مجانا من المتصفح. ضيفهم على الشاشة الرئيسية للموبايل وكأنهم تطبيق.</p>
+    <a class="g" href="/kotcheena/">
+      <span class="ic">🃏</span><b>كوتشينة الدوك</b>
+      <span class="d">بصرة ضد الكمبيوتر أو أونلاين أو مع صحابك. متجر، تحديات، بطولات.</span>
+      <span class="go">العب كوتشينة</span>
+    </a>
+    <a class="g" href="/sharng-el-dok/play/">
+      <span class="ic">♟️</span><b>شطرنج الدوك</b>
+      <span class="d">شطرنج عربي ثلاثي الأبعاد. أونلاين وضد الكمبيوتر.</span>
+      <span class="go">العب شطرنج</span>
+    </a>
+    <div class="sub"><a href="/sharng-el-dok/">تحميل تطبيق الشطرنج للأندرويد (APK)</a></div>
   </div>
 </body>
 </html>
