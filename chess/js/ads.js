@@ -1,6 +1,6 @@
 /* ads.js — Start.io on Android, Monetag in-page push on web.
  * Rules: never on the owner account (app AND web); no ads mid-game;
- * one interstitial after every finished match; no popups / page redirects;
+ * one interstitial after every 3rd finished match; no popups / page redirects;
  * rewarded only by choice.
  */
 (function () {
@@ -48,9 +48,18 @@
     paintAdBox();
   };
 
+  /* Cadence: every finished match is counted (persisted across sessions);
+   * only the 3rd, 6th, 9th... may show an interstitial. */
+  function matchNo() {
+    try { return parseInt(localStorage.getItem('gm_match_no') || '0', 10) || 0; } catch (e) { return 0; }
+  }
+
   /** Called by app.js exactly once per finished match (all modes). */
   window.__gmMatchEnded = function () {
+    var n = matchNo() + 1;
+    try { localStorage.setItem('gm_match_no', String(n)); } catch (e) {}
     if (!allowed) return;
+    if (n % 3 !== 0) return; // not a 3rd match: no ad
     if (matchAdTimer) { clearTimeout(matchAdTimer); matchAdTimer = null; }
     matchAdTimer = setTimeout(function () {
       matchAdTimer = null;
