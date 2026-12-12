@@ -1,0 +1,15 @@
+{
+  "loadingScreenType": "none",
+  "showLoadingText": false,
+  "sendAnalyticsEvents": false,
+  "debug": false,
+  "game": { "adaptToSafeArea": true },
+  "device": { "useBuiltInOrientationPopup": false, "supportedOrientations": ["portrait", "landscape"] },
+  "advertisement": {
+    "minimumDelayBetweenInterstitial": 60,
+    "interstitial": { "disable": false, "placementFallback": "level_completed", "autoShow": [] },
+    "rewarded": { "disable": true },
+    "banner": { "disable": true },
+    "advancedBanners": { "disable": true }
+  }
+}
