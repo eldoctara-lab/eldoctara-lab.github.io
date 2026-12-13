@@ -206,13 +206,18 @@ export function buildShop(opts) {
   legs.position.y = 0.6;
   keeper.add(torso, head, legs);
   keeper.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  keeper.position.set(counterX + side * 0.85, floorY, zc);
+  // off to one end of the counter: standing dead centre put the keeper straight behind the player's
+  // head in the doorway view, so nobody could see them from the street
+  keeper.position.set(counterX + side * 0.85, floorY, zc + halfW * 0.34);
   group.add(keeper);
 
   return {
     group,
     colliders,
     keeper,
+    // where a customer stands to browse the shelves, and which way they face
+    customer: { x: inX - side * 1.55, z: zc - halfW * 0.5, yaw: side > 0 ? Math.PI / 2 : -Math.PI / 2 },
+    tint,
     side,
     zc,
     door: { x: faceX - side * 0.9, z: zc },

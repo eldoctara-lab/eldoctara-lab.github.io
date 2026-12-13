@@ -144,16 +144,39 @@ const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBIL
 // capsule blob read as a mannequin and was half hidden by the counter anyway
 peds.onReady(() => {
   const krng = mulberry32(90210);
-  for (const shop of world.shops) {
-    if (!shop.keeper) continue;
+  // staff colours, deliberately away from the red the player and half the crowd wear, so a shopkeeper
+  // never merges into the person standing in the doorway
+  const UNIFORMS = [0x2b4a63, 0x1f5f5a, 0x5a4a7a, 0x8a6a20];
+  const recolor = (body, hex, part) => {
+    body.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) if (m && new RegExp(part, 'i').test(m.name || '')) m.color.setHex(hex);
+    });
+  };
+  world.shops.forEach((shop, i) => {
+    if (!shop.keeper) return;
+    const uniform = UNIFORMS[i % UNIFORMS.length];
     const body = peds.stand(krng);
-    if (!body) break;
-    body.position.copy(shop.keeper.position);
-    body.rotation.y = shop.side > 0 ? -Math.PI / 2 : Math.PI / 2;
-    shop.keeper.visible = false;
-    shop.group.add(body);
-    shop.keeperBody = body;
-  }
+    if (body) {
+      body.position.copy(shop.keeper.position);
+      body.rotation.y = shop.side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      recolor(body, uniform, 'shirt');
+      shop.keeper.visible = false;
+      shop.group.add(body);
+      shop.keeperBody = body;
+    }
+    // someone browsing the shelves, so a shop reads as open rather than empty
+    if (shop.customer) {
+      const shopper = peds.stand(krng);
+      if (shopper) {
+        shopper.position.set(shop.customer.x, 0, shop.customer.z);
+        shopper.rotation.y = shop.customer.yaw;
+        shop.group.add(shopper);
+        shop.shopperBody = shopper;
+      }
+    }
+  });
 });
 // the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
 // player that shops open
