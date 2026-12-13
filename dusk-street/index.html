@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#0b1020">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Dusk Street — 30 second slice</title>
+<meta name="screen-orientation" content="landscape">
+<title>Dusk Street</title>
 <style>
 :root {
   --ink: #eef3ff;
@@ -329,6 +330,150 @@ html, body {
   .stick { width: 120px; height: 120px; }
 }
 
+/* ---------- screens ---------- */
+.screen { position: absolute; inset: 0; display: none; z-index: 20; }
+.screen.on { display: grid; place-items: center; }
+
+.menu-screen {
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgba(40, 26, 44, 0.55), rgba(4, 6, 12, 0.92) 60%),
+    linear-gradient(180deg, rgba(4, 6, 12, 0.35), rgba(4, 6, 12, 0.9));
+  backdrop-filter: blur(2px);
+}
+.menu-inner {
+  width: min(760px, 88vw);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+.brand h1 {
+  margin: 0;
+  font-size: clamp(34px, 6vw, 62px);
+  line-height: 0.95;
+  letter-spacing: 0.04em;
+  font-weight: 800;
+  color: #fff;
+}
+.brand h1 span { display: block; color: var(--amber); }
+.tagline {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: rgba(238, 243, 255, 0.62);
+  max-width: 34ch;
+}
+.menu-actions { display: flex; flex-direction: column; gap: 10px; min-width: 200px; }
+.btn-primary {
+  padding: 14px 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 179, 92, 0.55);
+  background: linear-gradient(180deg, rgba(255, 190, 110, 0.98), rgba(232, 138, 45, 0.98));
+  color: #1e1308;
+  font: 800 14px/1 "Inter", system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.btn-ghost {
+  padding: 12px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 16, 26, 0.55);
+  color: var(--ink);
+  font: 600 12.5px/1 "Inter", system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.btn-ghost:active, .btn-primary:active { transform: scale(0.98); }
+.menu-foot {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(238, 243, 255, 0.4);
+  margin-top: 10px;
+}
+
+.panel-screen { background: rgba(4, 6, 12, 0.72); backdrop-filter: blur(6px); }
+.panel {
+  width: min(520px, 92vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 20px 22px 18px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(22, 28, 44, 0.96), rgba(10, 13, 22, 0.97));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.panel.small { width: min(360px, 88vw); text-align: center; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.panel h2 { margin: 0; font-size: 18px; letter-spacing: 0.08em; text-transform: uppercase; }
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.06); color: var(--ink);
+  font-size: 14px; cursor: pointer;
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.07); }
+.row label { font-size: 13px; color: rgba(238,243,255,0.8); }
+.seg { display: inline-flex; background: rgba(255,255,255,0.06); border-radius: 11px; padding: 3px; gap: 3px; }
+.seg button {
+  padding: 8px 12px; border-radius: 8px; border: 0; cursor: pointer;
+  background: transparent; color: rgba(238,243,255,0.6);
+  font: 600 11.5px/1 "Inter", system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.seg button.sel { background: rgba(255, 179, 92, 0.9); color: #20140a; }
+.panel-note { margin: 14px 0 0; font-size: 11.5px; line-height: 1.5; color: rgba(238,243,255,0.42); }
+.credits-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.7; color: rgba(238,243,255,0.7); }
+.credits-list b { color: #fff; }
+
+.loading-screen { background: #05070d; z-index: 40; }
+.load-inner { text-align: center; width: min(360px, 80vw); }
+.load-title { font-size: 22px; letter-spacing: 0.3em; font-weight: 800; color: #fff; margin-bottom: 16px; }
+.load-bar { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.load-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--amber), #ffd9a0); transition: width 0.18s ease; }
+.load-step { margin-top: 12px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(238,243,255,0.45); }
+
+.rotate-screen { background: #05070d; z-index: 45; }
+.rotate-inner { text-align: center; color: rgba(238,243,255,0.8); }
+.phone-ico { font-size: 54px; transform: rotate(90deg); display: inline-block; color: var(--amber); }
+.rotate-inner p { font-size: 13.5px; margin-top: 14px; }
+
+.pause-screen { background: rgba(4, 6, 12, 0.7); backdrop-filter: blur(5px); z-index: 30; }
+.pause-btn {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  top: max(14px, env(safe-area-inset-top));
+  width: 38px; height: 38px; border-radius: 11px;
+  border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(10,14,26,0.5); color: var(--ink);
+  font: 700 12px/1 "Inter", system-ui, sans-serif;
+  pointer-events: auto; cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+/* landscape-first layout */
+@media (orientation: landscape) {
+  .menu-inner { align-items: flex-end; }
+  .speedo { width: 104px; height: 104px; }
+  .stick { width: 116px; height: 116px; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .btns { bottom: max(96px, calc(env(safe-area-inset-bottom) + 96px)); }
+  .hint { top: max(10px, env(safe-area-inset-top)); font-size: 11px; }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .menu-inner { width: 92vw; }
+  .brand h1 { font-size: 30px; }
+  .tagline { font-size: 11.5px; }
+  .btn-primary { padding: 11px 18px; }
+  .btn-ghost { padding: 10px 16px; }
+  .panel { max-height: 94vh; padding: 14px 16px; }
+  .row { padding: 7px 0; }
+}
+
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }
@@ -338,6 +483,7 @@ html, body {
 <div id="app">
   <canvas id="view"></canvas>
 
+  <!-- ===== HUD ===== -->
   <div id="hud" class="hud">
     <div id="speedo" class="speedo">
       <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -353,8 +499,10 @@ html, body {
 
     <div id="prompt" class="prompt"><b>E</b> <span>Get in</span></div>
     <div id="hint" class="hint"></div>
+    <button id="pauseBtn" class="pause-btn" type="button" aria-label="Pause">II</button>
   </div>
 
+  <!-- ===== touch controls ===== -->
   <div id="touch" class="touch">
     <div id="stick" class="stick">
       <div class="stick-ring"></div>
@@ -368,22 +516,114 @@ html, body {
     <div id="lookZone" class="look-zone"></div>
   </div>
 
-  <div id="gate" class="gate">
-    <div class="gate-card">
-      <h1>DUSK STREET</h1>
-      <p>One street. One car. Thirty seconds to feel whether it drives right.</p>
-      <button id="startBtn" type="button">Tap to start</button>
-      <div class="gate-keys">
-        <span><b>W A S D</b> drive / walk</span>
-        <span><b>Shift</b> run</span>
-        <span><b>Space</b> brake</span>
-        <span><b>E</b> get in / out</span>
-        <span><b>Drag</b> look around</span>
+  <!-- ===== main menu ===== -->
+  <div id="menu" class="screen menu-screen">
+    <div class="menu-inner">
+      <div class="brand">
+        <h1>DUSK<span>STREET</span></h1>
+        <p class="tagline">A city at golden hour. One street to prove it.</p>
+      </div>
+      <div class="menu-actions">
+        <button id="playBtn" class="btn-primary" type="button">Play</button>
+        <button id="settingsBtn" class="btn-ghost" type="button">Settings</button>
+        <button id="creditsBtn" class="btn-ghost" type="button">Credits</button>
+      </div>
+      <div class="menu-foot">
+        <span id="menuVersion">v0.2 slice</span>
+        <span id="menuBest">—</span>
       </div>
     </div>
   </div>
 
-  <div id="loading" class="loading"><span>Building the street…</span></div>
+  <!-- ===== settings ===== -->
+  <div id="settings" class="screen panel-screen">
+    <div class="panel">
+      <header class="panel-head">
+        <h2>Settings</h2>
+        <button id="settingsClose" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </header>
+      <div class="row">
+        <label>Graphics</label>
+        <div class="seg" id="segQuality">
+          <button data-value="low" type="button">Low</button>
+          <button data-value="medium" type="button">Medium</button>
+          <button data-value="high" type="button">High</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Shadows</label>
+        <div class="seg" id="segShadows">
+          <button data-value="off" type="button">Off</button>
+          <button data-value="on" type="button">On</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Bloom</label>
+        <div class="seg" id="segBloom">
+          <button data-value="off" type="button">Off</button>
+          <button data-value="on" type="button">On</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Look speed</label>
+        <input id="lookRange" type="range" min="1" max="10" step="1" value="5">
+      </div>
+      <div class="row">
+        <label>Sound</label>
+        <div class="seg" id="segSound">
+          <button data-value="off" type="button">Off</button>
+          <button data-value="on" type="button">On</button>
+        </div>
+      </div>
+      <p class="panel-note">Lower the graphics if the street stutters. Bloom and shadows are the two expensive ones.</p>
+    </div>
+  </div>
+
+  <!-- ===== credits ===== -->
+  <div id="credits" class="screen panel-screen">
+    <div class="panel">
+      <header class="panel-head">
+        <h2>Credits</h2>
+        <button id="creditsClose" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </header>
+      <ul class="credits-list">
+        <li><b>three.js</b> — MIT licence. Rendering.</li>
+        <li><b>Street, car, city</b> — built in code for this prototype. No third-party models yet.</li>
+        <li><b>Character</b> — placeholder figure; a licensed rigged model is next.</li>
+        <li><b>Sound</b> — synthesised in the browser. No audio files.</li>
+      </ul>
+      <p class="panel-note">Every licence line for third-party assets will be listed here and in the README as they are added.</p>
+    </div>
+  </div>
+
+  <!-- ===== loading ===== -->
+  <div id="loading" class="screen loading-screen">
+    <div class="load-inner">
+      <div class="load-title">DUSK STREET</div>
+      <div class="load-bar"><i id="loadFill"></i></div>
+      <div id="loadStep" class="load-step">Waking the street…</div>
+    </div>
+  </div>
+
+  <!-- ===== rotate gate ===== -->
+  <div id="rotate" class="screen rotate-screen">
+    <div class="rotate-inner">
+      <div class="phone-ico">▭</div>
+      <p>Rotate your phone sideways to play.</p>
+    </div>
+  </div>
+
+  <!-- ===== pause ===== -->
+  <div id="pause" class="screen pause-screen">
+    <div class="panel small">
+      <h2>Paused</h2>
+      <div class="menu-actions">
+        <button id="resumeBtn" class="btn-primary" type="button">Resume</button>
+        <button id="pauseSettingsBtn" class="btn-ghost" type="button">Settings</button>
+        <button id="quitBtn" class="btn-ghost" type="button">Quit to menu</button>
+      </div>
+    </div>
+  </div>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -725,7 +965,7 @@ function buildWorld(scene, { mobile = false } = {}) {
   const sun = new THREE.DirectionalLight(0xffb078, 2.3);
   sun.position.copy(SUN_DIR).multiplyScalar(120);
   sun.castShadow = true;
-  const shadowSize = mobile ? 512 : 1536;
+  const shadowSize = mobile ? 1024 : 1536;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 260;
@@ -2033,7 +2273,7 @@ const FORCE_TOUCH = params.get('touch') === '1';
 
 const canvas = document.getElementById('view');
 const loadingEl = document.getElementById('loading');
-const gateEl = document.getElementById('gate');
+
 const hudEl = document.getElementById('hud');
 const touchEl = document.getElementById('touch');
 const promptEl = document.getElementById('prompt');
@@ -2307,7 +2547,110 @@ function stepFixed() {
   simulate(FIXED, c);
 }
 
-// ---------------- main loop ----------------
+// ---------------- screens, settings, flow ----------------
+const el = (id) => document.getElementById(id);
+const menuEl = el('menu'), settingsEl = el('settings'), creditsEl = el('credits');
+const loadEl = el('loading'), loadFill = el('loadFill'), loadStep = el('loadStep');
+const rotateEl = el('rotate'), pauseEl = el('pause');
+
+const DEFAULTS = { quality: 'medium', shadows: 'on', look: 5, sound: 'on' };
+const settings = Object.assign({}, DEFAULTS);
+try { Object.assign(settings, JSON.parse(localStorage.getItem('dusk-street-settings') || '{}')); } catch (err) { /* storage blocked */ }
+function saveSettings() { try { localStorage.setItem('dusk-street-settings', JSON.stringify(settings)); } catch (err) { /* ignore */ } }
+
+let lookScale = 0.0034;
+
+function applySettings() {
+  const q = settings.quality;
+  const cap = window.devicePixelRatio || 1;
+  renderer.setPixelRatio(q === 'low' ? 1 : q === 'medium' ? Math.min(cap, 1.5) : Math.min(cap, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  const shadows = settings.shadows === 'on' && q !== 'low';
+  renderer.shadowMap.enabled = shadows;
+  if (world.sun) world.sun.castShadow = shadows;
+  lookScale = 0.0034 * (0.6 + settings.look * 0.12);
+  if (sound.ready) sound.master.gain.value = settings.sound === 'on' ? 0.55 : 0;
+  syncSegs();
+}
+
+function syncSegs() {
+  for (const [id, key] of [['segQuality', 'quality'], ['segShadows', 'shadows'], ['segSound', 'sound']]) {
+    const box = el(id);
+    if (!box) continue;
+    for (const b of box.querySelectorAll('button')) {
+      b.classList.toggle('sel', b.dataset.value === String(settings[key]));
+    }
+  }
+  const lr = el('lookRange');
+  if (lr) lr.value = settings.look;
+}
+
+function show(elm, on) { if (elm) elm.classList.toggle('on', !!on); }
+
+let state = 'loading';
+function setState(next) {
+  state = next;
+  show(menuEl, next === 'menu');
+  show(pauseEl, next === 'paused');
+  hudEl.classList.toggle('live', next === 'playing');
+  touchEl.classList.toggle('live', next === 'playing' && isCoarse);
+  if (next === 'playing') {
+    if (!running) { running = true; clock.last = performance.now(); requestAnimationFrame(frame); }
+    if (!CAPTURE) sound.start();
+  } else {
+    running = false;
+  }
+}
+
+function startGame() {
+  if (checkOrientation()) return;
+  resetSim();
+  setState('playing');
+}
+
+function quitToMenu() {
+  running = false;
+  setState('menu');
+}
+
+function checkOrientation() {
+  const portrait = window.innerHeight > window.innerWidth;
+  const need = isCoarse && portrait;
+  show(rotateEl, need);
+  if (need && state === 'playing') setState('paused');
+  return need;
+}
+
+if (el('playBtn')) el('playBtn').addEventListener('click', startGame);
+if (el('settingsBtn')) el('settingsBtn').addEventListener('click', () => show(settingsEl, true));
+if (el('creditsBtn')) el('creditsBtn').addEventListener('click', () => show(creditsEl, true));
+if (el('settingsClose')) el('settingsClose').addEventListener('click', () => { show(settingsEl, false); saveSettings(); });
+if (el('creditsClose')) el('creditsClose').addEventListener('click', () => show(creditsEl, false));
+if (el('pauseBtn')) el('pauseBtn').addEventListener('click', () => { if (state === 'playing') setState('paused'); });
+if (el('resumeBtn')) el('resumeBtn').addEventListener('click', () => setState('playing'));
+if (el('pauseSettingsBtn')) el('pauseSettingsBtn').addEventListener('click', () => show(settingsEl, true));
+if (el('quitBtn')) el('quitBtn').addEventListener('click', quitToMenu);
+
+for (const [id, key] of [['segQuality', 'quality'], ['segShadows', 'shadows'], ['segSound', 'sound']]) {
+  const box = el(id);
+  if (!box) continue;
+  box.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    settings[key] = b.dataset.value;
+    applySettings(); saveSettings();
+  });
+}
+const lrEl = el('lookRange');
+if (lrEl) lrEl.addEventListener('input', () => { settings.look = +lrEl.value; applySettings(); saveSettings(); });
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  checkOrientation();
+});
+
 function frame(now) {
   if (!running) return;
   const dt = Math.min(0.05, (now - clock.last) / 1000 || 0.016);
@@ -2317,40 +2660,15 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-function start() {
-  if (running) return;
-  running = true;
-  gateEl.classList.add('gone');
-  hudEl.classList.add('live');
-  if (!CAPTURE) sound.start();
-  clock.last = performance.now();
-  requestAnimationFrame(frame);
-}
-
-document.getElementById('startBtn').addEventListener('click', start);
-window.addEventListener('keydown', (e) => {
-  if (!running && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE')) start();
-});
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
 // ---------------- capture hooks ----------------
 window.__ready = true;
 window.__resetSim = () => { resetSim(); };
 window.__capture = (startT, count, fps = 30) => {
   const dt = 1 / fps;
-  while (simTime < startT - 1e-6) {
-    const c = demoControls(simTime + dt);
-    simulate(dt, c);
-  }
+  while (simTime < startT - 1e-6) simulate(dt, demoControls(simTime + dt));
   const out = [];
   for (let i = 0; i < count; i++) {
-    const c = demoControls(simTime + dt);
-    simulate(dt, c);
+    simulate(dt, demoControls(simTime + dt));
     renderer.render(scene, camera);
     out.push(canvas.toDataURL('image/jpeg', 0.9));
   }
@@ -2359,38 +2677,38 @@ window.__capture = (startT, count, fps = 30) => {
 window.__shotAt = (t) => {
   resetSim();
   const dt = 1 / 30;
-  while (simTime < t - 1e-6) {
-    simulate(dt, demoControls(simTime + dt));
-  }
+  while (simTime < t - 1e-6) simulate(dt, demoControls(simTime + dt));
   renderer.render(scene, camera);
   return canvas.toDataURL('image/png');
 };
-window.__state = () => ({
-  mode, simTime, carSpeed: car.speed, carPos: car.pos.toArray(),
-  playerPos: player.pos.toArray(), camPos: camera.position.toArray(),
-});
-window.__dbg = () => ({
-  t: simTime, yaw: cameraRig.yaw, viewYaw: cameraRig.viewYaw, userYaw: cameraRig.userYaw,
-  pitch: cameraRig.pitch, pos: player.pos.toArray().map((n) => +n.toFixed(2)),
-  vel: player.vel.toArray().map((n) => +n.toFixed(2)), mv: moveVec.toArray().map((n) => +n.toFixed(2)),
-  mode,
-});
-window.__step = (n = 1) => {
-  for (let i = 0; i < n; i++) simulate(1 / 30, demoControls(simTime + 1 / 30));
-  return window.__dbg();
-};
+window.__state = () => ({ mode, state, simTime, carSpeed: car.speed, carPos: car.pos.toArray(), playerPos: player.pos.toArray(), camPos: camera.position.toArray() });
+window.__dbg = () => ({ t: simTime, yaw: cameraRig.yaw, viewYaw: cameraRig.viewYaw, userYaw: cameraRig.userYaw, pos: player.pos.toArray().map((n) => +n.toFixed(2)), vel: player.vel.toArray().map((n) => +n.toFixed(2)), mv: moveVec.toArray().map((n) => +n.toFixed(2)), mode });
+window.__step = (n = 1) => { for (let i = 0; i < n; i++) simulate(1 / 30, demoControls(simTime + 1 / 30)); return window.__dbg(); };
+window.__menu = () => ({ state, quality: settings.quality, shadows: settings.shadows, look: settings.look });
+
+// ---------------- boot ----------------
+applySettings();
+cameraRig.update(0.016, { player, car, colliders });
+renderer.render(scene, camera);
+
+let loadP = 0;
+const loadTimer = setInterval(() => {
+  loadP = Math.min(1, loadP + 0.22);
+  if (loadFill) loadFill.style.width = (loadP * 100).toFixed(0) + '%';
+  if (loadStep) loadStep.textContent = loadP < 0.45 ? 'Building the street…' : loadP < 0.8 ? 'Lighting the lamps…' : 'Ready.';
+  if (loadP >= 1) {
+    clearInterval(loadTimer);
+    show(loadEl, false);
+    if (CAPTURE) { setState('playing'); resetSim(); }
+    else { setState('menu'); checkOrientation(); if (params.get('panel') === 'settings') show(settingsEl, true); }
+  }
+}, 180);
 
 if (CAPTURE) {
+  show(loadEl, false);
   resetSim();
-  gateEl.classList.add('gone');
-  hudEl.classList.add('live');
-  loadingEl.classList.add('gone');
+  setState('playing');
   renderer.render(scene, camera);
-} else {
-  // build the first frame behind the gate so there is no white flash
-  cameraRig.update(0.016, { player, car, colliders });
-  renderer.render(scene, camera);
-  loadingEl.classList.add('gone');
 }
 
 </script>
