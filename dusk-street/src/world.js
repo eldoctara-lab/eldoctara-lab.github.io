@@ -180,10 +180,12 @@ export function buildWorld(scene, { mobile = false } = {}) {
   for (let z = -170; z < 170; z += 7) {
     dashParts.push({ geo: dashGeo, matrix: new THREE.Matrix4().makeTranslation(0, 0.012, z) });
   }
-  // crosswalk at the junction
+  // crosswalks: at the junction, and at the two places the crowd actually crosses the road
   const stripeGeo = new THREE.BoxGeometry(0.55, 0.012, 5.4);
-  for (let i = 0; i < 9; i++) {
-    dashParts.push({ geo: stripeGeo, matrix: new THREE.Matrix4().makeTranslation(-4.6 + i * 1.15, 0.012, -44) });
+  for (const crossZ of [-44, 16, 44]) {
+    for (let i = 0; i < 9; i++) {
+      dashParts.push({ geo: stripeGeo, matrix: new THREE.Matrix4().makeTranslation(-4.6 + i * 1.15, 0.012, crossZ) });
+    }
   }
   const paint = new THREE.Mesh(mergeGeoms(dashParts), paintMat);
   root.add(paint);
