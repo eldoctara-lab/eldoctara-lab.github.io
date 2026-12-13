@@ -308,7 +308,7 @@ function simulate(dt, c) {
   }
 
   world.update(dt, focus);
-  cameraRig.update(dt, { player, car, colliders, walls: world.colliders });
+  cameraRig.update(dt, { player, car, colliders, walls: world.colliders, indoor: inside });
   sound.update(dt, {
     mode,
     speed: mode === 'car' ? car.speed : player.speed,

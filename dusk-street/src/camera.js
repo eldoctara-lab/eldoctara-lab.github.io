@@ -53,7 +53,7 @@ export class CameraRig {
     this.lookIdle = 99;
   }
 
-  update(dt, { player, car, colliders, walls }) {
+  update(dt, { player, car, colliders, walls, indoor }) {
     this.lookIdle += dt;
     if (this.mode === 'car' && this.lookIdle > 2.4) {
       this.userYaw = damp(this.userYaw, 0, 1.5, dt);
@@ -75,9 +75,11 @@ export class CameraRig {
       dist = 6.5 + speed * 0.055;
       lambda = 8.5;
     } else {
-      target.copy(player.pos).add(new THREE.Vector3(0, 1.42, 0));
-      dist = 4.35;
-      lambda = 13;
+      // indoors the camera has to come in close: a 4 m room cannot hold a 4 m boom, and the wall test
+      // was pulling it all the way back to the doorway, so you looked at the shop through the door
+      target.copy(player.pos).add(new THREE.Vector3(0, indoor ? 1.30 : 1.42, 0));
+      dist = indoor ? 2.45 : 4.35;
+      lambda = indoor ? 16 : 13;
       // drift the camera behind the player once they have been walking a moment
       if (this.lookIdle > 1.2 && player.speed > 0.7) {
         let d = player.yaw - this.yaw;
