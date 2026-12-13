@@ -308,10 +308,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
         const signTex = makeShopSign(SHOP_NAME_LIST[bi % SHOP_NAME_LIST.length], '#' + new THREE.Color(tints[bi % tints.length]).getHexString());
         const sign = new THREE.Mesh(
           new THREE.PlaneGeometry(Math.min(w - 2.6, 6.2), 0.78),
-          new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, side: THREE.DoubleSide }),
+          new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, side: THREE.FrontSide }),
         );
         sign.position.set(faceX - side * 0.09, 4.18, zc);
-        sign.rotation.y = side * Math.PI / 2;
+        sign.rotation.y = -side * Math.PI / 2;
         buildingGroup.add(sign);
         const awW = Math.min(w - 2.2, 7.5);
         if (awW > 1.6) {
