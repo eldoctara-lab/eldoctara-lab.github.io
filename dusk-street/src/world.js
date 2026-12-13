@@ -498,6 +498,64 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const bushes = new THREE.Mesh(mergeGeoms(bushParts), new THREE.MeshStandardMaterial({ color: 0x35573c, roughness: 0.95 }));
   root.add(bushes);
 
+  // benches along both pavements, facing the road: somewhere to sit, and an anchor for the crowd
+  const benchParts = [];
+  const benchAt = (x, z, rot) => {
+    const base = new THREE.Matrix4().makeRotationY(rot).setPosition(x, 0.19, z);
+    const part = (w, h, d, ox, oy, oz) => benchParts.push({
+      geo: new THREE.BoxGeometry(w, h, d),
+      matrix: base.clone().multiply(new THREE.Matrix4().makeTranslation(ox, oy, oz)),
+    });
+    part(1.9, 0.08, 0.55, 0, 0.44, 0);      // seat
+    part(1.9, 0.42, 0.07, 0, 0.70, -0.26);  // back
+    part(0.09, 0.44, 0.5, -0.78, 0.22, 0);  // legs
+    part(0.09, 0.44, 0.5, 0.78, 0.22, 0);
+  };
+  for (let i = 0; i < 8; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    benchAt(side * (ROAD_HALF + 2.85), -64 + i * 17 + rng() * 5, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+  }
+  const benches = new THREE.Mesh(mergeGeoms(benchParts), new THREE.MeshStandardMaterial({ color: 0x2f3a33, roughness: 0.85, metalness: 0.1 }));
+  benches.castShadow = true;
+  benches.receiveShadow = true;
+  root.add(benches);
+
+  // newspaper boxes and a bus stop sign, small bright things at eye level that make the pavement read
+  // as a street rather than a corridor
+  const boxParts = [];
+  const boxColors = [0x8a2f2f, 0x2f5a8a, 0x8a6a20, 0x3d6b40];
+  for (let i = 0; i < 6; i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    const z = -40 + i * 15 + rng() * 4;
+    boxParts.push({
+      geo: new THREE.BoxGeometry(0.42, 0.85, 0.34),
+      matrix: new THREE.Matrix4().makeTranslation(side * (ROAD_HALF + 2.2), 0.6, z),
+      color: boxColors[i % boxColors.length],
+    });
+  }
+  const byColour = new Map();
+  for (const b of boxParts) {
+    if (!byColour.has(b.color)) byColour.set(b.color, []);
+    byColour.get(b.color).push({ geo: b.geo, matrix: b.matrix });
+  }
+  for (const [color, parts] of byColour) {
+    const mesh = new THREE.Mesh(mergeGeoms(parts), new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.15 }));
+    mesh.castShadow = true;
+    root.add(mesh);
+  }
+
+  // a bus stop: pole, and a lit panel so it is visible at dusk
+  const stopParts = [];
+  for (const side of [-1, 1]) {
+    const x = side * (ROAD_HALF + 2.6);
+    const z = side > 0 ? 22 : -34;
+    stopParts.push({ geo: new THREE.CylinderGeometry(0.06, 0.06, 2.9, 8), matrix: new THREE.Matrix4().makeTranslation(x, 1.55, z) });
+    stopParts.push({ geo: new THREE.BoxGeometry(0.9, 0.55, 0.06), matrix: new THREE.Matrix4().makeTranslation(x, 2.5, z) });
+  }
+  const stop = new THREE.Mesh(mergeGeoms(stopParts), new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.55, metalness: 0.5 }));
+  stop.castShadow = true;
+  root.add(stop);
+
   // traffic light at the junction
   const tl = new THREE.Group();
   const tlPole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 4.4, 8), new THREE.MeshStandardMaterial({ color: 0x22262c, metalness: 0.7, roughness: 0.5 }));
