@@ -1,16 +1,25 @@
-// People on the sidewalks. Mixamo rigs only: they are the ones that actually draw in this renderer.
-// Variety comes from three different bodies (Michelle, Xbot, the vanguard soldier), a per-person
-// colour tint, a height scale, two different walk clips and different walk speeds.
+// People on the sidewalks. Every body type carries its own walk clip, and heights are measured from the
+// model's own bounds, so different rigs (the Mixamo soldier, the Quaternius civilians) all end up the
+// same height standing on the same pavement. Borrowing one rig's clips onto another is what broke
+// Michelle (her bind pose inverted), so nothing is retargeted here any more.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { clone as cloneSkeleton } from '../vendor/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from '../vendor/addons/libs/meshopt_decoder.module.js';
 import { mulberry32 } from './util.js';
 
-// Only rigs that stand up straight with the borrowed clips are used. Xbot is Z-up (it rendered lying
-// on the pavement) and Michelle's bind pose inverts under the soldier's clips (head below feet), so
-// both are out until their retarget is fixed. Variety comes from tint, height, walk speed and phase.
-const MODELS = ['./assets/character.glb'];
-const CLIP_SRC = './assets/character.glb';
+// yaw is the model's own facing: Mixamo exports face -Z, the Quaternius people face +Z
+const MODELS = [
+  { url: './assets/character.glb', yaw: Math.PI },          // Mixamo vanguard soldier
+  { url: './assets/peds/casual-male.glb', yaw: 0 },
+  { url: './assets/peds/casual2-male.glb', yaw: 0 },
+  { url: './assets/peds/casual-bald.glb', yaw: 0 },
+  { url: './assets/peds/casual-female.glb', yaw: 0 },
+  { url: './assets/peds/casual3-female.glb', yaw: 0 },
+];
+
+// clothing is tinted per person; skin, face and hair are left alone
+const TINTABLE = /shirt|pants|belt|body|vanguard/i;
 
 const LANES = [
   { x: -9.0, dir: 1 },
@@ -49,66 +58,74 @@ function stripLights(root) {
   for (const l of lights) if (l.parent) l.parent.remove(l);
 }
 
+function pickWalk(animations) {
+  const walk = animations.find((a) => /(^|[|_ ])walk$/i.test(a.name)) || animations.find((a) => /walk/i.test(a.name) && !/carry/i.test(a.name));
+  if (!walk) return null;
+  const clip = walk.clone();
+  clip.tracks = clip.tracks.filter((t) => t.name.endsWith('.quaternion'));
+  return clip.tracks.length ? clip : null;
+}
+
 export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
   const rng = mulberry32(seed);
   const peds = [];
   const templates = [];
-  const clips = [];
   let done = 0;
-  const total = MODELS.length + 1;
-  const step = () => { done += 1; if (done >= total) fill(); };
+  const step = () => { done += 1; if (done >= MODELS.length) fill(); };
 
-  MODELS.forEach((url) => {
-    new GLTFLoader().load(url, (g) => {
-      stripLights(g.scene);
-      g.scene.rotation.y = Math.PI;
-      // Measure each template once from its own bones. Mixamo exports differ in internal units
-      // (Xbot carries a 0.01 scale on the rig, Michelle does not), and a Box3 over a skinned mesh
-      // reports the unskinned geometry, so the bones are the only honest ruler here.
-      const probe = new THREE.Group();
-      probe.add(g.scene);
-      probe.updateMatrixWorld(true);
-      let head = -Infinity;
-      let foot = Infinity;
-      const v = new THREE.Vector3();
-      g.scene.traverse((o) => {
-        if (!o.isBone) return;
-        o.getWorldPosition(v);
-        if (/Head$/i.test(o.name)) head = Math.max(head, v.y);
-        if (/Foot$/i.test(o.name)) foot = Math.min(foot, v.y);
-      });
-      const h = head > foot && Number.isFinite(foot) ? (head - foot) * 1.12 : 1.72;
-      templates.push({
-        name: url.split('/').pop().replace('.glb', ''), root: g.scene,
-        unit: 1.72 / h, minY: Number.isFinite(foot) ? foot : 0,
-      });
+  MODELS.forEach((spec, index) => {
+    const url = spec.url;
+    // the Quaternius people are EXT_meshopt_compression; without the decoder they load as nothing
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    loader.load(url, (g) => {
+      try {
+        stripLights(g.scene);
+        g.scene.rotation.y = spec.yaw;
+        // the model's own bounds are the only honest ruler across rigs: bones are named differently
+        // and skinned geometry reports its bind-pose box, which is what we want here
+        const box = new THREE.Box3().setFromObject(g.scene);
+        const size = box.getSize(new THREE.Vector3());
+        // The box is not a reliable height: the Quaternius models carry a root that makes their
+        // bind-pose box about 45% taller than the person, which shrank them to 1.1 m. Bones are the
+        // honest ruler, with a small allowance for the skull above the head bone.
+        g.scene.updateMatrixWorld(true);
+        const v = new THREE.Vector3();
+        let head = -Infinity;
+        let foot = Infinity;
+        g.scene.traverse((o) => {
+          if (!o.isBone) return;
+          o.getWorldPosition(v);
+          if (/head/i.test(o.name)) head = Math.max(head, v.y);
+          if (/foot|toe/i.test(o.name)) foot = Math.min(foot, v.y);
+        });
+        const boneH = head > foot && Number.isFinite(head) && Number.isFinite(foot) ? head - foot : 0;
+        const h = boneH > 0.2 ? boneH * 1.12 : (size.y > 0.2 && Number.isFinite(size.y) ? size.y : 1.72);
+        const walk = pickWalk(g.animations || []);
+        templates[index] = {
+          name: url.split('/').pop().replace('.glb', ''),
+          root: g.scene,
+          unit: 1.72 / h,
+          minY: Number.isFinite(foot) ? foot : (Number.isFinite(box.min.y) ? box.min.y : 0),
+          walk,
+        };
+      } catch (err) {
+        console.warn('ped template failed', url, err && err.message);
+      }
       step();
     }, undefined, () => step());
   });
 
-  new GLTFLoader().load(CLIP_SRC, (g) => {
-    const wanted = ['Walk', 'Idle', 'Run'];
-    for (const raw of g.animations) {
-      const hit = wanted.find((w) => new RegExp('^' + w + '$', 'i').test(raw.name));
-      if (!hit) continue;
-      const clip = raw.clone();
-      clip.tracks = clip.tracks.filter((t) => t.name.endsWith('.quaternion'));
-      if (clip.tracks.length) clips.push({ name: hit, clip });
-    }
-    step();
-  }, undefined, () => step());
-
   function fill() {
-    if (!templates.length || !clips.length) return;
-    const walk = clips.find((c) => c.name === 'Walk') || clips[0];
+    const usable = templates.filter((t) => t && t.walk);
+    if (!usable.length) return;
     for (let i = 0; i < count; i++) {
       const lane = LANES[i % LANES.length];
-      const tpl = templates[i % templates.length];
+      const tpl = usable[i % usable.length];
       const group = new THREE.Group();
       const body = cloneSkeleton(tpl.root);
 
-      // one tint per person, light enough that the texture still reads as clothing
-      const tint = new THREE.Color().setHSL(rng(), 0.12 + rng() * 0.22, 0.72 + rng() * 0.22);
+      const tint = new THREE.Color().setHSL(rng(), 0.25 + rng() * 0.45, 0.42 + rng() * 0.3);
       body.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true;
@@ -116,25 +133,20 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         const cloned = mats.map((m) => {
           const c = m.clone();
-          c.color = tint.clone();
+          if (c.color && TINTABLE.test(m.name || '')) c.color.copy(tint);
           return c;
         });
         o.material = Array.isArray(o.material) ? cloned : cloned[0];
       });
 
-      // Mixamo glTF exports stand on y=0 at scale 1, so the height comes from a plain uniform scale
-      // around the feet. Measuring a bounding box here was what made earlier versions giant: a skinned
-      // mesh reports its unskinned geometry, so the normaliser divided by almost zero.
-      const height = 0.93 + rng() * 0.16;
-      const unit = tpl.unit || 1;
-      body.scale.setScalar(unit * height);
-      body.position.y = -tpl.minY * unit * height;
+      const height = 0.94 + rng() * 0.14;
+      const k = tpl.unit * height;
+      body.scale.setScalar(k);
+      body.position.y = -tpl.minY * k;
       group.add(body);
 
-      // start most of the crowd within sight of the player's start so the street looks lived in,
-      // and put one person right beside the opening camera so the street reads as busy at a glance
-      // Start the crowd down the street from the opening camera: the sidewalk is off to the side of a
-      // camera looking straight down the road, so people have to be 15-40 m ahead to be in the shot.
+      // start the crowd down the street from the opening camera: the sidewalk sits off to the side of a
+      // camera looking straight down the road, so people have to be 15-40 m ahead to be in the shot
       const z = 36 - i * 6 + rng() * 4;
       group.position.set(lane.x, 0, z);
       group.rotation.y = lane.dir > 0 ? 0 : Math.PI;
@@ -145,14 +157,16 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
       group.add(shadow);
 
       const mixer = new THREE.AnimationMixer(body);
-      const action = mixer.clipAction(walk.clip);
+      const action = mixer.clipAction(tpl.walk);
       action.play();
-      action.timeScale = 0.95 + rng() * 0.4;
-      action.time = rng() * walk.clip.duration;
+      const speed = 1.0 + rng() * 0.85;
+      // keep the stride in step with the ground speed so nobody moonwalks
+      action.timeScale = (0.85 + rng() * 0.3) * (speed / 1.4);
+      action.time = rng() * tpl.walk.duration;
 
       peds.push({
         group, body, mixer, action, tpl: tpl.name, height: +(1.72 * height).toFixed(2),
-        speed: 1.0 + rng() * 0.85, dir: lane.dir, lane,
+        speed, dir: lane.dir, lane,
       });
     }
   }
@@ -171,13 +185,20 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
       tpl: p.tpl, h: p.height, x: +p.group.position.x.toFixed(1), z: +p.group.position.z.toFixed(1),
       dir: p.dir, running: p.action.isRunning(),
     })),
-    // test hooks: put a person in front of the player's car, and read their feet so a still frame
-    // can prove the legs are actually striding
+    // test hooks
     near(i = 0, dx = 1.8, dz = -6) {
       const p = peds[i];
       if (!p) return 'none';
       p.group.position.set(dx, 0, dz);
       return 'ok';
+    },
+    // one of every body type in a row, facing the camera, for a visual check of height and orientation
+    line(z = 42, gap = 2.6, x0 = -6.5) {
+      peds.forEach((p, i) => {
+        p.group.position.set(x0 + i * gap, 0, z);
+        p.group.rotation.y = Math.PI;
+      });
+      return peds.map((p) => ({ tpl: p.tpl, h: p.height, x: +p.group.position.x.toFixed(1) }));
     },
     advance(i = 0, dt = 0.25) {
       const p = peds[i];
@@ -188,18 +209,24 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
     info(i = 0) {
       const p = peds[i];
       if (!p) return 'none';
-      const out = { group: p.group.position.toArray().map((n) => +n.toFixed(2)), bodyScale: +p.body.scale.x.toFixed(3), bodyPos: p.body.position.toArray().map((n) => +n.toFixed(2)), meshes: [] };
+      const out = { tpl: p.tpl, group: p.group.position.toArray().map((n) => +n.toFixed(2)), bodyScale: +p.body.scale.x.toFixed(3), bodyPos: p.body.position.toArray().map((n) => +n.toFixed(2)), meshes: [] };
+      const box = new THREE.Box3().setFromObject(p.group);
+      out.box = { size: box.getSize(new THREE.Vector3()).toArray().map((n) => +n.toFixed(2)), min: box.min.toArray().map((n) => +n.toFixed(2)) };
+      const bv = new THREE.Vector3();
+      let headY = null; let footY = null;
       p.body.traverse((o) => {
-        if (!o.isMesh || out.meshes.length > 2) return;
+        if (!o.isBone) return;
+        o.getWorldPosition(bv);
+        if (/head/i.test(o.name)) headY = Math.max(headY === null ? -1e9 : headY, bv.y);
+        if (/foot|toe/i.test(o.name)) footY = Math.min(footY === null ? 1e9 : footY, bv.y);
+      });
+      out.headY = headY === null ? null : +headY.toFixed(2);
+      out.footY = footY === null ? null : +footY.toFixed(2);
+      p.body.traverse((o) => {
+        if (!o.isMesh || out.meshes.length > 3) return;
         const v = new THREE.Vector3();
         o.getWorldPosition(v);
-        out.meshes.push({
-          name: o.name, visible: o.visible, world: v.toArray().map((n) => +n.toFixed(2)),
-          scale: +o.getWorldScale(new THREE.Vector3()).x.toFixed(3),
-          mat: o.material && o.material.type, opacity: o.material && o.material.opacity,
-          transparent: o.material && o.material.transparent, side: o.material && o.material.side,
-          radius: o.geometry && o.geometry.boundingSphere ? +o.geometry.boundingSphere.radius.toFixed(2) : null,
-        });
+        out.meshes.push({ name: o.name, visible: o.visible, world: v.toArray().map((n) => +n.toFixed(2)), mat: o.material && o.material.type });
       });
       return out;
     },
@@ -208,10 +235,10 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
       if (!p) return 'none';
       const out = {};
       p.body.traverse((o) => {
-        if (/foot$/i.test(o.name)) {
+        if (/foot/i.test(o.name)) {
           const v = new THREE.Vector3();
           o.getWorldPosition(v);
-          out[o.name.replace(/^.*?([^:]*)$/, '$1')] = +(v.y - p.group.position.y).toFixed(3);
+          out[o.name] = +(v.y - p.group.position.y).toFixed(3);
         }
       });
       return out;

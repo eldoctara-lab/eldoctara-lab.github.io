@@ -137,7 +137,7 @@ loadFleet((models) => {
 const colliders = world.colliders.concat(carColliders);
 
 // people on the sidewalks + soft contact shadows so the car and the player sit on the road
-const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 4 : 7) });
+const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 5 : 8) });
 // the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
 // player that shops open
 const dropShop = world.shops.find((s) => s.side > 0) || world.shops[0] || null;
@@ -677,6 +677,7 @@ window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : playe
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
 window.__peds = () => ({ count: peds.count(), list: peds.debug() });
 window.__pedNear = (i = 0, dx = 1.8, dz = -6) => peds.near(i, dx, dz);
+window.__pedLine = (z = 42) => peds.line(z);
 window.__pedFeet = (i = 0) => peds.feet(i);
 window.__pedInfo = (i = 0) => peds.info(i);
 window.__pedAdvance = (i = 0, dt = 0.25) => peds.advance(i, dt);
