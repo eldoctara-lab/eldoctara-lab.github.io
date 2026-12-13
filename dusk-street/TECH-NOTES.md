@@ -95,3 +95,13 @@ Check: 7 consecutive cold loads came out identical (before: 1 in 4 bad); 3 conse
 ## Shop signboards
 Canvas-text signs (`makeShopSign` in util.js) are planes with `side: THREE.FrontSide` and `rotation.y = -side * Math.PI / 2`. With `DoubleSide` or the opposite sign, the text renders mirrored on one side of the street.
 One texture per shop: fine up to ~20 shops, but if the count grows, atlas the names into a single canvas.
+
+## Pedestrian model variety (work in progress, not shipped)
+The extra adults come from models.codelove.in (`/models/male-adult-0N.glb`, `female-adult-0N.glb`, 3ds Max Biped rigs, meshopt-compressed, no clips). They need `loader.setMeshoptDecoder(MeshoptDecoder)` from `vendor/addons/libs/meshopt_decoder.module.js`, otherwise the load fails with "setMeshoptDecoder must be called".
+Renaming the Mixamo walk clip onto Bip01 bones works mechanically (see the BIP_MAP idea in git history), but a plain rest-pose correction leaves the arms in a T-pose. A real retarget (per-bone world-space rest correction, or a Biped-authored walk clip) is still needed. Do not ship the naive version.
+
+## Parked cars
+`src/fleet.js` swaps the procedural parked cars for Kenney bodies (`assets/sedan|van|suv|truck.glb`, CC0). Height/length normalisation is `4.35 / max(size.z, size.x)`; keep it or cars come out at wildly different scales.
+
+## Capture-camera gotcha
+`__cam()` + `__camShot()` frames come back mostly white when the free camera sits low and close to the player car or the kerb: the composer draws only a slice of the canvas at that position. The gameplay capture path (`__shotAt`) is unaffected. For proof shots use the sidewalk camera at y≈0.85-1.75 aimed along the street, or just use `__shotAt`.
