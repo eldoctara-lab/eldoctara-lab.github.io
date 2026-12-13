@@ -197,9 +197,11 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
       for (const p of peds) {
         p.mixer.update(dt);
         if (p.crossing) {
-          // wait at the curb for a gap instead of stepping through a moving car
-          if (opts.carNear && opts.carNear(p.group.position.x, p.group.position.z, 6.5)) continue;
-          p.group.position.x += p.speed * 0.85 * dt * p.dir;
+          // step off the curb only into a gap: waiting anywhere on the pavement stalled them for most
+          // of the time, so the wait is only at the edge of the road itself
+          const atCurb = Math.abs(p.group.position.x) < 8.0;
+          if (atCurb && opts.carNear && opts.carNear(p.group.position.x, p.group.position.z, 5.0)) continue;
+          p.group.position.x += p.speed * 1.05 * dt * p.dir;
           if (p.group.position.x > 10.5) { p.group.position.x = 10.5; p.dir = -p.dir; p.group.rotation.y = Math.PI / 2; }
           if (p.group.position.x < -10.5) { p.group.position.x = -10.5; p.dir = -p.dir; p.group.rotation.y = -Math.PI / 2; }
           continue;
