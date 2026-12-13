@@ -44,6 +44,28 @@ function loadSedan(model) {
       root.position.z -= (box2.min.z + box2.max.z) / 2;
       root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
+      // The kit ships one matte atlas material for the whole car. Give the body a real paint layer so the
+      // sky and the street lamps reflect in it; wheels keep the flat material so the rubber stays matte.
+      const paintCache = new Map();
+      root.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const onWheel = /wheel/i.test(o.name) || (o.parent && /wheel/i.test(o.parent.name || ''));
+        if (onWheel || !o.material.map) return;
+        const key = o.material.map.uuid;
+        if (!paintCache.has(key)) {
+          paintCache.set(key, new THREE.MeshPhysicalMaterial({
+            map: o.material.map,
+            color: 0xffffff,
+            metalness: 0.5,
+            roughness: 0.28,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.14,
+            envMapIntensity: 1.7,
+          }));
+        }
+        o.material = paintCache.get(key);
+      });
+
       const wheels = [];
       const wheelNodes = [];
       root.traverse((o) => { if (/^wheel/i.test(o.name)) wheelNodes.push(o); });

@@ -29,3 +29,10 @@
   (street lamps, neon shopfronts, brake bars at emissiveIntensity 4.2).
 - Bloom is switched off with quality=low, since it costs a second full-screen chain on phones.
 - Tuning shortcut: `?bloom=<strength>,<radius>,<threshold>` overrides the pass for a single load.
+
+## Car paint reflections
+- The CC0 Kenney sedan ships one matte atlas material (`colormap`, metallicFactor 0) for body and wheels.
+  Metalness on the material is the only thing that makes the sky/lamps reflect, so the body meshes are
+  re-materialised to MeshPhysicalMaterial (metalness 0.5, roughness 0.28, clearcoat 1.0) keeping the
+  atlas as `map`; wheel meshes are skipped by name so the rubber stays matte.
+- `scene.environment` is a PMREM of the sky shader itself (world.js), so reflections cost no extra asset.
