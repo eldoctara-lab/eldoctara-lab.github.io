@@ -1,35 +1,60 @@
-// Traffic that actually drives: a few CC0 car bodies looping along the road in both directions,
-// so the street is not a still photo. They share the parked-car models from fleet.js.
+// Traffic that actually drives: CC0 car bodies from fleet.js looping along the road in both directions.
+// Bodies, paints, speeds and spacing all vary, so the street is not the same car passing twice.
 import { loadFleet, makeFleetCar } from './fleet.js';
+import { mulberry32 } from './util.js';
 
-const PAINTS = [0x2f4258, 0x6d2f2f, 0x2f5a45, 0x5a4a2f, 0x3a3a44];
+const PAINTS = [0x2f4258, 0x6d2f2f, 0x2f5a45, 0x5a4a2f, 0x3a3a44, 0x8a8f96, 0x1f2a3a, 0x6b6f76];
 
-export function spawnTraffic(scene, { count = 3 } = {}) {
+export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
+  const rng = mulberry32(seed);
   const cars = [];
   loadFleet((models) => {
     if (!models.length) return;
     for (let i = 0; i < count; i++) {
       const dir = i % 2 === 0 ? -1 : 1; // -1 drives away from the start point, +1 comes at the player
-      const lane = dir === -1 ? 3.1 : -3.1;
-      const body = makeFleetCar(models, i + 1, PAINTS[i % PAINTS.length]);
+      const lane = dir === -1 ? 3.0 + rng() * 0.4 : -3.0 - rng() * 0.4;
+      // a different body per car: sedan, van, SUV and truck all take a turn in the lane
+      const body = makeFleetCar(models, i, PAINTS[i % PAINTS.length]);
       if (!body) continue;
       body.rotation.y = dir === -1 ? 0 : Math.PI;
-      body.position.set(lane, 0, -110 + i * 85);
+      const spread = (i + rng() * 0.6) / count;
+      body.position.set(lane, 0, -150 + spread * 300);
       scene.add(body);
-      cars.push({ body, dir, speed: 8.5 + i * 2.2, lane });
+      cars.push({
+        body,
+        dir,
+        lane,
+        // buses and trucks should not outrun the sedans: keep a spread of speeds
+        speed: 7.5 + rng() * 6.5,
+      });
     }
   });
 
+  const WRAP = 155;
   return {
     update(dt) {
+      // keep a gap: a car that catches up to one ahead slows down instead of driving through it
       for (const c of cars) {
-        c.body.position.z += c.speed * dt * c.dir;
-        if (c.dir < 0 && c.body.position.z < -150) c.body.position.z = 150;
-        if (c.dir > 0 && c.body.position.z > 150) c.body.position.z = -150;
+        let gap = Infinity;
+        for (const o of cars) {
+          if (o === c || o.dir !== c.dir) continue;
+          const d = (o.body.position.z - c.body.position.z) * c.dir;
+          if (d > 0 && d < gap) gap = d;
+        }
+        const target = gap < 11 ? c.speed * 0.3 : c.speed;
+        c.current = c.current === undefined ? target : c.current + (target - c.current) * Math.min(1, dt * 2.5);
+        c.body.position.z += c.current * dt * c.dir;
+        if (c.dir < 0 && c.body.position.z < -WRAP) c.body.position.z = WRAP;
+        if (c.dir > 0 && c.body.position.z > WRAP) c.body.position.z = -WRAP;
       }
     },
-    place(i, z) { const c = cars[i]; if (!c) return null; c.body.position.z = z; return +z.toFixed(1); },
+    place(i, z) {
+      const c = cars[i];
+      if (!c) return null;
+      c.body.position.z = z;
+      return +z.toFixed(1);
+    },
     count: () => cars.length,
-    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: c.lane, dir: c.dir })),
+    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1) })),
   };
 }

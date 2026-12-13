@@ -2,6 +2,26 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp } from './util.js';
 
+// 2D segment/AABB entry test in the ground plane, padded by `pad`
+function segmentHit(ox, oz, dx, dz, c, pad = 0.25) {
+  let tmin = 0;
+  let tmax = 1;
+  const axes = [[ox, dx, c.minX - pad, c.maxX + pad], [oz, dz, c.minZ - pad, c.maxZ + pad]];
+  for (const [o, d, lo, hi] of axes) {
+    if (Math.abs(d) < 1e-6) {
+      if (o < lo || o > hi) return Infinity;
+      continue;
+    }
+    let t1 = (lo - o) / d;
+    let t2 = (hi - o) / d;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    tmin = Math.max(tmin, t1);
+    tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return Infinity;
+  }
+  return tmin;
+}
+
 export class CameraRig {
   constructor(camera) {
     this.camera = camera;
@@ -33,7 +53,7 @@ export class CameraRig {
     this.lookIdle = 99;
   }
 
-  update(dt, { player, car, colliders }) {
+  update(dt, { player, car, colliders, walls }) {
     this.lookIdle += dt;
     if (this.mode === 'car' && this.lookIdle > 2.4) {
       this.userYaw = damp(this.userYaw, 0, 1.5, dt);
@@ -81,12 +101,14 @@ export class CameraRig {
     const desired = this.tmpPos.copy(target).addScaledVector(dir, -dist);
     if (desired.y < 0.45) desired.y = 0.45;
 
-    if (colliders && colliders.length) {
-      // pull the camera in if it would end up inside a building
+    // Keep walls from being cut through. Testing only the camera's own position was not enough: standing
+    // inside a shop put the wall between the camera and the player and you saw straight through it.
+    const blockers = walls || colliders;
+    if (blockers && blockers.length) {
       const steps = 5;
       for (let i = 0; i < steps; i++) {
         let inside = false;
-        for (const c of colliders) {
+        for (const c of blockers) {
           if (desired.x > c.minX - 0.4 && desired.x < c.maxX + 0.4 && desired.z > c.minZ - 0.4 && desired.z < c.maxZ + 0.4) {
             inside = true;
             break;
@@ -94,6 +116,19 @@ export class CameraRig {
         }
         if (!inside) break;
         desired.lerp(target, 0.28);
+      }
+      const ox = target.x;
+      const oz = target.z;
+      const dx = desired.x - ox;
+      const dz = desired.z - oz;
+      let hit = Infinity;
+      for (const c of blockers) {
+        const t = segmentHit(ox, oz, dx, dz, c, 0.3);
+        if (t < hit) hit = t;
+      }
+      if (Number.isFinite(hit) && hit < 1) {
+        const t = Math.max(0.15, hit - 0.06);
+        desired.set(ox + dx * t, target.y + (desired.y - target.y) * t, oz + dz * t);
       }
     }
 

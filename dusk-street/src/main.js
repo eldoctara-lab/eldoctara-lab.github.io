@@ -145,7 +145,7 @@ const objective = createObjective(scene, document.getElementById('hud') || docum
   dropAt: dropShop ? dropShop.counter : null,
   dropLabel: 'Deliver it to the shop counter',
 });
-const traffic = spawnTraffic(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 2 : 3) });
+const traffic = spawnTraffic(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 4 : 7) });
 const shadowPlayer = makeContactShadow(1.5, 1.5, 0.45);
 const shadowCar = makeContactShadow(3.4, 6.2, 0.5);
 if (params.get('nofx') !== '1') scene.add(shadowPlayer, shadowCar);
@@ -268,7 +268,7 @@ function simulate(dt, c) {
   }
 
   world.update(dt, focus);
-  cameraRig.update(dt, { player, car, colliders });
+  cameraRig.update(dt, { player, car, colliders, walls: world.colliders });
   sound.update(dt, {
     mode,
     speed: mode === 'car' ? car.speed : player.speed,
