@@ -155,6 +155,41 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const paint = new THREE.Mesh(mergeGeoms(dashParts), paintMat);
   root.add(paint);
 
+  // road patches, manhole covers and a gutter line along the curb
+  const patchMat = new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.62, metalness: 0.1 });
+  const patchParts = [];
+  for (let i = 0; i < 26; i++) {
+    const pw = 0.7 + rng() * 2.2;
+    const pl = 0.9 + rng() * 3.6;
+    patchParts.push({
+      geo: new THREE.BoxGeometry(pw, 0.014, pl),
+      matrix: new THREE.Matrix4().makeTranslation((rng() - 0.5) * ROAD_HALF * 1.7, 0.008, -170 + rng() * 340),
+    });
+  }
+  const patch = new THREE.Mesh(mergeGeoms(patchParts), patchMat);
+  patch.receiveShadow = true;
+  root.add(patch);
+
+  const coverMat = new THREE.MeshStandardMaterial({ color: 0x2c3037, roughness: 0.45, metalness: 0.6 });
+  const coverParts = [];
+  for (let z = -150; z < 160; z += 42) {
+    const disc = new THREE.CylinderGeometry(0.42, 0.42, 0.03, 16);
+    coverParts.push({ geo: disc, matrix: new THREE.Matrix4().makeTranslation((z % 84 === 0 ? -1 : 1) * (1.6 + (z % 3)), 0.02, z) });
+  }
+  const covers = new THREE.Mesh(mergeGeoms(coverParts), coverMat);
+  covers.receiveShadow = true;
+  root.add(covers);
+
+  const gutterMat = new THREE.MeshStandardMaterial({ color: 0x171a1f, roughness: 0.7, metalness: 0.08 });
+  const gutterParts = [];
+  for (const side of [-1, 1]) {
+    gutterParts.push({
+      geo: new THREE.BoxGeometry(0.5, 0.016, 360),
+      matrix: new THREE.Matrix4().makeTranslation(side * (ROAD_HALF - 0.28), 0.009, 0),
+    });
+  }
+  root.add(new THREE.Mesh(mergeGeoms(gutterParts), gutterMat));
+
   // ---------------- junction props: traffic lights and signs ----------------
   const tlPoleParts = [];
   const tlHeadParts = [];

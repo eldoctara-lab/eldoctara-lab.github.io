@@ -109,11 +109,27 @@ export function makeConcrete() {
     ctx.fillStyle = `rgba(${v},${v + 1},${v + 4},${0.16 + rng() * 0.35})`;
     ctx.fillRect(rng() * size, rng() * size, 1 + rng() * 2, 1 + rng() * 2);
   }
-  ctx.strokeStyle = 'rgba(20,22,26,0.55)';
-  ctx.lineWidth = 2;
+  // paver joints both ways so the sidewalk reads as slabs, not a smooth strip
+  ctx.strokeStyle = 'rgba(18,20,24,0.62)';
+  ctx.lineWidth = 2.5;
   for (let i = 1; i < 4; i++) {
     const y = (size / 4) * i;
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(18,20,24,0.5)';
+  ctx.lineWidth = 2;
+  for (let i = 1; i < 2; i++) {
+    const x = (size / 2) * i;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke();
+  }
+  // damp stains and gum marks
+  for (let i = 0; i < 26; i++) {
+    const r = 4 + rng() * 22;
+    const g = ctx.createRadialGradient(rng() * size, rng() * size, 0, rng() * size, rng() * size, r);
+    g.addColorStop(0, 'rgba(26,28,33,0.35)');
+    g.addColorStop(1, 'rgba(26,28,33,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
   }
   return toTexture(c, { repeat: [2, 40] });
 }
