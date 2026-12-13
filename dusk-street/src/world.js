@@ -198,6 +198,9 @@ export function buildWorld(scene, { mobile = false } = {}) {
   }
 
   // ---------------- buildings ----------------
+  const awningParts = [[], [], []];
+  const acParts = [];
+  const AW_COLORS = [0xb23a3a, 0x2f6f5e, 0x8a5a1e];
   const variants = PALETTES.map((p, i) => makeFacade(900 + i * 37, p));
   const buildingGroup = new THREE.Group();
   root.add(buildingGroup);
@@ -247,6 +250,29 @@ export function buildWorld(scene, { mobile = false } = {}) {
         const shop = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.9, w - 1.2), shopMat);
         shop.position.set(x - side * (d / 2 + 0.16), 1.95, zc);
         buildingGroup.add(shop);
+
+        // awning over the shopfront, plus AC boxes on the facade above it
+        const faceX = x - side * (d / 2 + 0.16);
+        const awW = Math.min(w - 2.2, 7.5);
+        if (awW > 1.6) {
+          awningParts[bi % 3].push({
+            geo: new THREE.BoxGeometry(1.6, 0.14, awW),
+            matrix: new THREE.Matrix4().makeTranslation(faceX - side * 0.7, 3.45, zc),
+          });
+          awningParts[bi % 3].push({
+            geo: new THREE.BoxGeometry(0.08, 0.42, awW),
+            matrix: new THREE.Matrix4().makeTranslation(faceX - side * 1.45, 3.24, zc),
+          });
+        }
+        for (let a = 0; a < 2; a++) {
+          if (rng() < 0.45) continue;
+          const ay = 5.4 + rng() * 5.5;
+          const az = zc + (rng() - 0.5) * Math.max(1, w - 3);
+          acParts.push({
+            geo: new THREE.BoxGeometry(0.5, 0.5, 0.8),
+            matrix: new THREE.Matrix4().makeTranslation(faceX - side * 0.3, ay, az),
+          });
+        }
       }
 
       colliders.push({
@@ -257,6 +283,23 @@ export function buildWorld(scene, { mobile = false } = {}) {
       z += w + 0.8 + rng() * 2.4;
       bi++;
     }
+  }
+
+  for (let i = 0; i < awningParts.length; i++) {
+    if (!awningParts[i].length) continue;
+    const m = new THREE.Mesh(mergeGeoms(awningParts[i]), new THREE.MeshStandardMaterial({
+      color: AW_COLORS[i], roughness: 0.9, metalness: 0.02,
+    }));
+    m.castShadow = true;
+    m.receiveShadow = true;
+    buildingGroup.add(m);
+  }
+  if (acParts.length) {
+    const ac = new THREE.Mesh(mergeGeoms(acParts), new THREE.MeshStandardMaterial({
+      color: 0x9aa0a8, roughness: 0.65, metalness: 0.35,
+    }));
+    ac.castShadow = true;
+    buildingGroup.add(ac);
   }
 
   // skyline silhouette so the street does not end in nothing

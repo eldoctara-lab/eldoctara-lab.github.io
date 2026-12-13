@@ -27,14 +27,3 @@ Any static file server (ES modules do not load from file://):
 
 Everything is generated in code: no third-party models, textures or audio, so there is nothing to
 license beyond three.js itself (MIT, see vendor/).
-
-## Assets and licences
-
-- **three.js r180** — MIT (vendored in `vendor/`).
-- **Character models and mocap clips** — `assets/civilian.glb` and `assets/character.glb` come from
-  the three.js example assets (originally Mixamo characters: Michelle and the Soldier), taken from
-  the mrdoob/three.js repository. Mixamo assets are free to use in games; the copies here come from
-  that MIT-licensed repository.
-- **Street, car, city, UI** — built in code for this prototype. No third-party models or textures.
-- **Audio** — synthesised in the browser with WebAudio. No audio files.
-- **Sedan** — `assets/sedan.glb` from the CC0 "Car Kit" (Kenney), licence CC0 1.0, embedded in the file.
