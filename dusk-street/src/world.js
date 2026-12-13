@@ -528,6 +528,11 @@ export function buildWorld(scene, { mobile = false } = {}) {
   function sanitizeLights() {
     for (const l of allLights.concat(lampLights)) {
       if (!Number.isFinite(l.intensity)) l.intensity = l === sun ? 2.6 : l === hemi ? 0.8 : l === fill ? 0.45 : 0;
+      // A single frame with a negative dt used to drive a lamp's damped intensity to about -1e12.
+      // One absurd light value makes the whole lighting sum blow out, which is the white frame.
+      const cap = l === sun ? 6 : l === hemi ? 3 : l === fill ? 3 : 60;
+      if (l.intensity > cap) l.intensity = cap;
+      if (l.intensity < 0) l.intensity = 0;
       const p = l.position;
       if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) p.set(0, 8, 0);
       if (l.isSpotLight && l.target) {
@@ -553,7 +558,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
       light.position.copy(pick.p);
       light.position.y -= 0.35;
       const fade = clamp(1 - (Math.sqrt(pick.d) - 12) / 26, 0, 1);
-      light.intensity = damp(light.intensity, 26 * fade, 6, dt);
+      light.intensity = clamp(damp(light.intensity, 26 * fade, 6, Math.max(0, Math.min(dt, 0.1))), 0, 40);
     }
   }
 

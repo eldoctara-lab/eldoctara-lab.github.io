@@ -41,9 +41,10 @@ window.addEventListener('error', (e) => {
 const isCoarse = FORCE_TOUCH || window.matchMedia('(pointer: coarse)').matches;
 const MOBILE = isCoarse || Math.min(window.innerWidth, window.innerHeight) < 720;
 
+const AA = params.get('aa');
 const renderer = new THREE.WebGLRenderer({
   canvas,
-  antialias: !MOBILE,
+  antialias: AA === '1' ? true : AA === '0' ? false : !MOBILE,
   powerPreference: 'high-performance',
   preserveDrawingBuffer: CAPTURE,
 });
@@ -511,7 +512,9 @@ window.addEventListener('resize', () => {
 
 function frame(now) {
   if (!running) return;
-  const dt = Math.min(0.05, (now - clock.last) / 1000 || 0.016);
+  // never let a negative or absurd frame delta through: a negative dt makes damp() explode (a lamp
+  // light hit -1e12 that way and blew the whole frame out to white)
+  const dt = Math.max(0.001, Math.min(0.05, (now - clock.last) / 1000 || 0.016));
   clock.last = now;
   simulate(dt, input.poll(mode));
   renderFrame();
