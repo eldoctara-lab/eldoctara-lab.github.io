@@ -551,7 +551,7 @@ window.__camShot = () => {
   camera.fov = freeCam.fov;
   camera.updateProjectionMatrix();
   camera.lookAt(freeCam.t);
-  composer.render();
+  renderer.render(scene, camera);
   return document.getElementById('view').toDataURL('image/png');
 };
 window.__direct = () => {
