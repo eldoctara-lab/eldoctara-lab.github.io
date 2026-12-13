@@ -6,11 +6,13 @@ import { Player } from './player.js';
 import { CameraRig } from './camera.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
+import { spawnPeds, makeContactShadow } from './peds.js';
 import { clamp, damp } from './util.js';
 import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from '../vendor/addons/postprocessing/ShaderPass.js';
 
 const params = new URLSearchParams(location.search);
 const CAPTURE = params.get('capture') === '1';
@@ -59,6 +61,24 @@ const world = buildWorld(scene, { mobile: MOBILE });
 // Night lights bloom: lamps, neon shopfronts, head lamps and brake bars glow instead of reading as flat dots.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
+
+// A stray NaN/Inf pixel in the HDR buffer (a skinned vertex or a light blowing up for one frame)
+// used to smear the whole frame white once bloom blurred it. Clamp before bloom so it can never spread.
+const clampPass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uMax: { value: 10.0 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: [
+    'uniform sampler2D tDiffuse; uniform float uMax; varying vec2 vUv;',
+    'void main() {',
+    '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+    '  if (!(c.r <= uMax)) c.r = 0.0;',   // NaN and +Inf both fail this test
+    '  if (!(c.g <= uMax)) c.g = 0.0;',
+    '  if (!(c.b <= uMax)) c.b = 0.0;',
+    '  gl_FragColor = vec4(clamp(c, vec3(0.0), vec3(uMax)), 1.0);',
+    '}',
+  ].join('\n'),
+});
+composer.addPass(clampPass);
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.85, 0.40, 1.80);
 composer.addPass(bloomPass);
 const bp = params.get('bloom');
@@ -96,6 +116,12 @@ for (const [x, z, yaw, color] of parked) {
 }
 
 const colliders = world.colliders.concat(carColliders);
+
+// people on the sidewalks + soft contact shadows so the car and the player sit on the road
+const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 4 : 7) });
+const shadowPlayer = makeContactShadow(1.5, 1.5, 0.45);
+const shadowCar = makeContactShadow(3.4, 6.2, 0.5);
+if (params.get('nofx') !== '1') scene.add(shadowPlayer, shadowCar);
 const cameraRig = new CameraRig(camera);
 cameraRig.yaw = Math.PI;
 cameraRig.pitch = -0.10;
@@ -186,6 +212,11 @@ function simulate(dt, c) {
     player.update(dt, moveVec, c.run, local, true);
     car.update(dt, { throttle: 0, brake: 0, steer: 0, handbrake: false }, colliders);
   }
+
+  peds.update(dt);
+  shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);
+  shadowCar.position.set(car.pos.x, 0.02, car.pos.z);
+  shadowCar.rotation.y = car.yaw;
 
   const focus = mode === 'car' ? car.pos : player.pos;
   world.update(dt, focus);
@@ -321,6 +352,7 @@ try { Object.assign(settings, JSON.parse(localStorage.getItem('dusk-street-setti
 function saveSettings() { try { localStorage.setItem('dusk-street-settings', JSON.stringify(settings)); } catch (err) { /* ignore */ } }
 
 let lookScale = 0.0034;
+let shadowRes = 1024;
 
 function applySettings() {
   const q = settings.quality;
@@ -330,13 +362,16 @@ function applySettings() {
   bloomOn = q !== 'low';
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(window.innerWidth, window.innerHeight);
-  const shadows = settings.shadows === 'on' && q !== 'low';
+  const shadows = params.get('noshadow') !== '1' && settings.shadows === 'on' && q !== 'low';
   renderer.shadowMap.enabled = shadows;
   if (world.sun) {
     world.sun.castShadow = shadows;
     // shadow resolution follows the quality preset; resizing needs the old shadow map thrown away
     const want = q === 'high' ? 2048 : q === 'medium' ? 1024 : 512;
-    if (world.sun.shadow.mapSize.x !== want) {
+    // only touch the shadow map when the preset actually changes: reallocating it mid-boot could leave
+    // one frame (or a whole session) with a black shadow map, which reads as "the sun went out".
+    if (want !== shadowRes) {
+      shadowRes = want;
       world.sun.shadow.mapSize.set(want, want);
       if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
     }
@@ -444,6 +479,7 @@ window.__capture = (startT, count, fps = 30) => {
   for (let i = 0; i < count; i++) {
     simulate(dt, demoControls(simTime + dt));
     renderFrame();
+    renderFrame();
     out.push(canvas.toDataURL('image/jpeg', 0.9));
   }
   return out;
@@ -452,13 +488,51 @@ window.__shotAt = (t) => {
   resetSim();
   const dt = 1 / 30;
   while (simTime < t - 1e-6) simulate(dt, demoControls(simTime + dt));
+  // two renders: the first fills freshly allocated composer/shadow targets, the second is the frame
+  renderer.shadowMap.needsUpdate = true;
+  renderFrame();
   renderFrame();
   return canvas.toDataURL('image/png');
 };
 window.__state = () => ({ mode, state, simTime, carSpeed: car.speed, carPos: car.pos.toArray(), playerPos: player.pos.toArray(), camPos: camera.position.toArray() });
 window.__dbg = () => ({ t: simTime, yaw: cameraRig.yaw, viewYaw: cameraRig.viewYaw, userYaw: cameraRig.userYaw, pos: player.pos.toArray().map((n) => +n.toFixed(2)), vel: player.vel.toArray().map((n) => +n.toFixed(2)), mv: moveVec.toArray().map((n) => +n.toFixed(2)), mode });
 window.__step = (n = 1) => { for (let i = 0; i < n; i++) simulate(1 / 30, demoControls(simTime + 1 / 30)); return window.__dbg(); };
-window.__modelReady = () => player.modelReady === true;
+window.__modelReady = () => player.modelReady === true && (peds.count() > 0 || performance.now() > 12000);
+window.__diag = () => {
+  const read = () => {
+    const c = document.getElementById('view');
+    const t = document.createElement('canvas'); t.width = 48; t.height = 24;
+    const x = t.getContext('2d'); x.drawImage(c, 0, 0, 48, 24);
+    const d = x.getImageData(0, 0, 48, 24).data; let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += d[i];
+    return Math.round(s / (d.length / 4));
+  };
+  const hemi = world.root.children.find((o) => o.isHemisphereLight);
+  const base = read();
+  world.sun.visible = false; renderFrame(); const noSun = read(); world.sun.visible = true;
+  if (hemi) { hemi.visible = false; renderFrame(); } const noHemi = read(); if (hemi) hemi.visible = true;
+  const env = scene.environment; scene.environment = null; renderFrame(); const noEnv = read(); scene.environment = env;
+  renderFrame();
+  return { base, noSun, noHemi, noEnv, sunInScene: !!world.sun.parent, sunVis: world.sun.visible, hemi: !!hemi };
+};
+window.__fixSize = () => {
+  applySettings();
+  renderFrame();
+  return { w: window.innerWidth, h: window.innerHeight, pr: renderer.getPixelRatio() };
+};
+window.__gfx = () => ({
+  shadows: renderer.shadowMap.enabled,
+  sunCast: world.sun.castShadow,
+  sunIntensity: world.sun.intensity,
+  sunPos: world.sun.position.toArray().map((n) => +n.toFixed(1)),
+  shadowSize: world.sun.shadow.mapSize.toArray(),
+  hasShadowMap: !!world.sun.shadow.map,
+  exposure: renderer.toneMappingExposure,
+  bloom: [bloomPass.strength, bloomPass.radius, bloomPass.threshold],
+  env: !!scene.environment,
+  passes: composer.passes.length,
+});
+window.__peds = () => ({ count: peds.count(), list: peds.debug() });
 window.__carInfo = () => ({ proceduralVisible: car.model.proceduralBody ? car.model.proceduralBody.visible : null, wheels: car.model.wheels ? car.model.wheels.length : 0, sedan: !!car.model.sedan, children: car.group.children.length });
 window.__modelInfo = () => {
   if (!player.modelRoot) return { none: true };

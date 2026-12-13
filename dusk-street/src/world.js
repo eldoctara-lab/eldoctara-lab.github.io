@@ -67,7 +67,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
   scene.environmentIntensity = 0.55;
 
   // ---------------- lights ----------------
-  const hemi = new THREE.HemisphereLight(0x7494cc, 0x241a12, 0.8);
+  const hemi = new THREE.HemisphereLight(0x7494cc, 0x2e2a26, 0.8);
   root.add(hemi);
 
   // cool fill from the camera side so the backs of the car and the player read at dusk
@@ -78,7 +78,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const sun = new THREE.DirectionalLight(0xffb078, 2.6);
   sun.position.copy(SUN_DIR).multiplyScalar(120);
   sun.castShadow = true;
-  const shadowSize = mobile ? 1024 : 2048;
+  const shadowSize = 1024;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 260;
@@ -88,6 +88,8 @@ export function buildWorld(scene, { mobile = false } = {}) {
   sun.shadow.camera.bottom = -34;
   sun.shadow.bias = -0.0009;
   sun.shadow.normalBias = 0.025;
+  sun.shadow.autoUpdate = true;
+  sun.shadow.needsUpdate = true;
   root.add(sun);
   root.add(sun.target);
 

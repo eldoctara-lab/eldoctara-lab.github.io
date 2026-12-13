@@ -52,3 +52,19 @@
   shadow map at runtime needs the old map disposed and set to null or three keeps the old resolution.
 - Raising the sun much past 2.6 washes the glossy car paint with a warm specular from behind; 2.6 with
   hemi 0.8 / fill 0.45 keeps the contrast without the bloom-out.
+
+## Pedestrians and contact shadows
+- `src/peds.js` clones the rigged civilian with `SkeletonUtils.clone`, tints each clone's materials, normalises
+  height to 1.75 m, and plays the borrowed `Walk` clip (quaternion tracks only). They walk four sidewalk lanes
+  and wrap at z = ±130. Mobile gets 4, desktop 7.
+- `makeContactShadow` is a canvas radial-gradient plane under the car, the player and each ped: it grounds
+  things without another shadow map and costs one transparent quad.
+- A clamp ShaderPass sits between the scene and the bloom pass: a stray NaN/Inf HDR pixel used to smear the
+  whole frame white once bloom blurred it. NaN fails `<= uMax`, so it is zeroed before the blur.
+
+## Known issue: intermittent dark/white captures
+- In the headless capture browser roughly 1 in 3-5 loads renders with no lighting at all (only emissive
+  surfaces), and toggling the sun, hemi and env map in that state changes nothing, so the light uniforms are
+  dead for the whole session. Same code, same light state on good runs. Not reproduced deterministically and
+  not yet diagnosed; suspect the software GL (swiftshader) program cache rather than the scene graph.
+  Check the live page in a real browser before blaming the build.
