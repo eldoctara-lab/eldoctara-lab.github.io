@@ -80,3 +80,14 @@
 - Fix: `sanitizeLights()` in `world.update` rewrites any non-finite intensity/position/target back to the
   intended value every frame, and the clamp pass now maps NaN to a neutral value instead of 0.
 - Verified with 7 consecutive cold loads, all identical (mean ~67/52/40), before that it failed about 1 in 4.
+
+## Lighting could go dark or white on ~1 in 3 cold loads (fixed)
+Symptom: the whole scene rendered black, or blown white, on a random cold load; the canvas and the renderer were fine.
+Cause: one non-finite light value (a NaN/Infinity reaching a light uniform) poisoned the whole lighting sum for that frame. Bloom spread the white across the frame, and the clamp pass turned the overflow to black.
+Fix: `sanitizeLights()` in `world.update()` rewrites every light's intensity/color/distance to a finite value each frame, and the clamp pass maps NaN to a neutral pixel instead of black.
+Check: 7 consecutive cold loads came out identical (before: 1 in 4 bad); 3 consecutive live loads identical.
+
+## Street materials
+- Sidewalk paver joints are baked into `makeConcrete()` (joints in both directions plus damp stains); the texture repeat is `[2, 40]`, so keep the aspect in mind if you change the sidewalk length.
+- Road patches, manhole covers and the curb gutter are merged meshes in `world.js` placed just above the road plane (y 0.008-0.02). Raising them any higher makes them float at grazing camera angles.
+- Awnings are merged per colour (3 materials) and AC boxes into one mesh, so the extra detail costs 4 draw calls, not one per building.
