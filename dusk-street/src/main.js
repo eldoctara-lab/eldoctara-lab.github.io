@@ -10,7 +10,7 @@ import { Sound } from './audio.js';
 import { spawnPeds, makeContactShadow } from './peds.js';
 import { spawnTraffic } from './traffic.js';
 import { createObjective } from './objective.js';
-import { clamp, damp } from './util.js';
+import { clamp, damp, mulberry32 } from './util.js';
 import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
