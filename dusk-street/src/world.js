@@ -67,27 +67,27 @@ export function buildWorld(scene, { mobile = false } = {}) {
   scene.environmentIntensity = 0.55;
 
   // ---------------- lights ----------------
-  const hemi = new THREE.HemisphereLight(0x7494cc, 0x241a12, 0.95);
+  const hemi = new THREE.HemisphereLight(0x7494cc, 0x241a12, 0.8);
   root.add(hemi);
 
   // cool fill from the camera side so the backs of the car and the player read at dusk
-  const fill = new THREE.DirectionalLight(0xa8c0e8, 0.55);
+  const fill = new THREE.DirectionalLight(0xa8c0e8, 0.45);
   fill.position.set(-0.4, 0.55, 1);
   root.add(fill);
 
-  const sun = new THREE.DirectionalLight(0xffb078, 2.3);
+  const sun = new THREE.DirectionalLight(0xffb078, 2.6);
   sun.position.copy(SUN_DIR).multiplyScalar(120);
   sun.castShadow = true;
-  const shadowSize = mobile ? 1024 : 1536;
+  const shadowSize = mobile ? 1024 : 2048;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 260;
-  sun.shadow.camera.left = -46;
-  sun.shadow.camera.right = 46;
-  sun.shadow.camera.top = 46;
-  sun.shadow.camera.bottom = -46;
+  sun.shadow.camera.left = -34;
+  sun.shadow.camera.right = 34;
+  sun.shadow.camera.top = 34;
+  sun.shadow.camera.bottom = -34;
   sun.shadow.bias = -0.0009;
-  sun.shadow.normalBias = 0.035;
+  sun.shadow.normalBias = 0.025;
   root.add(sun);
   root.add(sun.target);
 
@@ -152,6 +152,48 @@ export function buildWorld(scene, { mobile = false } = {}) {
   }
   const paint = new THREE.Mesh(mergeGeoms(dashParts), paintMat);
   root.add(paint);
+
+  // ---------------- junction props: traffic lights and signs ----------------
+  const tlPoleParts = [];
+  const tlHeadParts = [];
+  const tlLitParts = [];
+  const signPoleParts = [];
+  const signPlateParts = [];
+  for (const side of [-1, 1]) {
+    const px = side * (ROAD_HALF + 1.0);
+    const tz = 18;
+    tlPoleParts.push({ geo: new THREE.CylinderGeometry(0.09, 0.13, 4.6, 8), matrix: new THREE.Matrix4().makeTranslation(px, 2.3, tz) });
+    tlHeadParts.push({ geo: new THREE.BoxGeometry(0.44, 1.16, 0.36), matrix: new THREE.Matrix4().makeTranslation(px, 4.9, tz) });
+    // one lit lens per side: red on the near side, green across the junction
+    const litColor = side < 0 ? 0xff3a22 : 0x46ff8a;
+    const litY = 4.9 + (side < 0 ? 0.34 : -0.34);
+    tlLitParts.push({ geo: new THREE.SphereGeometry(0.135, 12, 10), matrix: new THREE.Matrix4().makeTranslation(px, litY, tz + 0.2), color: litColor });
+  }
+  const tlMetal = new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: 0.5, metalness: 0.75 });
+  root.add(new THREE.Mesh(mergeGeoms(tlPoleParts), tlMetal));
+  root.add(new THREE.Mesh(mergeGeoms(tlHeadParts), new THREE.MeshStandardMaterial({ color: 0x101319, roughness: 0.7, metalness: 0.3 })));
+  for (const part of tlLitParts) {
+    const lens = new THREE.Mesh(part.geo, new THREE.MeshStandardMaterial({
+      color: part.color, emissive: part.color, emissiveIntensity: 3.4, roughness: 0.35, metalness: 0,
+    }));
+    lens.applyMatrix4(part.matrix);
+    root.add(lens);
+  }
+
+  for (const [x, z, color] of [[-1, 30, 0x1f6fd0], [1, 24, 0xd8b528], [-1, 6, 0xcf2f3a], [1, -6, 0x2f9e63]]) {
+    const px = x * (ROAD_HALF + 1.6);
+    signPoleParts.push({ geo: new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), matrix: new THREE.Matrix4().makeTranslation(px, 1.3, z) });
+    signPlateParts.push({ geo: new THREE.BoxGeometry(0.06, 0.62, 0.9), matrix: new THREE.Matrix4().makeTranslation(px, 2.5, z), color });
+  }
+  root.add(new THREE.Mesh(mergeGeoms(signPoleParts), tlMetal));
+  for (const part of signPlateParts) {
+    const plate = new THREE.Mesh(part.geo, new THREE.MeshStandardMaterial({
+      color: part.color, roughness: 0.45, metalness: 0.1, emissive: part.color, emissiveIntensity: 0.35,
+    }));
+    plate.castShadow = true;
+    plate.applyMatrix4(part.matrix);
+    root.add(plate);
+  }
 
   // ---------------- buildings ----------------
   const variants = PALETTES.map((p, i) => makeFacade(900 + i * 37, p));

@@ -44,3 +44,11 @@
   so check that before blaming the light). Metalness 0.42 / roughness 0.36 / clearcoat 0.55 /
   envMapIntensity 0.95 keeps the reflection without the glare.
 - Debug query params kept for tuning: `?bloom=s,r,t`, `?beam=<intensity>`, `?nobeam=1`.
+
+## Graphics pass (props, shadows, presets)
+- Traffic lights and street signs are merged geometry with one emissive lens each (emissiveIntensity 3.4
+  so bloom picks them up). They sit near the spawn (z = 18 and 30..-6) so they are in frame immediately.
+- Shadow map resolution now follows the quality preset (high 2048 / medium 1024 / low off). Resizing a
+  shadow map at runtime needs the old map disposed and set to null or three keeps the old resolution.
+- Raising the sun much past 2.6 washes the glossy car paint with a warm specular from behind; 2.6 with
+  hemi 0.8 / fill 0.45 keeps the contrast without the bloom-out.

@@ -197,8 +197,8 @@ export function createCarModel({ color = 0xb8342a } = {}) {
   }
 
   // headlight beam
-  const beam = new THREE.SpotLight(0xffe3b4, 130, 46, 0.55, 0.75, 1.7);
-  beam.position.set(0, 0.8, 2.0);
+  const beam = new THREE.SpotLight(0xffe3b4, 95, 48, 0.42, 0.8, 1.7);
+  beam.position.set(0, 0.72, 2.9);
   beam.target.position.set(0, 0.0, 16);
   beam.castShadow = false;
   // Parent the beam to the car group, not the procedural body: the body is hidden once the sedan model

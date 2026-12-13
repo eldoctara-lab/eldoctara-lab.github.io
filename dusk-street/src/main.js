@@ -332,7 +332,15 @@ function applySettings() {
   composer.setSize(window.innerWidth, window.innerHeight);
   const shadows = settings.shadows === 'on' && q !== 'low';
   renderer.shadowMap.enabled = shadows;
-  if (world.sun) world.sun.castShadow = shadows;
+  if (world.sun) {
+    world.sun.castShadow = shadows;
+    // shadow resolution follows the quality preset; resizing needs the old shadow map thrown away
+    const want = q === 'high' ? 2048 : q === 'medium' ? 1024 : 512;
+    if (world.sun.shadow.mapSize.x !== want) {
+      world.sun.shadow.mapSize.set(want, want);
+      if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
+    }
+  }
   lookScale = 0.0034 * (0.6 + settings.look * 0.12);
   if (sound.ready) sound.master.gain.value = settings.sound === 'on' ? 0.55 : 0;
   syncSegs();
