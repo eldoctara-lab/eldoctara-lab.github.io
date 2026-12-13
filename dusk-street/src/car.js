@@ -56,11 +56,11 @@ function loadSedan(model) {
           paintCache.set(key, new THREE.MeshPhysicalMaterial({
             map: o.material.map,
             color: 0xffffff,
-            metalness: 0.5,
-            roughness: 0.28,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.14,
-            envMapIntensity: 1.7,
+            metalness: 0.42,
+            roughness: 0.36,
+            clearcoat: 0.55,
+            clearcoatRoughness: 0.22,
+            envMapIntensity: 0.95,
           }));
         }
         o.material = paintCache.get(key);
@@ -197,12 +197,14 @@ export function createCarModel({ color = 0xb8342a } = {}) {
   }
 
   // headlight beam
-  const beam = new THREE.SpotLight(0xffe3b4, 900, 60, 0.62, 0.6, 1.3);
+  const beam = new THREE.SpotLight(0xffe3b4, 130, 46, 0.55, 0.75, 1.7);
   beam.position.set(0, 0.8, 2.0);
   beam.target.position.set(0, 0.0, 16);
   beam.castShadow = false;
-  body.add(beam);
-  body.add(beam.target);
+  // Parent the beam to the car group, not the procedural body: the body is hidden once the sedan model
+  // loads, and a light under a hidden object stops lighting anything.
+  group.add(beam);
+  group.add(beam.target);
 
   const brakeMat = new THREE.MeshBasicMaterial({ color: 0x4a0a06, toneMapped: false });
   for (const sx of [-0.62, 0.62]) {

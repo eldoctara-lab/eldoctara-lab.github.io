@@ -36,3 +36,11 @@
   re-materialised to MeshPhysicalMaterial (metalness 0.5, roughness 0.28, clearcoat 1.0) keeping the
   atlas as `map`; wheel meshes are skipped by name so the rubber stays matte.
 - `scene.environment` is a PMREM of the sky shader itself (world.js), so reflections cost no extra asset.
+
+## Headlights and specular glare
+- The headlight `SpotLight` used to hang under the procedural body group. Hiding that group once the sedan
+  loaded also killed the light, so the road ahead went dark. It now hangs off the car group.
+- Bright specular on glossy paint plus bloom blows out into a white blob (it survives with the beam off,
+  so check that before blaming the light). Metalness 0.42 / roughness 0.36 / clearcoat 0.55 /
+  envMapIntensity 0.95 keeps the reflection without the glare.
+- Debug query params kept for tuning: `?bloom=s,r,t`, `?beam=<intensity>`, `?nobeam=1`.

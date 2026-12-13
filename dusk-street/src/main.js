@@ -78,6 +78,8 @@ scene.add(player.group);
 const car = new Car({ color: 0xa8281f });
 car.place(2.6, 41, Math.PI);
 scene.add(car.group);
+if (params.get('nobeam') === '1') car.model.beam.visible = false;
+if (params.get('beam')) car.model.beam.intensity = +params.get('beam');
 
 const parked = [
   [-5.75, 30, 0, 0x2f3f52], [5.75, 22, Math.PI, 0x4a4a4f], [-5.75, 6, 0, 0x6b6f76],
