@@ -194,6 +194,38 @@ export function buildShop(opts) {
   bush.position.set(inX - side * 0.9, floorY + 0.66, zc + halfW * 0.72);
   group.add(bush);
 
+  // Fittings, so two shops are not the same room twice: a barber gets a chair and a mirror, an arcade
+  // gets lit cabinets. All boxes, merged into one mesh per material.
+  const fitParts = [];
+  const litParts = [];
+  const put = (arr, w, h, d, x, y, z) => arr.push({ geo: new THREE.BoxGeometry(w, h, d), matrix: new THREE.Matrix4().makeTranslation(x, y, z) });
+  const roomZ = zc - halfW * 0.45;
+  if (/barber/i.test(name || '')) {
+    // chair
+    put(fitParts, 0.52, 0.1, 0.52, faceX + side * span * 0.3, floorY + 0.62, roomZ);
+    put(fitParts, 0.52, 0.62, 0.09, faceX + side * span * 0.3, floorY + 0.95, roomZ + 0.24);
+    put(fitParts, 0.12, 0.6, 0.12, faceX + side * span * 0.3, floorY + 0.3, roomZ);
+    // mirror on the back wall, facing the chair
+    put(litParts, 0.06, 1.15, 1.0, inX - side * 0.08, floorY + 1.55, roomZ);
+  } else if (/arcade/i.test(name || '')) {
+    for (const dz of [-1.05, 0.15]) {
+      put(fitParts, 0.6, 1.7, 0.62, inX - side * 0.55, floorY + 0.85, roomZ + dz);
+      put(litParts, 0.06, 0.5, 0.46, inX - side * 0.86, floorY + 1.32, roomZ + dz);
+    }
+  } else {
+    put(fitParts, 0.9, 0.9, 0.6, inX - side * 0.6, floorY + 0.45, roomZ);
+    put(fitParts, 0.7, 0.5, 0.5, inX - side * 0.6, floorY + 1.15, roomZ);
+  }
+  if (fitParts.length) {
+    const fittings = new THREE.Mesh(mergeGeoms(fitParts), new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.55, metalness: 0.35 }));
+    fittings.castShadow = true;
+    group.add(fittings);
+  }
+  if (litParts.length) {
+    const lit = new THREE.Mesh(mergeGeoms(litParts), new THREE.MeshBasicMaterial({ color: 0xbcd6e6, toneMapped: false }));
+    group.add(lit);
+  }
+
   // the shopkeeper, behind the counter, facing the door
   const keeper = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: 0xb07d55, roughness: 0.8 });
