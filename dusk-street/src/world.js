@@ -140,6 +140,23 @@ export function buildWorld(scene, { mobile = false } = {}) {
   walks.receiveShadow = true;
   root.add(walks);
 
+  // geometric paving joints on the sidewalks (crisp at any distance, unlike a stretched texture)
+  const jointMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.95, metalness: 0.02 });
+  const jointParts = [];
+  const jGeo = new THREE.BoxGeometry(5.0, 0.02, 0.08);
+  for (const side of [-1, 1]) {
+    for (let z = -178; z < 178; z += 2.2) {
+      jointParts.push({ geo: jGeo, matrix: new THREE.Matrix4().makeTranslation(side * (ROAD_HALF + 2.6), 0.19, z) });
+    }
+    jointParts.push({
+      geo: new THREE.BoxGeometry(0.08, 0.02, 356),
+      matrix: new THREE.Matrix4().makeTranslation(side * (ROAD_HALF + 2.6), 0.19, 0),
+    });
+  }
+  const joints = new THREE.Mesh(mergeGeoms(jointParts), jointMat);
+  joints.receiveShadow = true;
+  root.add(joints);
+
   // lane markings
   const paintMat = new THREE.MeshStandardMaterial({ color: 0xd9dde4, roughness: 0.7, metalness: 0, emissive: 0x2a2b2c, emissiveIntensity: 0.5 });
   const dashParts = [];

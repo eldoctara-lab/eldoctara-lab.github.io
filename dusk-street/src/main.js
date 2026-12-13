@@ -539,6 +539,21 @@ window.__comp = () => {
   renderFrame(); const again = read();
   return { a, noBloom, noClamp, resized, again, pr: composer._pixelRatio, w: composer._width, h: composer._height };
 };
+let freeCam = null;
+window.__cam = (px, py, pz, tx, ty, tz, fov = 55) => {
+  freeCam = { p: new THREE.Vector3(px, py, pz), t: new THREE.Vector3(tx, ty, tz), fov };
+  return 'ok';
+};
+window.__camShot = () => {
+  if (!freeCam) return 'no-cam';
+  const prevFov = camera.fov;
+  camera.position.copy(freeCam.p);
+  camera.fov = freeCam.fov;
+  camera.updateProjectionMatrix();
+  camera.lookAt(freeCam.t);
+  composer.render();
+  return document.getElementById('view').toDataURL('image/png');
+};
 window.__direct = () => {
   const read = () => {
     const c = document.getElementById('view');
