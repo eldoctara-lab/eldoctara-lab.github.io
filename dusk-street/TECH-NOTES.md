@@ -91,3 +91,7 @@ Check: 7 consecutive cold loads came out identical (before: 1 in 4 bad); 3 conse
 - Sidewalk paver joints are baked into `makeConcrete()` (joints in both directions plus damp stains); the texture repeat is `[2, 40]`, so keep the aspect in mind if you change the sidewalk length.
 - Road patches, manhole covers and the curb gutter are merged meshes in `world.js` placed just above the road plane (y 0.008-0.02). Raising them any higher makes them float at grazing camera angles.
 - Awnings are merged per colour (3 materials) and AC boxes into one mesh, so the extra detail costs 4 draw calls, not one per building.
+
+## Shop signboards
+Canvas-text signs (`makeShopSign` in util.js) are planes with `side: THREE.FrontSide` and `rotation.y = -side * Math.PI / 2`. With `DoubleSide` or the opposite sign, the text renders mirrored on one side of the street.
+One texture per shop: fine up to ~20 shops, but if the count grows, atlas the names into a single canvas.
