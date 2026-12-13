@@ -77,8 +77,8 @@ export class CameraRig {
     } else {
       // indoors the camera has to come in close: a 4 m room cannot hold a 4 m boom, and the wall test
       // was pulling it all the way back to the doorway, so you looked at the shop through the door
-      target.copy(player.pos).add(new THREE.Vector3(0, indoor ? 1.30 : 1.42, 0));
-      dist = indoor ? 3.1 : 4.35;
+      target.copy(player.pos).add(new THREE.Vector3(0, indoor ? 1.42 : 1.42, 0));
+      dist = indoor ? 3.35 : 4.35;
       lambda = indoor ? 16 : 13;
       // drift the camera behind the player once they have been walking a moment
       if (this.lookIdle > 1.2 && player.speed > 0.7) {
@@ -106,13 +106,19 @@ export class CameraRig {
     // the back of the player's head covers half the shop. Only when that spot is clear of walls, or the
     // camera ends up jammed in a door jamb with a wall across half the screen.
     if (indoor && this.mode !== 'car') {
-      const ox = desired.x + Math.cos(viewYaw) * 0.6;
-      const oz = desired.z - Math.sin(viewYaw) * 0.6;
-      const blocked = (walls || colliders || []).some((c) => ox > c.minX - 0.35 && ox < c.maxX + 0.35
-        && oz > c.minZ - 0.35 && oz < c.maxZ + 0.35);
-      if (!blocked) {
-        desired.x = ox;
-        desired.z = oz;
+      // try both shoulders and a shorter step before giving up: in a narrow room the first side is
+      // often the wall, and falling straight back to the centre line put the player's head over the shop
+      const clear = (o) => {
+        const ox = desired.x + Math.cos(viewYaw) * o;
+        const oz = desired.z - Math.sin(viewYaw) * o;
+        return !(walls || colliders || []).some((c) => ox > c.minX - 0.35 && ox < c.maxX + 0.35
+          && oz > c.minZ - 0.35 && oz < c.maxZ + 0.35);
+      };
+      for (const o of [0.62, -0.62, 0.4, -0.4]) {
+        if (!clear(o)) continue;
+        desired.x += Math.cos(viewYaw) * o;
+        desired.z -= Math.sin(viewYaw) * o;
+        break;
       }
     }
 

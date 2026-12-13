@@ -22,7 +22,7 @@ export function buildShop(opts) {
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x8a7663, roughness: 0.9, metalness: 0.02 });
   const wallInnerMat = new THREE.MeshStandardMaterial({ color: 0xb9a58c, roughness: 0.92, metalness: 0.02 });
   const floorMat = new THREE.MeshStandardMaterial({ color: 0x3c2a1e, roughness: 0.72, metalness: 0.04 });
-  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x241f1c, roughness: 0.95 });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.95 });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a3d28, roughness: 0.7, metalness: 0.05 });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.7 });
 
@@ -167,6 +167,20 @@ export function buildShop(opts) {
   const roomLight = new THREE.PointLight(0xffd0a0, 13, 15, 2);
   roomLight.position.set(counterX - side * 0.4, ceilY - 0.7, zc);
   group.add(roomLight);
+  // a second light over the front half of the room: with one light the far end went to black and the
+  // ceiling read as a hole above the shelves
+  const frontLight = new THREE.PointLight(0xffd8b0, 7, 11, 2);
+  frontLight.position.set(faceX + side * 1.7, ceilY - 0.9, zc);
+  group.add(frontLight);
+  // flat ceiling panels: unlit geometry, so they read as fittings even where no light reaches
+  const panelParts = [];
+  for (const dz of [-halfW * 0.6, 0, halfW * 0.6]) {
+    panelParts.push({
+      geo: new THREE.BoxGeometry(0.95, 0.05, 0.45),
+      matrix: new THREE.Matrix4().makeTranslation(counterX - side * 0.5, ceilY - 0.09, zc + dz),
+    });
+  }
+  group.add(new THREE.Mesh(mergeGeoms(panelParts), new THREE.MeshBasicMaterial({ color: 0xfff0d2, toneMapped: false })));
 
   // light spilling out of the doorway onto the pavement, so the shop reads as open from the street
   const spill = new THREE.PointLight(0xffc98a, 7, 10, 2);
