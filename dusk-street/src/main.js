@@ -138,7 +138,23 @@ loadFleet((models) => {
 const colliders = world.colliders.concat(carColliders);
 
 // people on the sidewalks + soft contact shadows so the car and the player sit on the road
-const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 5 : 8) });
+const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 7 : 11) });
+
+// every shop gets a real person behind the counter, from the same body family as the crowd: the old
+// capsule blob read as a mannequin and was half hidden by the counter anyway
+peds.onReady(() => {
+  const krng = mulberry32(90210);
+  for (const shop of world.shops) {
+    if (!shop.keeper) continue;
+    const body = peds.stand(krng);
+    if (!body) break;
+    body.position.copy(shop.keeper.position);
+    body.rotation.y = shop.side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    shop.keeper.visible = false;
+    shop.group.add(body);
+    shop.keeperBody = body;
+  }
+});
 // the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
 // player that shops open
 const dropShop = world.shops.find((s) => s.side > 0) || world.shops[0] || null;

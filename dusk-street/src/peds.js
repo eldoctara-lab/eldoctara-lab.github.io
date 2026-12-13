@@ -68,6 +68,8 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
   const rng = mulberry32(seed);
   const peds = [];
   const templates = [];
+  const readyFns = [];
+  let ready = false;
   let done = 0;
   const step = () => { done += 1; if (done >= MODELS.length) fill(); };
 
@@ -98,6 +100,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
   });
 
   function fill() {
+    ready = true;
     const usable = templates.filter((t) => t && t.walk);
     if (!usable.length) return;
     for (let i = 0; i < count; i++) {
@@ -126,7 +129,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
 
       // start the crowd down the street from the opening camera: the sidewalk sits off to the side of a
       // camera looking straight down the road, so people have to be 15-40 m ahead to be in the shot
-      const z = 36 - i * 6 + rng() * 4;
+      const z = 34 - i * 3.2 + rng() * 2;
       group.position.set(lane.x, 0, z);
       group.rotation.y = lane.dir > 0 ? 0 : Math.PI;
       scene.add(group);
@@ -148,9 +151,43 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
         speed, dir: lane.dir, lane,
       });
     }
+    for (const fn of readyFns) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } }
+  }
+
+  // a still person from the same family: shopkeepers, stall holders, anyone who stands. Same bodies,
+  // same colours and same height ruler as the crowd, so the inside of a shop belongs to the street.
+  function stand(rng) {
+    const usable = templates.filter((t) => t);
+    if (!usable.length) return null;
+    const tpl = usable[Math.floor(rng() * usable.length) % usable.length];
+    const group = new THREE.Group();
+    const body = cloneSkeleton(tpl.root);
+    body.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.frustumCulled = false;
+    });
+    stylePerson(body, {
+      shirt: pick(SHIRT_COLORS, rng),
+      pants: pick(PANTS_COLORS, rng),
+      skin: pick(SKIN_TONES, rng),
+      hair: pick(HAIR_COLORS, rng),
+    });
+    const height = 0.95 + rng() * 0.09;
+    const k = tpl.unit * height;
+    body.scale.setScalar(k);
+    body.position.y = -tpl.minY * k;
+    group.add(body);
+    const shadow = makeContactShadow(1.2, 1.2, 0.4);
+    shadow.position.y = 0.02;
+    group.add(shadow);
+    return group;
   }
 
   return {
+    stand,
+    ready: () => ready,
+    onReady(fn) { if (ready) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } } else readyFns.push(fn); },
     update(dt) {
       for (const p of peds) {
         p.mixer.update(dt);

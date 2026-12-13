@@ -212,6 +212,7 @@ export function buildShop(opts) {
   return {
     group,
     colliders,
+    keeper,
     side,
     zc,
     door: { x: faceX - side * 0.9, z: zc },
