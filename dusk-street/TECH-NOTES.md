@@ -114,3 +114,22 @@ Renaming the Mixamo walk clip onto Bip01 bones works mechanically (see the BIP_M
 - `window.__shotAt(t)` rebuilds the sim from t=0, so any placement done before it is wiped. For proof
   frames with a placed car use `__cam(px,py,pz, tx,ty,tz, fov)` + `__camShot()` instead.
 - Traffic cars are visual only: no collision with the player, so you can drive through them.
+
+## 2026-12-13 (later) - pedestrians that walk, and a small objective
+- Pedestrians are Mixamo rigs only (assets/civilian.glb, assets/xbot.glb, assets/character.glb). The
+  Kenney "Q Animated Characters" meshes load but never draw in this renderer, so they are unused.
+- Size: every Mixamo export carries a different internal unit scale (Xbot's rig sits under a 0.01 node,
+  Michelle does not). Box3.setFromObject on a SkinnedMesh reports the unskinned geometry, so using it to
+  normalise made people either 2 cm tall or 100x giants. The working rule is the one player.js already
+  used: keep the export's own scale, only correct when the factor lands between 0.4 and 2.5, and measure
+  with the bones (Head minus lowest Foot) when a real number is needed.
+- Variety is per-person: three bodies, an HSL tint, a 0.93-1.09 height scale, a 1.0-1.85 m/s walk speed
+  and a random clip phase. One person spawns beside the opening camera (index 2) so the street reads busy.
+- src/objective.js: a parcel pickup at (8.2, 0, 30) and a drop-off at (8.2, 0, -6), a pulsing beam +
+  ring marker in the world and an OBJECTIVE panel in the HUD with a live distance. Walk within 2.4 m to
+  advance. window.__objective() reports the stage; window.__objWarp() moves the marker onto the player
+  so a test can step through the stages.
+- window.__pedNear(i, x, z), __pedInfo(i), __pedFeet(i), __pedAdvance(i, dt) are debug hooks.
+- Capturing: __shotAt / __capture in a page that has already rendered can hand back a stale canvas,
+  and the free camera blows out to white. A fresh domshot/shot run per frame is the reliable path, and
+  domshot is the only one that includes the HUD.
