@@ -7,6 +7,10 @@ import { CameraRig } from './camera.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { clamp, damp } from './util.js';
+import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js';
 
 const params = new URLSearchParams(location.search);
 const CAPTURE = params.get('capture') === '1';
@@ -50,6 +54,21 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 900);
 setRendererForPMREM(renderer);
 const world = buildWorld(scene, { mobile: MOBILE });
+
+// ---------------- post-processing ----------------
+// Night lights bloom: lamps, neon shopfronts, head lamps and brake bars glow instead of reading as flat dots.
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.85, 0.40, 1.80);
+composer.addPass(bloomPass);
+const bp = params.get('bloom');
+if (bp) { const [bs, br, bt] = bp.split(',').map(Number); bloomPass.strength = bs; bloomPass.radius = br; bloomPass.threshold = bt; }
+composer.addPass(new OutputPass());
+let bloomOn = true;
+function renderFrame() {
+  if (bloomOn) composer.render();
+  else renderer.render(scene, camera);
+}
 
 // ---------------- actors ----------------
 const player = new Player();
@@ -306,6 +325,9 @@ function applySettings() {
   const cap = window.devicePixelRatio || 1;
   renderer.setPixelRatio(q === 'low' ? 1 : q === 'medium' ? Math.min(cap, 1.5) : Math.min(cap, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  bloomOn = q !== 'low';
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(window.innerWidth, window.innerHeight);
   const shadows = settings.shadows === 'on' && q !== 'low';
   renderer.shadowMap.enabled = shadows;
   if (world.sun) world.sun.castShadow = shadows;
@@ -389,6 +411,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
   checkOrientation();
 });
 
@@ -397,7 +420,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - clock.last) / 1000 || 0.016);
   clock.last = now;
   simulate(dt, input.poll(mode));
-  renderer.render(scene, camera);
+  renderFrame();
   requestAnimationFrame(frame);
 }
 
@@ -410,7 +433,7 @@ window.__capture = (startT, count, fps = 30) => {
   const out = [];
   for (let i = 0; i < count; i++) {
     simulate(dt, demoControls(simTime + dt));
-    renderer.render(scene, camera);
+    renderFrame();
     out.push(canvas.toDataURL('image/jpeg', 0.9));
   }
   return out;
@@ -419,7 +442,7 @@ window.__shotAt = (t) => {
   resetSim();
   const dt = 1 / 30;
   while (simTime < t - 1e-6) simulate(dt, demoControls(simTime + dt));
-  renderer.render(scene, camera);
+  renderFrame();
   return canvas.toDataURL('image/png');
 };
 window.__state = () => ({ mode, state, simTime, carSpeed: car.speed, carPos: car.pos.toArray(), playerPos: player.pos.toArray(), camPos: camera.position.toArray() });
@@ -440,7 +463,7 @@ window.__menu = () => ({ state, quality: settings.quality, shadows: settings.sha
 // ---------------- boot ----------------
 applySettings();
 cameraRig.update(0.016, { player, car, colliders });
-renderer.render(scene, camera);
+renderFrame();
 
 let loadP = 0;
 const loadTimer = setInterval(() => {
@@ -459,5 +482,5 @@ if (CAPTURE) {
   show(loadEl, false);
   resetSim();
   setState('playing');
-  renderer.render(scene, camera);
+  renderFrame();
 }

@@ -44,9 +44,9 @@ export function buildWorld(scene, { mobile = false } = {}) {
         vec3 col = mix(horizon, uMid, smoothstep(0.0, 0.30, h));
         col = mix(col, uTop, smoothstep(0.22, 0.85, h));
         float sunAmt = pow(max(dot(d, uSun), 0.0), 6.0);
-        col += vec3(1.0, 0.52, 0.22) * sunAmt * 0.85;
+        col += vec3(1.0, 0.52, 0.22) * sunAmt * 0.55;
         float disc = smoothstep(0.9975, 0.9995, dot(d, uSun));
-        col += vec3(1.0, 0.86, 0.62) * disc * 2.4;
+        col += vec3(1.0, 0.86, 0.62) * disc * 1.15;
         float stars = step(0.9992, hash(floor(d * 420.0))) * smoothstep(0.10, 0.45, d.y);
         col += vec3(0.85, 0.9, 1.0) * stars * 0.55;
         gl_FragColor = vec4(col, 1.0);

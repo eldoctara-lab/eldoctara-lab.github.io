@@ -15,3 +15,17 @@
 6. **GitHub web editor** chokes on files over ~90 KB (fill times out). Push with git instead.
 7. **Compressed glTF.** The Kenney sedan uses EXT_meshopt_compression; GLTFLoader needs
    `loader.setMeshoptDecoder(MeshoptDecoder)` or it fails with "setMeshoptDecoder must be called".
+
+## Night bloom (post-processing)
+- Bloom needs the addon files vendored under `vendor/addons/postprocessing/` + `vendor/addons/shaders/`
+  (EffectComposer, Pass, ShaderPass, MaskPass, RenderPass, UnrealBloomPass, OutputPass, CopyShader,
+  LuminosityHighPassShader, OutputShader) from three@0.180.0. They import `three` bare, so the existing
+  importmap resolves them.
+- With a composer the renderer stops tone mapping into the drawing buffer (three only tone maps when
+  rendering to the screen), so `OutputPass` must be the last pass or the image stays washed out.
+- Bloom threshold is the thing to tune, not strength. Anything at/above threshold blooms, and the sky
+  shader is bright: threshold 0.6-0.85 made the whole frame milky and blew the sun disc into a white blob.
+  1.8 with strength 0.85 / radius 0.40 keeps the sun as a warm glare and only blooms real emitters
+  (street lamps, neon shopfronts, brake bars at emissiveIntensity 4.2).
+- Bloom is switched off with quality=low, since it costs a second full-screen chain on phones.
+- Tuning shortcut: `?bloom=<strength>,<radius>,<threshold>` overrides the pass for a single load.
