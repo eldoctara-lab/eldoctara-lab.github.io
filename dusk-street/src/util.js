@@ -71,6 +71,33 @@ function toTexture(canvas, { srgb = true, repeat = null, aniso = 4 } = {}) {
   return tex;
 }
 
+
+const SHOP_NAMES = ['BAKERY', 'PHARMACY', 'MARKET', 'COFFEE', 'DINER', 'PIZZA', 'BOOKS',
+  'LAUNDRY', '24 HOURS', 'TACOS', 'BARBER', 'DELI', 'PAWN', 'ARCADE', 'NOODLES', 'GRILL'];
+export const SHOP_NAME_LIST = SHOP_NAMES;
+
+export function makeShopSign(text, accent = '#ffcf8a') {
+  const w = 512, h = 128;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0b0d12';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(9, 9, w - 18, h - 18);
+  ctx.fillStyle = accent;
+  ctx.font = 'bold 60px system-ui, Helvetica, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w / 2, h / 2 + 3);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function makeAsphalt() {
   const size = 256;
   const c = canvas2d(size);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   mergeGeoms, clamp, damp, mulberry32,
-  makeAsphalt, makeConcrete, makeGlow, makeFacade, PALETTES,
+  makeAsphalt, makeConcrete, makeGlow, makeFacade, PALETTES, makeShopSign, SHOP_NAME_LIST,
 } from './util.js';
 
 const SUN_DIR = new THREE.Vector3(0.42, 0.16, -0.9).normalize();
@@ -305,6 +305,14 @@ export function buildWorld(scene, { mobile = false } = {}) {
 
         // awning over the shopfront, plus AC boxes on the facade above it
         const faceX = x - side * (d / 2 + 0.16);
+        const signTex = makeShopSign(SHOP_NAME_LIST[bi % SHOP_NAME_LIST.length], '#' + new THREE.Color(tints[bi % tints.length]).getHexString());
+        const sign = new THREE.Mesh(
+          new THREE.PlaneGeometry(Math.min(w - 2.6, 6.2), 0.78),
+          new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, side: THREE.DoubleSide }),
+        );
+        sign.position.set(faceX - side * 0.09, 4.18, zc);
+        sign.rotation.y = side * Math.PI / 2;
+        buildingGroup.add(sign);
         const awW = Math.min(w - 2.2, 7.5);
         if (awW > 1.6) {
           awningParts[bi % 3].push({
