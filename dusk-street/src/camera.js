@@ -104,8 +104,8 @@ export class CameraRig {
     // indoors, slide the camera off the player's centre line: shoulder height in a narrow room means
     // the back of the player's head covers half the shop
     if (indoor && this.mode !== 'car') {
-      desired.x += Math.cos(viewYaw) * 0.6;
-      desired.z -= Math.sin(viewYaw) * 0.6;
+      desired.x += Math.cos(viewYaw) * 0.95;
+      desired.z -= Math.sin(viewYaw) * 0.95;
     }
     if (desired.y < 0.45) desired.y = 0.45;
 
