@@ -106,8 +106,8 @@ export class CameraRig {
     // the back of the player's head covers half the shop. Only when that spot is clear of walls, or the
     // camera ends up jammed in a door jamb with a wall across half the screen.
     if (indoor && this.mode !== 'car') {
-      const ox = desired.x + Math.cos(viewYaw) * 0.8;
-      const oz = desired.z - Math.sin(viewYaw) * 0.8;
+      const ox = desired.x + Math.cos(viewYaw) * 0.6;
+      const oz = desired.z - Math.sin(viewYaw) * 0.6;
       const blocked = (walls || colliders || []).some((c) => ox > c.minX - 0.35 && ox < c.maxX + 0.35
         && oz > c.minZ - 0.35 && oz < c.maxZ + 0.35);
       if (!blocked) {
