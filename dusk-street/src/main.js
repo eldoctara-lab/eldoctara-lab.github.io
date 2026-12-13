@@ -292,7 +292,7 @@ function simulate(dt, c) {
     car.update(dt, { throttle: 0, brake: 0, steer: 0, handbrake: false }, colliders);
   }
 
-  peds.update(dt);
+  peds.update(dt, { carNear: (x, z, r) => traffic.near(x, z, r) });
   traffic.update(dt);
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
   shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);

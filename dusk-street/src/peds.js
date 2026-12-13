@@ -193,10 +193,12 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
     stand,
     ready: () => ready,
     onReady(fn) { if (ready) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } } else readyFns.push(fn); },
-    update(dt) {
+    update(dt, opts = {}) {
       for (const p of peds) {
         p.mixer.update(dt);
         if (p.crossing) {
+          // wait at the curb for a gap instead of stepping through a moving car
+          if (opts.carNear && opts.carNear(p.group.position.x, p.group.position.z, 6.5)) continue;
           p.group.position.x += p.speed * 0.85 * dt * p.dir;
           if (p.group.position.x > 10.5) { p.group.position.x = 10.5; p.dir = -p.dir; p.group.rotation.y = Math.PI / 2; }
           if (p.group.position.x < -10.5) { p.group.position.x = -10.5; p.dir = -p.dir; p.group.rotation.y = -Math.PI / 2; }

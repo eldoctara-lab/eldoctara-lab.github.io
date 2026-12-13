@@ -48,6 +48,10 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         if (c.dir > 0 && c.body.position.z > WRAP) c.body.position.z = -WRAP;
       }
     },
+    // is a car close to this spot? crossing pedestrians wait at the curb rather than walking through
+    near(x, z, r = 6.5) {
+      return cars.some((c) => Math.abs(c.body.position.z - z) < r && Math.abs(c.body.position.x - x) < 5.5);
+    },
     place(i, z) {
       const c = cars[i];
       if (!c) return null;
