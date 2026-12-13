@@ -182,7 +182,20 @@ export function createCarModel({ color = 0xb8342a } = {}) {
   body.add(beam);
   body.add(beam.target);
 
-  const model = { group, body, wheels, tailMat, beam, paint, proceduralBody: body, proceduralWheels: wheels };
+  const brakeMat = new THREE.MeshBasicMaterial({ color: 0x4a0a06, toneMapped: false });
+  for (const sx of [-0.62, 0.62]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.13, 0.05), brakeMat);
+    bar.position.set(sx, 0.82, -2.16);
+    group.add(bar);
+  }
+  const headLampMat = new THREE.MeshBasicMaterial({ color: 0xfff2d0, toneMapped: false });
+  for (const sx of [-0.62, 0.62]) {
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.04), headLampMat);
+    lamp.position.set(sx, 0.72, 2.16);
+    group.add(lamp);
+  }
+
+  const model = { group, body, wheels, tailMat, beam, paint, proceduralBody: body, proceduralWheels: wheels, brakeMat };
   loadSedan(model);
   return model;
 }
@@ -298,6 +311,7 @@ export class Car {
     }
     const braking = brake > 0.05 || handbrake || (throttle < -0.02 && this.speed > 0.6);
     this.model.tailMat.emissiveIntensity = braking ? 4.2 : 1.1;
+    if (this.model.brakeMat) this.model.brakeMat.color.setHex(braking ? 0xff2a12 : 0x4a0a06);
   }
 
   resolveCollisions(colliders) {

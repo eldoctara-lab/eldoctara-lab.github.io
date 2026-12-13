@@ -35,9 +35,9 @@ export class CameraRig {
 
   update(dt, { player, car, colliders }) {
     this.lookIdle += dt;
-    if (this.mode === 'car' && this.lookIdle > 1.1) {
-      this.userYaw = damp(this.userYaw, 0, 2.4, dt);
-      this.userPitch = damp(this.userPitch, 0, 2.4, dt);
+    if (this.mode === 'car' && this.lookIdle > 2.4) {
+      this.userYaw = damp(this.userYaw, 0, 1.5, dt);
+      this.userPitch = damp(this.userPitch, 0, 1.5, dt);
     }
 
     let target = new THREE.Vector3();
@@ -49,14 +49,14 @@ export class CameraRig {
     if (this.mode === 'car') {
       const speed = Math.abs(car.speed);
       baseYaw = car.yaw;
-      basePitch = -0.085 - clamp(speed * 0.0012, 0, 0.05);
-      target.copy(car.pos).add(new THREE.Vector3(0, 1.05, 0));
-      target.addScaledVector(car.forward, 2.2 + speed * 0.12);
-      dist = 7.9 + speed * 0.06;
+      basePitch = -0.075 - clamp(speed * 0.0010, 0, 0.04);
+      target.copy(car.pos).add(new THREE.Vector3(0, 1.0, 0));
+      target.addScaledVector(car.forward, 1.7 + speed * 0.15);
+      dist = 6.5 + speed * 0.055;
       lambda = 8.5;
     } else {
-      target.copy(player.pos).add(new THREE.Vector3(0, 1.45, 0));
-      dist = 4.15;
+      target.copy(player.pos).add(new THREE.Vector3(0, 1.42, 0));
+      dist = 4.35;
       lambda = 13;
       // drift the camera behind the player once they have been walking a moment
       if (this.lookIdle > 1.2 && player.speed > 0.7) {
@@ -114,8 +114,8 @@ export class CameraRig {
 
     // a little shake at speed, a little lean in the corners
     const speed = this.mode === 'car' ? Math.abs(car.speed) : 0;
-    if (speed > 12) {
-      const s = (speed - 12) * 0.0016;
+    if (speed > 22) {
+      const s = (speed - 22) * 0.00035;
       this.camera.position.x += Math.sin(performance.now() * 0.045) * s;
       this.camera.position.y += Math.sin(performance.now() * 0.061) * s * 0.8;
     }
