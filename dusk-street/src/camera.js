@@ -101,6 +101,12 @@ export class CameraRig {
     ).normalize();
 
     const desired = this.tmpPos.copy(target).addScaledVector(dir, -dist);
+    // indoors, slide the camera off the player's centre line: shoulder height in a narrow room means
+    // the back of the player's head covers half the shop
+    if (indoor && this.mode !== 'car') {
+      desired.x += Math.cos(viewYaw) * 0.6;
+      desired.z -= Math.sin(viewYaw) * 0.6;
+    }
     if (desired.y < 0.45) desired.y = 0.45;
 
     // Keep walls from being cut through. Testing only the camera's own position was not enough: standing
