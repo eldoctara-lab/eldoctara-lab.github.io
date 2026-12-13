@@ -476,7 +476,7 @@ html, body {
 
 </style>
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }
 </script>
 </head>
 <body>
@@ -627,7 +627,8 @@ html, body {
 </div>
 <script type="module">
 import * as THREE from 'three';
-// ================= util.js =================
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// ================= src/util.js =================
 // Small helpers shared by the slice: math, geometry merging, procedural textures.
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -889,7 +890,7 @@ const PALETTES = [
 ];
 
 
-// ================= world.js =================
+// ================= src/world.js =================
 // The street: dusk sky, wet asphalt, buildings with lit windows, lamps, props.
 
 const SUN_DIR = new THREE.Vector3(0.42, 0.16, -0.9).normalize();
@@ -1314,7 +1315,7 @@ function makeShopfront() {
 }
 
 
-// ================= car.js =================
+// ================= src/car.js =================
 // The car: a low-poly coupe built from an extruded profile, plus arcade driving physics.
 
 const WHEEL_R = 0.34;
@@ -1618,8 +1619,9 @@ function makeParkedCar(color) {
 }
 
 
-// ================= player.js =================
+// ================= src/player.js =================
 // The person on foot: a simple humanoid with a walk cycle that reads at a glance.
+// GLTFLoader comes from three/addons in the single-file build
 
 const SKIN = 0xc98d63;
 const JACKET = 0x2b3a55;
@@ -1720,6 +1722,12 @@ class Player {
       this.legs.push({ hip, knee, side });
     }
 
+    this.mixer = null;
+    this.actions = {};
+    this.current = null;
+    this.modelReady = false;
+    this.loadCharacter();
+
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.yaw = 0;
@@ -1790,7 +1798,71 @@ class Player {
     }
   }
 
+  loadCharacter() {
+    const loader = new GLTFLoader();
+    const urls = ['./assets/character.glb', 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/Soldier.glb'];
+    const attempt = (i) => {
+      if (i >= urls.length) return;
+      loader.load(urls[i], (gltf) => {
+        const model = gltf.scene;
+        model.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = false;
+            if (o.material) {
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              for (const m of mats) {
+                if (m.color) m.color.lerp(new THREE.Color(0x93a2b8), 0.6);
+                m.roughness = 0.86;
+                m.metalness = 0.04;
+              }
+            }
+          }
+        });
+        model.rotation.y = Math.PI;
+        this.modelRoot = model;
+        this.group.add(model);
+        this.body.visible = false;
+        this.mixer = new THREE.AnimationMixer(model);
+        for (const clip of gltf.animations) {
+          const a = this.mixer.clipAction(clip);
+          this.actions[clip.name] = a;
+          a.enabled = true;
+          a.setEffectiveWeight(0);
+          a.play();
+        }
+        this.setAction('Idle', 0);
+        this.modelReady = true;
+      }, undefined, () => attempt(i + 1));
+    };
+    attempt(0);
+  }
+
+  setAction(name, fade = 0.2) {
+    const next = this.actions[name];
+    if (!next || this.current === name) return;
+    const prev = this.actions[this.current];
+    next.reset();
+    next.setEffectiveWeight(1);
+    next.fadeIn(fade);
+    if (prev) prev.fadeOut(fade);
+    this.current = name;
+  }
+
   animate(dt) {
+    if (this.mixer) {
+      const sp = this.speed;
+      const name = sp < 0.35 ? 'Idle' : sp < 3.6 ? 'Walk' : 'Run';
+      this.setAction(name, 0.18);
+      const a = this.actions[this.current];
+      if (a) {
+        if (this.current === 'Walk') a.timeScale = clamp(sp / 1.55, 0.6, 1.6);
+        else if (this.current === 'Run') a.timeScale = clamp(sp / 4.6, 0.8, 1.5);
+        else a.timeScale = 1;
+      }
+      this.mixer.update(dt);
+      return;
+    }
     const speedNorm = clamp(this.speed / 6.3, 0, 1);
     const amt = clamp(this.speed / 2.6, 0, 1);
     this.phase += this.speed * dt * 2.05;
@@ -1822,7 +1894,7 @@ class Player {
 }
 
 
-// ================= camera.js =================
+// ================= src/camera.js =================
 // Third-person camera: orbit on foot, spring chase in the car.
 
 class CameraRig {
@@ -1959,7 +2031,7 @@ class CameraRig {
 }
 
 
-// ================= input.js =================
+// ================= src/input.js =================
 // Keyboard + touch input, normalised into one controls object per frame.
 
 class Input {
@@ -2109,7 +2181,7 @@ class Input {
 }
 
 
-// ================= audio.js =================
+// ================= src/audio.js =================
 // Procedural sound: engine, wind, tyres, footsteps, door. No audio files.
 class Sound {
   constructor() {
@@ -2264,7 +2336,7 @@ class Sound {
 }
 
 
-// ================= main.js =================
+// ================= src/main.js =================
 // Boot, loop, mode switching (on foot / in the car), HUD, and the capture hook used for stills and video.
 
 const params = new URLSearchParams(location.search);
@@ -2684,6 +2756,7 @@ window.__shotAt = (t) => {
 window.__state = () => ({ mode, state, simTime, carSpeed: car.speed, carPos: car.pos.toArray(), playerPos: player.pos.toArray(), camPos: camera.position.toArray() });
 window.__dbg = () => ({ t: simTime, yaw: cameraRig.yaw, viewYaw: cameraRig.viewYaw, userYaw: cameraRig.userYaw, pos: player.pos.toArray().map((n) => +n.toFixed(2)), vel: player.vel.toArray().map((n) => +n.toFixed(2)), mv: moveVec.toArray().map((n) => +n.toFixed(2)), mode });
 window.__step = (n = 1) => { for (let i = 0; i < n; i++) simulate(1 / 30, demoControls(simTime + 1 / 30)); return window.__dbg(); };
+window.__modelReady = () => player.modelReady === true;
 window.__menu = () => ({ state, quality: settings.quality, shadows: settings.shadows, look: settings.look });
 
 // ---------------- boot ----------------
