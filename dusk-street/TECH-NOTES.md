@@ -68,3 +68,15 @@
   dead for the whole session. Same code, same light state on good runs. Not reproduced deterministically and
   not yet diagnosed; suspect the software GL (swiftshader) program cache rather than the scene graph.
   Check the live page in a real browser before blaming the build.
+
+## The "sun went out" / white-flash bug (fixed)
+- Symptom: on roughly 1 load in 3-4 the whole scene rendered with no lighting at all (only emissive
+  surfaces), and toggling the sun, hemi and env map in that state changed nothing. The other failure shape
+  was a fully white frame. `renderer.render(scene, camera)` bypassing the composer was always correct, so
+  the scene graph and lights were fine and the post chain was amplifying a poisoned buffer.
+- Cause: a single non-finite light value (intensity/position/target) poisons the entire lighting sum in the
+  shader, so every lit surface comes out NaN. The bloom pass then smeared it over the frame (white), and the
+  HDR clamp pass turned it into black - which is why it looked like "no lights".
+- Fix: `sanitizeLights()` in `world.update` rewrites any non-finite intensity/position/target back to the
+  intended value every frame, and the clamp pass now maps NaN to a neutral value instead of 0.
+- Verified with 7 consecutive cold loads, all identical (mean ~67/52/40), before that it failed about 1 in 4.

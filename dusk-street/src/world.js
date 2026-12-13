@@ -379,7 +379,22 @@ export function buildWorld(scene, { mobile = false } = {}) {
 
   // ---------------- runtime ----------------
   const tmp = new THREE.Vector3();
+  // A single non-finite light value poisons the whole lighting sum in the shader, which showed up as
+  // "the sun went out" or a fully white frame on some loads. Keep every light's numbers sane.
+  const allLights = [sun, hemi, fill];
+  function sanitizeLights() {
+    for (const l of allLights.concat(lampLights)) {
+      if (!Number.isFinite(l.intensity)) l.intensity = l === sun ? 2.6 : l === hemi ? 0.8 : l === fill ? 0.45 : 0;
+      const p = l.position;
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) p.set(0, 8, 0);
+      if (l.isSpotLight && l.target) {
+        const t = l.target.position;
+        if (!Number.isFinite(t.x) || !Number.isFinite(t.y) || !Number.isFinite(t.z)) t.set(0, 0, 12);
+      }
+    }
+  }
   function update(dt, focus) {
+    sanitizeLights();
     // move the sun's shadow frustum with the action
     sun.target.position.set(focus.x, 0, focus.z);
     sun.position.copy(SUN_DIR).multiplyScalar(120).add(new THREE.Vector3(focus.x, 0, focus.z));

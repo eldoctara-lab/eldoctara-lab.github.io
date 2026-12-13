@@ -71,9 +71,9 @@ const clampPass = new ShaderPass({
     'uniform sampler2D tDiffuse; uniform float uMax; varying vec2 vUv;',
     'void main() {',
     '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
-    '  if (!(c.r <= uMax)) c.r = 0.0;',   // NaN and +Inf both fail this test
-    '  if (!(c.g <= uMax)) c.g = 0.0;',
-    '  if (!(c.b <= uMax)) c.b = 0.0;',
+    '  if (!(c.r <= uMax)) c.r = c.r < 0.0 ? 0.0 : 1.0;',   // NaN -> neutral, +Inf -> 1
+    '  if (!(c.g <= uMax)) c.g = c.g < 0.0 ? 0.0 : 1.0;',
+    '  if (!(c.b <= uMax)) c.b = c.b < 0.0 ? 0.0 : 1.0;',
     '  gl_FragColor = vec4(clamp(c, vec3(0.0), vec3(uMax)), 1.0);',
     '}',
   ].join('\n'),
@@ -498,6 +498,77 @@ window.__state = () => ({ mode, state, simTime, carSpeed: car.speed, carPos: car
 window.__dbg = () => ({ t: simTime, yaw: cameraRig.yaw, viewYaw: cameraRig.viewYaw, userYaw: cameraRig.userYaw, pos: player.pos.toArray().map((n) => +n.toFixed(2)), vel: player.vel.toArray().map((n) => +n.toFixed(2)), mv: moveVec.toArray().map((n) => +n.toFixed(2)), mode });
 window.__step = (n = 1) => { for (let i = 0; i < n; i++) simulate(1 / 30, demoControls(simTime + 1 / 30)); return window.__dbg(); };
 window.__modelReady = () => player.modelReady === true && (peds.count() > 0 || performance.now() > 12000);
+window.__hunt = () => {
+  const read = () => {
+    const c = document.getElementById('view');
+    const t = document.createElement('canvas'); t.width = 48; t.height = 24;
+    const x = t.getContext('2d'); x.drawImage(c, 0, 0, 48, 24);
+    const d = x.getImageData(0, 0, 48, 24).data; let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += d[i];
+    return Math.round(s / (d.length / 4));
+  };
+  const out = {};
+  clampPass.enabled = false; renderFrame();
+  out.clampedOff = read();
+  const hemi = world.root.children.find((o) => o.isHemisphereLight);
+  const pts = []; const spots = [];
+  scene.traverse((o) => { if (o.isPointLight) pts.push(o); if (o.isSpotLight) spots.push(o); });
+  world.sun.visible = false; renderFrame(); out.noSun = read(); world.sun.visible = true;
+  if (hemi) hemi.visible = false; renderFrame(); out.noHemi = read(); if (hemi) hemi.visible = true;
+  const env = scene.environment; scene.environment = null; renderFrame(); out.noEnv = read(); scene.environment = env;
+  for (const l of pts) l.visible = false; renderFrame(); out.noPoints = read(); for (const l of pts) l.visible = true;
+  for (const l of spots) l.visible = false; renderFrame(); out.noSpots = read(); for (const l of spots) l.visible = true;
+  renderFrame(); out.restored = read();
+  clampPass.enabled = true; renderFrame(); out.clampOn = read();
+  out.intensities = { sun: world.sun.intensity, pts: pts.map((l) => +l.intensity.toFixed(1)), spots: spots.map((l) => +l.intensity.toFixed(1)) };
+  return out;
+};
+window.__comp = () => {
+  const read = () => {
+    const c = document.getElementById('view');
+    const t = document.createElement('canvas'); t.width = 48; t.height = 24;
+    const x = t.getContext('2d'); x.drawImage(c, 0, 0, 48, 24);
+    const d = x.getImageData(0, 0, 48, 24).data; let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += d[i];
+    return Math.round(s / (d.length / 4));
+  };
+  const a = read();
+  bloomPass.enabled = false; renderFrame(); const noBloom = read(); bloomPass.enabled = true;
+  clampPass.enabled = false; renderFrame(); const noClamp = read(); clampPass.enabled = true;
+  composer.setSize(window.innerWidth, window.innerHeight); renderFrame(); const resized = read();
+  renderFrame(); const again = read();
+  return { a, noBloom, noClamp, resized, again, pr: composer._pixelRatio, w: composer._width, h: composer._height };
+};
+window.__direct = () => {
+  const read = () => {
+    const c = document.getElementById('view');
+    const t = document.createElement('canvas'); t.width = 48; t.height = 24;
+    const x = t.getContext('2d'); x.drawImage(c, 0, 0, 48, 24);
+    const d = x.getImageData(0, 0, 48, 24).data; let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += d[i];
+    return Math.round(s / (d.length / 4));
+  };
+  const before = read();
+  renderer.render(scene, camera);
+  const direct = read();
+  renderFrame();
+  const after = read();
+  return { before, direct, after, toneMapping: renderer.toneMapping, outputCS: renderer.outputColorSpace };
+};
+window.__refreshMats = () => {
+  let n = 0;
+  scene.traverse((o) => {
+    if (!o.material) return;
+    for (const m of [].concat(o.material)) { if (m) { m.needsUpdate = true; n++; } }
+  });
+  renderFrame();
+  return n;
+};
+window.__lights = () => {
+  const l = [];
+  scene.traverse((o) => { if (o.isLight) l.push(o.type + ':' + (o.visible ? 'v' : 'h')); });
+  return l;
+};
 window.__diag = () => {
   const read = () => {
     const c = document.getElementById('view');
