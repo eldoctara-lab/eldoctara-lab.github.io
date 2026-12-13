@@ -19,7 +19,7 @@ export function buildShop(opts) {
   const ceilY = 3.7;
   const span = Math.abs(inX - faceX);
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x6a5c50, roughness: 0.95, metalness: 0.02 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x8a7663, roughness: 0.9, metalness: 0.02 });
   const wallInnerMat = new THREE.MeshStandardMaterial({ color: 0xb9a58c, roughness: 0.92, metalness: 0.02 });
   const floorMat = new THREE.MeshStandardMaterial({ color: 0x3c2a1e, roughness: 0.72, metalness: 0.04 });
   const ceilMat = new THREE.MeshStandardMaterial({ color: 0x241f1c, roughness: 0.95 });
@@ -27,16 +27,7 @@ export function buildShop(opts) {
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.7 });
 
   // ---------- shell ----------
-  // upper mass of the building, so the street still has a building above the shop
-  const upper = new THREE.Mesh(
-    new THREE.BoxGeometry(depth, Math.max(2, height - ceilY), width),
-    new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.95 }),
-  );
-  upper.position.set(faceX + side * (depth / 2 - 0.16), ceilY + (height - ceilY) / 2, zc);
-  upper.castShadow = true;
-  upper.receiveShadow = true;
-  group.add(upper);
-
+  // the building above the shop is built by world.js with the street's own facade material
   // floor and ceiling
   const floor = new THREE.Mesh(new THREE.BoxGeometry(span, 0.12, halfW * 2), floorMat);
   floor.position.set(faceX + side * span / 2, floorY - 0.06, zc);
@@ -86,8 +77,8 @@ export function buildShop(opts) {
   group.add(header);
 
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x0e1218, roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.42,
-    envMapIntensity: 1.4,
+    color: 0x121820, roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.4,
+    envMapIntensity: 1.4, emissive: 0x2a1a0c, emissiveIntensity: 0.7,
   });
   for (const s of [-1, 1]) {
     const g = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.5, panelLen * 0.72), glassMat);
@@ -176,6 +167,17 @@ export function buildShop(opts) {
   const roomLight = new THREE.PointLight(0xffd0a0, 9, 13, 2);
   roomLight.position.set(counterX - side * 0.4, ceilY - 0.7, zc);
   group.add(roomLight);
+
+  // light spilling out of the doorway onto the pavement, so the shop reads as open from the street
+  const spill = new THREE.PointLight(0xffc98a, 7, 10, 2);
+  spill.position.set(faceX - side * 0.6, 2.1, zc);
+  group.add(spill);
+  const threshold = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5, 0.05, DOOR_HALF * 2),
+    new THREE.MeshBasicMaterial({ color: 0xffd7a0, toneMapped: false }),
+  );
+  threshold.position.set(faceX - side * 0.15, floorY + 0.02, zc);
+  group.add(threshold);
 
   // a floor mat and a plant, so the room is not a bare box
   const mat = new THREE.Mesh(

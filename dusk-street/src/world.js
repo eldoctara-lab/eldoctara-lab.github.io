@@ -281,11 +281,23 @@ export function buildWorld(scene, { mobile = false } = {}) {
       map.repeat.set(rx, ry); map.needsUpdate = true;
       emis.repeat.set(rx, ry); emis.needsUpdate = true;
 
-      // Two of the buildings on the opening stretch are walk-in shops: a doorway in the street wall
-      // and a real room behind it. They replace the solid box and the flat shopfront band.
+      // Two of the buildings on the opening stretch are walk-in shops: a doorway in the street wall and a
+      // real room behind it. The building above the shop is the normal facade, lifted to clear the room.
       const faceX = x - side * (d / 2 + 0.16);
-      if (!shopDone[side] && zc > 6 && zc < 44) {
-        shopDone[side] = true;
+      const isShop = !shopDone[side] && zc > 6 && zc < 44;
+      if (isShop) shopDone[side] = true;
+
+      const mat = new THREE.MeshStandardMaterial({
+        map, emissiveMap: emis, emissive: 0xffffff, emissiveIntensity: 1.0,
+        roughness: 0.92, metalness: 0.02, envMapIntensity: 0.3,
+      });
+      const bodyH = isShop ? Math.max(2, h - 3.7) : h;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(d, bodyH, w), mat);
+      b.position.set(x, isShop ? 3.7 + bodyH / 2 : bodyH / 2, zc);
+      b.receiveShadow = true;
+      buildingGroup.add(b);
+
+      if (isShop) {
         const shopName = SHOP_NAME_LIST[bi % SHOP_NAME_LIST.length];
         const tintHex = [0xffc08a, 0xa8d8ff, 0xff9db0, 0xffe0a0][bi % 4];
         const shop = buildShop({
@@ -296,22 +308,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
         buildingGroup.add(shop.group);
         for (const c of shop.colliders) colliders.push(c);
         shops.push(shop);
-        z += w + 0.8 + rng() * 2.4;
-        bi++;
-        continue;
       }
 
-      const mat = new THREE.MeshStandardMaterial({
-        map, emissiveMap: emis, emissive: 0xffffff, emissiveIntensity: 1.0,
-        roughness: 0.92, metalness: 0.02, envMapIntensity: 0.3,
-      });
-      const b = new THREE.Mesh(new THREE.BoxGeometry(d, h, w), mat);
-      b.position.set(x, h / 2, zc);
-      b.receiveShadow = true;
-      buildingGroup.add(b);
-
-      // shopfront band on the street face
-      if (Math.abs(zc) < 120) {
+      // shopfront band on the street face (walk-in shops build their own front instead)
+      if (!isShop && Math.abs(zc) < 120) {
         const tints = [0xffc08a, 0xa8d8ff, 0xff9db0, 0xffe0a0, 0xa8ffcf, 0xffd0f0];
         const shopMat = new THREE.MeshStandardMaterial({
           map: shopTex.map.clone(), emissiveMap: shopTex.emissive.clone(),
@@ -358,10 +358,12 @@ export function buildWorld(scene, { mobile = false } = {}) {
         }
       }
 
-      colliders.push({
-        minX: x - d / 2 - 0.2, maxX: x + d / 2 + 0.2,
-        minZ: zc - w / 2 - 0.2, maxZ: zc + w / 2 + 0.2,
-      });
+      if (!isShop) {
+        colliders.push({
+          minX: x - d / 2 - 0.2, maxX: x + d / 2 + 0.2,
+          minZ: zc - w / 2 - 0.2, maxZ: zc + w / 2 + 0.2,
+        });
+      }
 
       z += w + 0.8 + rng() * 2.4;
       bi++;
