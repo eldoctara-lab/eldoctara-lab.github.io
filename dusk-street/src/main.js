@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildWorld, setRendererForPMREM } from './world.js';
 import { Car, makeParkedCar } from './car.js';
+import { loadFleet, makeFleetCar } from './fleet.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
 import { Input } from './input.js';
@@ -107,13 +108,29 @@ const parked = [
   [-5.75, 78, 0, 0x4b4238], [5.75, 96, Math.PI, 0x2d3b34], [-5.75, -128, 0, 0x53483f],
 ];
 const carColliders = [];
+const parkedGroups = [];
 for (const [x, z, yaw, color] of parked) {
   const g = makeParkedCar(color);
   g.position.set(x, 0, z);
   g.rotation.y = yaw;
   scene.add(g);
+  parkedGroups.push(g);
   carColliders.push({ minX: x - 1.15, maxX: x + 1.15, minZ: z - 2.35, maxZ: z + 2.35 });
 }
+
+// swap the boxy procedural parked cars for real car bodies once they arrive
+loadFleet((models) => {
+  if (!models.length) return;
+  parked.forEach(([x, z, yaw, color], i) => {
+    const body = makeFleetCar(models, i, color);
+    if (!body) return;
+    const old = parkedGroups[i];
+    if (old) scene.remove(old);
+    body.position.set(x, 0, z);
+    body.rotation.y = yaw;
+    scene.add(body);
+  });
+});
 
 const colliders = world.colliders.concat(carColliders);
 
