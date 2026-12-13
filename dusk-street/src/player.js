@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp } from './util.js';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
+import { MeshoptDecoder } from '../vendor/addons/libs/meshopt_decoder.module.js';
+import { stylePerson, measurePerson } from './person.js';
 
 const SKIN = 0xc98d63;
 const JACKET = 0x2b3a55;
@@ -178,90 +180,64 @@ export class Player {
     }
   }
 
+  // The player wears a body from the same family as the crowd, so the street is one art style. The
+  // model carries its own Idle and Walk clips; there is no Run clip, so running is the walk speeded up.
   loadCharacter() {
-    // The soldier rig is the one that survives the borrowed mocap clips. Michelle's bind pose does not:
-    // her bones come out inverted (head below the feet), which rendered as a stretched figure standing
-    // on top of the car. Until that retarget is solved properly, the player wears the soldier body.
-    this.loadSoldier(0);
-  }
-
-  loadCivilian(i) {
-    const urls = ['./assets/civilian.glb', 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/Michelle.glb'];
-    if (i >= urls.length) return;
-    new GLTFLoader().load(urls[i], (g) => this.mountModel(g, true), undefined, () => this.loadCivilian(i + 1));
-  }
-
-  loadSoldier(i) {
-    const urls = ['./assets/character.glb', 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/Soldier.glb'];
-    if (i >= urls.length) return;
-    new GLTFLoader().load(urls[i], (g) => this.mountModel(g, false), undefined, () => this.loadSoldier(i + 1));
-  }
-
-  // Borrows the walk/run/idle mocap clips from the Mixamo soldier rig; both share mixamorig bone names.
-  borrowClips() {
-    const urls = ['./assets/character.glb', 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/Soldier.glb'];
+    const urls = ['./assets/peds/casual2-male.glb', './assets/peds/casual-male.glb'];
     const attempt = (i) => {
       if (i >= urls.length) { this.modelReady = true; return; }
-      new GLTFLoader().load(urls[i], (g) => {
-        this.addClips(g.animations);
-        this.setAction('Idle', 0);
-        this.modelReady = true;
-      }, undefined, () => attempt(i + 1));
+      const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      loader.load(urls[i], (g) => this.mountModel(g), undefined, () => attempt(i + 1));
     };
     attempt(0);
   }
 
   addClips(clips) {
     for (const raw of clips) {
-      if (!/^(idle|walk|run)$/i.test(raw.name)) continue;
+      const short = String(raw.name || '').replace(/^.*[|:]/, '');
+      const hit = /^(idle|walk|run)$/i.exec(short);
+      if (!hit) continue;
+      const name = hit[1][0].toUpperCase() + hit[1].slice(1).toLowerCase();
+      if (this.actions[name]) continue;
       const clip = raw.clone();
       clip.tracks = clip.tracks.filter((t) => t.name.endsWith('.quaternion'));
+      if (!clip.tracks.length) continue;
       const a = this.mixer.clipAction(clip);
-      this.actions[clip.name] = a;
+      this.actions[name] = a;
       a.enabled = true;
       a.setEffectiveWeight(0);
       a.play();
     }
   }
 
-  mountModel(gltf, isCivilian) {
+  mountModel(gltf) {
     const model = gltf.scene;
-    model.rotation.y = Math.PI;
     const lights = [];
     model.traverse((o) => { if (o.isLight) lights.push(o); });
     for (const l of lights) { if (l.parent) l.parent.remove(l); }
-    const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
-    if (size.y > 0.01) {
-      const k = 1.75 / size.y;
-      if (k < 0.4 || k > 2.5) model.scale.multiplyScalar(k);
-    }
+
+    // these rigs face +Z, which is the game's forward, so no yaw correction is needed
+    const { scale, foot } = measurePerson(model);
+    model.scale.setScalar(scale);
+    model.position.y = -foot * scale;
+
+    stylePerson(model, { shirt: 0x9a4a2f, pants: 0x232a33, skin: 0xc68a5c, hair: 0x1a1410 });
     model.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = false;
         o.frustumCulled = false;
-        if (!isCivilian && o.material) {
-          const mats = Array.isArray(o.material) ? o.material : [o.material];
-          for (const m of mats) {
-            if (m.color) m.color.lerp(new THREE.Color(0x93a2b8), 0.6);
-            m.roughness = 0.86;
-            m.metalness = 0.04;
-          }
-        }
       }
     });
+
     this.modelRoot = model;
     this.group.add(model);
     this.body.visible = false;
     this.mixer = new THREE.AnimationMixer(model);
-    if (isCivilian) {
-      this.borrowClips();
-    } else {
-      this.addClips(gltf.animations);
-      this.setAction('Idle', 0);
-      this.modelReady = true;
-    }
+    this.addClips(gltf.animations || []);
+    this.setAction('Idle', 0);
+    this.modelReady = true;
   }
 
   setAction(name, fade = 0.2) {

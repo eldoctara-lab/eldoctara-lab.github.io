@@ -7,19 +7,17 @@ import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { clone as cloneSkeleton } from '../vendor/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from '../vendor/addons/libs/meshopt_decoder.module.js';
 import { mulberry32 } from './util.js';
+import { stylePerson, measurePerson, pick, SKIN_TONES, HAIR_COLORS, SHIRT_COLORS, PANTS_COLORS } from './person.js';
 
-// yaw is the model's own facing: Mixamo exports face -Z, the Quaternius people face +Z
+// One family of bodies for the whole street, including the player: the realistic Mixamo soldier next to
+// these low-poly people read as two different games in one shot. These rigs face +Z, the game's forward.
 const MODELS = [
-  { url: './assets/character.glb', yaw: Math.PI },          // Mixamo vanguard soldier
-  { url: './assets/peds/casual-male.glb', yaw: 0 },
-  { url: './assets/peds/casual2-male.glb', yaw: 0 },
-  { url: './assets/peds/casual-bald.glb', yaw: 0 },
-  { url: './assets/peds/casual-female.glb', yaw: 0 },
-  { url: './assets/peds/casual3-female.glb', yaw: 0 },
+  './assets/peds/casual-male.glb',
+  './assets/peds/casual2-male.glb',
+  './assets/peds/casual-bald.glb',
+  './assets/peds/casual-female.glb',
+  './assets/peds/casual3-female.glb',
 ];
-
-// clothing is tinted per person; skin, face and hair are left alone
-const TINTABLE = /shirt|pants|belt|body|vanguard/i;
 
 const LANES = [
   { x: -9.0, dir: 1 },
@@ -73,40 +71,23 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
   let done = 0;
   const step = () => { done += 1; if (done >= MODELS.length) fill(); };
 
-  MODELS.forEach((spec, index) => {
-    const url = spec.url;
+  MODELS.forEach((url, index) => {
     // the Quaternius people are EXT_meshopt_compression; without the decoder they load as nothing
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     loader.load(url, (g) => {
       try {
         stripLights(g.scene);
-        g.scene.rotation.y = spec.yaw;
+        g.scene.rotation.y = 0;
         // the model's own bounds are the only honest ruler across rigs: bones are named differently
         // and skinned geometry reports its bind-pose box, which is what we want here
-        const box = new THREE.Box3().setFromObject(g.scene);
-        const size = box.getSize(new THREE.Vector3());
-        // The box is not a reliable height: the Quaternius models carry a root that makes their
-        // bind-pose box about 45% taller than the person, which shrank them to 1.1 m. Bones are the
-        // honest ruler, with a small allowance for the skull above the head bone.
-        g.scene.updateMatrixWorld(true);
-        const v = new THREE.Vector3();
-        let head = -Infinity;
-        let foot = Infinity;
-        g.scene.traverse((o) => {
-          if (!o.isBone) return;
-          o.getWorldPosition(v);
-          if (/head/i.test(o.name)) head = Math.max(head, v.y);
-          if (/foot|toe/i.test(o.name)) foot = Math.min(foot, v.y);
-        });
-        const boneH = head > foot && Number.isFinite(head) && Number.isFinite(foot) ? head - foot : 0;
-        const h = boneH > 0.2 ? boneH * 1.12 : (size.y > 0.2 && Number.isFinite(size.y) ? size.y : 1.72);
+        const { scale, foot } = measurePerson(g.scene);
         const walk = pickWalk(g.animations || []);
         templates[index] = {
           name: url.split('/').pop().replace('.glb', ''),
           root: g.scene,
-          unit: 1.72 / h,
-          minY: Number.isFinite(foot) ? foot : (Number.isFinite(box.min.y) ? box.min.y : 0),
+          unit: scale,
+          minY: foot,
           walk,
         };
       } catch (err) {
@@ -125,18 +106,16 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
       const group = new THREE.Group();
       const body = cloneSkeleton(tpl.root);
 
-      const tint = new THREE.Color().setHSL(rng(), 0.25 + rng() * 0.45, 0.42 + rng() * 0.3);
       body.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true;
         o.frustumCulled = false;
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        const cloned = mats.map((m) => {
-          const c = m.clone();
-          if (c.color && TINTABLE.test(m.name || '')) c.color.copy(tint);
-          return c;
-        });
-        o.material = Array.isArray(o.material) ? cloned : cloned[0];
+      });
+      stylePerson(body, {
+        shirt: pick(SHIRT_COLORS, rng),
+        pants: pick(PANTS_COLORS, rng),
+        skin: pick(SKIN_TONES, rng),
+        hair: pick(HAIR_COLORS, rng),
       });
 
       const height = 0.94 + rng() * 0.14;
