@@ -1,0 +1,136 @@
+// Third-person camera: orbit on foot, spring chase in the car.
+import * as THREE from 'three';
+import { clamp, damp, lerp } from './util.js';
+
+export class CameraRig {
+  constructor(camera) {
+    this.camera = camera;
+    this.mode = 'foot';
+    this.yaw = Math.PI;
+    this.pitch = -0.10;
+    this.userYaw = 0;
+    this.userPitch = 0;
+    this.lookIdle = 99;
+    this.pos = new THREE.Vector3(0, 2.4, 8);
+    this.look = new THREE.Vector3(0, 1.4, 0);
+    this.fov = 60;
+    this.roll = 0;
+    this.initialised = false;
+    this.tmpDir = new THREE.Vector3();
+    this.tmpPos = new THREE.Vector3();
+  }
+
+  addLook(dx, dy) {
+    this.userYaw = clamp(this.userYaw - dx * 0.0034, -2.6, 2.6);
+    this.userPitch = clamp(this.userPitch - dy * 0.0026, -0.7, 0.5);
+    this.lookIdle = 0;
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    this.userYaw = 0;
+    this.userPitch = 0;
+    this.lookIdle = 99;
+  }
+
+  update(dt, { player, car, colliders }) {
+    this.lookIdle += dt;
+    if (this.mode === 'car' && this.lookIdle > 1.1) {
+      this.userYaw = damp(this.userYaw, 0, 2.4, dt);
+      this.userPitch = damp(this.userPitch, 0, 2.4, dt);
+    }
+
+    let target = new THREE.Vector3();
+    let dist;
+    let lambda = 9;
+    let baseYaw = this.yaw;
+    let basePitch = this.pitch;
+
+    if (this.mode === 'car') {
+      const speed = Math.abs(car.speed);
+      baseYaw = car.yaw;
+      basePitch = -0.085 - clamp(speed * 0.0012, 0, 0.05);
+      target.copy(car.pos).add(new THREE.Vector3(0, 1.05, 0));
+      target.addScaledVector(car.forward, 2.2 + speed * 0.12);
+      dist = 7.9 + speed * 0.06;
+      lambda = 8.5;
+    } else {
+      target.copy(player.pos).add(new THREE.Vector3(0, 1.45, 0));
+      dist = 4.15;
+      lambda = 13;
+      // drift the camera behind the player once they have been walking a moment
+      if (this.lookIdle > 1.2 && player.speed > 0.7) {
+        let d = player.yaw - this.yaw;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        this.yaw += d * (1 - Math.exp(-2.0 * dt));
+      }
+    }
+
+    // the stored yaw/pitch are the foot-mode base; user look is added on top and never fed back
+    const viewYaw = baseYaw + this.userYaw;
+    const viewPitch = clamp(basePitch + this.userPitch, -1.2, 0.9);
+    this.viewYaw = viewYaw;
+    this.viewPitch = viewPitch;
+    const dir = this.tmpDir.set(
+      Math.sin(viewYaw) * Math.cos(viewPitch),
+      Math.sin(viewPitch),
+      Math.cos(viewYaw) * Math.cos(viewPitch)
+    ).normalize();
+
+    const desired = this.tmpPos.copy(target).addScaledVector(dir, -dist);
+    if (desired.y < 0.45) desired.y = 0.45;
+
+    if (colliders && colliders.length) {
+      // pull the camera in if it would end up inside a building
+      const steps = 5;
+      for (let i = 0; i < steps; i++) {
+        let inside = false;
+        for (const c of colliders) {
+          if (desired.x > c.minX - 0.4 && desired.x < c.maxX + 0.4 && desired.z > c.minZ - 0.4 && desired.z < c.maxZ + 0.4) {
+            inside = true;
+            break;
+          }
+        }
+        if (!inside) break;
+        desired.lerp(target, 0.28);
+      }
+    }
+
+    if (!this.initialised) {
+      this.pos.copy(desired);
+      this.look.copy(target);
+      this.initialised = true;
+    }
+
+    this.pos.x = damp(this.pos.x, desired.x, lambda, dt);
+    this.pos.y = damp(this.pos.y, desired.y, lambda, dt);
+    this.pos.z = damp(this.pos.z, desired.z, lambda, dt);
+    this.look.x = damp(this.look.x, target.x, lambda * 1.35, dt);
+    this.look.y = damp(this.look.y, target.y, lambda * 1.35, dt);
+    this.look.z = damp(this.look.z, target.z, lambda * 1.35, dt);
+
+    this.camera.position.copy(this.pos);
+
+    // a little shake at speed, a little lean in the corners
+    const speed = this.mode === 'car' ? Math.abs(car.speed) : 0;
+    if (speed > 12) {
+      const s = (speed - 12) * 0.0016;
+      this.camera.position.x += Math.sin(performance.now() * 0.045) * s;
+      this.camera.position.y += Math.sin(performance.now() * 0.061) * s * 0.8;
+    }
+
+    this.camera.lookAt(this.look);
+
+    const targetRoll = this.mode === 'car' ? clamp(-car.latAccel * 0.0022, -0.05, 0.05) : 0;
+    this.roll = damp(this.roll, targetRoll, 6, dt);
+    if (Math.abs(this.roll) > 0.0005) this.camera.rotateZ(this.roll);
+
+    const targetFov = this.mode === 'car' ? 62 + clamp(speed, 0, 44) * 0.30 : 60;
+    this.fov = damp(this.fov, targetFov, 4, dt);
+    if (Math.abs(this.camera.fov - this.fov) > 0.02) {
+      this.camera.fov = this.fov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+}
