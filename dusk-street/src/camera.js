@@ -101,13 +101,20 @@ export class CameraRig {
     ).normalize();
 
     const desired = this.tmpPos.copy(target).addScaledVector(dir, -dist);
-    // indoors, slide the camera off the player's centre line: shoulder height in a narrow room means
-    // the back of the player's head covers half the shop
-    if (indoor && this.mode !== 'car') {
-      desired.x += Math.cos(viewYaw) * 0.95;
-      desired.z -= Math.sin(viewYaw) * 0.95;
-    }
     if (desired.y < 0.45) desired.y = 0.45;
+    // indoors, slide the camera off the player's centre line: shoulder height in a narrow room means
+    // the back of the player's head covers half the shop. Only when that spot is clear of walls, or the
+    // camera ends up jammed in a door jamb with a wall across half the screen.
+    if (indoor && this.mode !== 'car') {
+      const ox = desired.x + Math.cos(viewYaw) * 0.8;
+      const oz = desired.z - Math.sin(viewYaw) * 0.8;
+      const blocked = (walls || colliders || []).some((c) => ox > c.minX - 0.35 && ox < c.maxX + 0.35
+        && oz > c.minZ - 0.35 && oz < c.maxZ + 0.35);
+      if (!blocked) {
+        desired.x = ox;
+        desired.z = oz;
+      }
+    }
 
     // Keep walls from being cut through. Testing only the camera's own position was not enough: standing
     // inside a shop put the wall between the camera and the player and you saw straight through it.
