@@ -6,9 +6,10 @@ import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { clone as cloneSkeleton } from '../vendor/addons/utils/SkeletonUtils.js';
 import { mulberry32 } from './util.js';
 
-// Xbot is left out on purpose: its rig is Z-up, so it renders lying on the pavement until the export
-// is re-axed. Michelle and the vanguard soldier both stand and walk correctly.
-const MODELS = ['./assets/civilian.glb', './assets/character.glb'];
+// Only rigs that stand up straight with the borrowed clips are used. Xbot is Z-up (it rendered lying
+// on the pavement) and Michelle's bind pose inverts under the soldier's clips (head below feet), so
+// both are out until their retarget is fixed. Variety comes from tint, height, walk speed and phase.
+const MODELS = ['./assets/character.glb'];
 const CLIP_SRC = './assets/character.glb';
 
 const LANES = [
@@ -132,7 +133,9 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
 
       // start most of the crowd within sight of the player's start so the street looks lived in,
       // and put one person right beside the opening camera so the street reads as busy at a glance
-      const z = i === 1 ? 44.5 : 4 + i * 8 + rng() * 5;
+      // Start the crowd down the street from the opening camera: the sidewalk is off to the side of a
+      // camera looking straight down the road, so people have to be 15-40 m ahead to be in the shot.
+      const z = 36 - i * 6 + rng() * 4;
       group.position.set(lane.x, 0, z);
       group.rotation.y = lane.dir > 0 ? 0 : Math.PI;
       scene.add(group);

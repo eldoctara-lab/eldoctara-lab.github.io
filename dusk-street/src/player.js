@@ -179,12 +179,15 @@ export class Player {
   }
 
   loadCharacter() {
-    this.loadCivilian(0);
+    // The soldier rig is the one that survives the borrowed mocap clips. Michelle's bind pose does not:
+    // her bones come out inverted (head below the feet), which rendered as a stretched figure standing
+    // on top of the car. Until that retarget is solved properly, the player wears the soldier body.
+    this.loadSoldier(0);
   }
 
   loadCivilian(i) {
     const urls = ['./assets/civilian.glb', 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/Michelle.glb'];
-    if (i >= urls.length) { this.loadSoldier(0); return; }
+    if (i >= urls.length) return;
     new GLTFLoader().load(urls[i], (g) => this.mountModel(g, true), undefined, () => this.loadCivilian(i + 1));
   }
 

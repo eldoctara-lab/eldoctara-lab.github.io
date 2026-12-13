@@ -664,6 +664,60 @@ window.__modelInfo = () => {
   return { size: size.toArray().map((n) => +n.toFixed(2)), meshes, visible, pos: player.modelRoot.position.toArray(), scale: player.modelRoot.scale.toArray(), mixer: !!player.mixer, actions: Object.keys(player.actions), current: player.current };
 };
 window.__menu = () => ({ state, quality: settings.quality, shadows: settings.shadows, look: settings.look });
+window.__scene = scene;
+window.__player = player;
+window.__pedsObj = peds;
+window.__carObj = car;
+window.__pinfo = () => {
+  const out = { ready: player.modelReady, current: player.current, actions: Object.keys(player.actions || {}), group: player.group.position.toArray().map((n) => +n.toFixed(2)) };
+  const m = player.modelRoot;
+  if (!m) { out.none = true; return out; }
+  out.scale = m.scale.toArray().map((n) => +n.toFixed(3));
+  out.rot = m.rotation.toArray().slice(0, 3).map((n) => +n.toFixed(2));
+  out.meshes = [];
+  const v = new THREE.Vector3();
+  m.traverse((o) => {
+    if (!o.isMesh) return;
+    const b = new THREE.Box3().setFromObject(o);
+    const sz = b.getSize(new THREE.Vector3());
+    o.getWorldPosition(v);
+    out.meshes.push({ n: o.name, skinned: !!o.isSkinnedMesh, size: sz.toArray().map((x) => +x.toFixed(2)), world: v.toArray().map((x) => +x.toFixed(1)) });
+  });
+  let bones = 0; let hy = -1e9; let fy = 1e9;
+  m.traverse((o) => {
+    if (!o.isBone) return;
+    bones++;
+    o.getWorldPosition(v);
+    if (/Head$/i.test(o.name)) hy = Math.max(hy, v.y);
+    if (/Foot$/i.test(o.name)) fy = Math.min(fy, v.y);
+  });
+  out.bones = bones; out.headY = +hy.toFixed(2); out.footY = +fy.toFixed(2);
+  return out;
+};
+
+window.__camera = camera;
+window.__audit = (minH = 2.6) => {
+  const out = [];
+  const box = new THREE.Box3();
+  scene.traverse((o) => {
+    if (!(o.isMesh || o.isSkinnedMesh) || !o.visible) return;
+    box.setFromObject(o);
+    const s = box.getSize(new THREE.Vector3());
+    const c = box.getCenter(new THREE.Vector3());
+    if (!Number.isFinite(s.y) || s.y < minH) return;
+    out.push({ name: o.name || o.type, skinned: !!o.isSkinnedMesh, size: s.toArray().map((n) => +n.toFixed(2)), center: c.toArray().map((n) => +n.toFixed(1)), visible: o.visible });
+  });
+  return out.slice(0, 40);
+};
+window.__pick = (nx = 0, ny = 0) => {
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+  return rc.intersectObjects(scene.children, true).slice(0, 8).map((h) => ({
+    name: h.object.name || h.object.type, dist: +h.distance.toFixed(2),
+    pt: h.point.toArray().map((n) => +n.toFixed(2)), skinned: !!h.object.isSkinnedMesh,
+  }));
+};
+
 
 // ---------------- boot ----------------
 applySettings();
