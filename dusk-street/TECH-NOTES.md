@@ -105,3 +105,12 @@ Renaming the Mixamo walk clip onto Bip01 bones works mechanically (see the BIP_M
 
 ## Capture-camera gotcha
 `__cam()` + `__camShot()` frames come back mostly white when the free camera sits low and close to the player car or the kerb: the composer draws only a slice of the canvas at that position. The gameplay capture path (`__shotAt`) is unaffected. For proof shots use the sidewalk camera at y≈0.85-1.75 aimed along the street, or just use `__shotAt`.
+
+## 2026-12-13 - moving traffic
+- `src/traffic.js` spawns a few CC0 Kenney car bodies (same glbs as the parked fleet) that loop along
+  the two lanes and swap ends at z = +-150. Count is 2 on the mobile viewport, 3 on desktop.
+- `window.__traffic()` returns each car's z/lane/direction; `window.__trafficBring(i, dz)` moves one
+  relative to the player's car for screenshots. `?nopeds=1` turns traffic off with the pedestrians.
+- `window.__shotAt(t)` rebuilds the sim from t=0, so any placement done before it is wiped. For proof
+  frames with a placed car use `__cam(px,py,pz, tx,ty,tz, fov)` + `__camShot()` instead.
+- Traffic cars are visual only: no collision with the player, so you can drive through them.
