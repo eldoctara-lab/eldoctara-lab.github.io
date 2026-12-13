@@ -551,8 +551,12 @@ window.__camShot = () => {
   camera.fov = freeCam.fov;
   camera.updateProjectionMatrix();
   camera.lookAt(freeCam.t);
-  renderer.render(scene, camera);
-  return document.getElementById('view').toDataURL('image/png');
+  const prevBloom = bloomPass.enabled;
+  bloomPass.enabled = false;
+  renderFrame();
+  const url = document.getElementById('view').toDataURL('image/png');
+  bloomPass.enabled = prevBloom;
+  return url;
 };
 window.__direct = () => {
   const read = () => {
