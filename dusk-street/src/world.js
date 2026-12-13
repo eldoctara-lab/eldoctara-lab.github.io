@@ -4,6 +4,7 @@ import {
   mergeGeoms, clamp, damp, mulberry32,
   makeAsphalt, makeConcrete, makeGlow, makeFacade, PALETTES, makeShopSign, SHOP_NAME_LIST,
 } from './util.js';
+import { buildShop } from './shop.js';
 
 const SUN_DIR = new THREE.Vector3(0.42, 0.16, -0.9).normalize();
 
@@ -258,6 +259,8 @@ export function buildWorld(scene, { mobile = false } = {}) {
   root.add(buildingGroup);
 
   const shopTex = makeShopfront();
+  const shops = [];
+  const shopDone = { '-1': false, '1': false };
   let bi = 0;
   for (const side of [-1, 1]) {
     let z = -172;
@@ -277,6 +280,26 @@ export function buildWorld(scene, { mobile = false } = {}) {
       const ry = Math.max(1, Math.round(h / 21));
       map.repeat.set(rx, ry); map.needsUpdate = true;
       emis.repeat.set(rx, ry); emis.needsUpdate = true;
+
+      // Two of the buildings on the opening stretch are walk-in shops: a doorway in the street wall
+      // and a real room behind it. They replace the solid box and the flat shopfront band.
+      const faceX = x - side * (d / 2 + 0.16);
+      if (!shopDone[side] && zc > 6 && zc < 44) {
+        shopDone[side] = true;
+        const shopName = SHOP_NAME_LIST[bi % SHOP_NAME_LIST.length];
+        const tintHex = [0xffc08a, 0xa8d8ff, 0xff9db0, 0xffe0a0][bi % 4];
+        const shop = buildShop({
+          side, zc, width: w, depth: d, height: h, faceX,
+          signTex: makeShopSign(shopName, '#' + new THREE.Color(tintHex).getHexString()),
+          tint: tintHex, name: shopName,
+        });
+        buildingGroup.add(shop.group);
+        for (const c of shop.colliders) colliders.push(c);
+        shops.push(shop);
+        z += w + 0.8 + rng() * 2.4;
+        bi++;
+        continue;
+      }
 
       const mat = new THREE.MeshStandardMaterial({
         map, emissiveMap: emis, emissive: 0xffffff, emissiveIntensity: 1.0,
@@ -517,7 +540,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
     }
   }
 
-  return { root, colliders, lamps, sun, sky, update, SUN_DIR };
+  return { root, colliders, lamps, sun, sky, update, SUN_DIR, shops };
 }
 
 // PMREM needs a renderer; main.js hands one over before building the world.

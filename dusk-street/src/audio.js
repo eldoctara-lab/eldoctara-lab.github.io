@@ -72,6 +72,30 @@ export class Sound {
       squeal.start();
       this.squeal = { osc: squeal, gain: squealGain };
 
+      // street ambience: brown-ish noise under a lowpass, so the street is never silent
+      const ambBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 3), ctx.sampleRate);
+      const ad = ambBuf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < ad.length; i++) {
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.02 * w) / 1.02;
+        ad[i] = last * 3.2;
+      }
+      const amb = ctx.createBufferSource();
+      amb.buffer = ambBuf;
+      amb.loop = true;
+      const ambFilter = ctx.createBiquadFilter();
+      ambFilter.type = 'lowpass';
+      ambFilter.frequency.value = 520;
+      ambFilter.Q.value = 0.4;
+      const ambGain = ctx.createGain();
+      ambGain.gain.value = 0;
+      amb.connect(ambFilter);
+      ambFilter.connect(ambGain);
+      ambGain.connect(master);
+      amb.start();
+      this.ambience = { gain: ambGain, filter: ambFilter };
+
       this.ready = true;
       if (ctx.state === 'suspended') ctx.resume();
     } catch (err) {
@@ -79,11 +103,18 @@ export class Sound {
     }
   }
 
-  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround }) {
+  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside }) {
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const absSpeed = Math.abs(speed);
+
+    // ambience: the street breathes, and a shop interior muffles it
+    if (this.ambience) {
+      const target = inside ? 0.035 : 0.085;
+      this.ambience.gain.gain.setTargetAtTime(target, now, 0.25);
+      this.ambience.filter.frequency.setTargetAtTime(inside ? 260 : 520, now, 0.3);
+    }
 
     if (mode === 'car') {
       const gearSpan = 9.5;
@@ -132,6 +163,50 @@ export class Sound {
     g.gain.value = level;
     src.connect(f); f.connect(g); g.connect(this.master);
     src.start(now);
+  }
+
+  // a car horn somewhere down the street: level falls off with distance
+  horn(level = 1) {
+    if (!this.ready || level <= 0.03) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.14 * level, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 2100;
+    g.connect(f);
+    f.connect(this.master);
+    for (const freq of [392, 494]) {
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.value = freq;
+      o.connect(g);
+      o.start(now);
+      o.stop(now + 0.52);
+    }
+  }
+
+  // shop door bell
+  chime() {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    for (const [freq, delay] of [[1046, 0], [1568, 0.09]]) {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + delay);
+      g.gain.exponentialRampToValueAtTime(0.09, now + delay + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.7);
+      o.connect(g);
+      g.connect(this.master);
+      o.start(now + delay);
+      o.stop(now + delay + 0.75);
+    }
   }
 
   door() {

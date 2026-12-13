@@ -1,0 +1,222 @@
+// A shop you can actually walk into. The street wall gets a doorway, and behind it is a real room:
+// floor, ceiling, shelving with goods, a counter, hanging lamps and a shopkeeper. Everything is built
+// from boxes so it costs almost nothing on a phone, and the interior is lit by one point light.
+import * as THREE from 'three';
+import { mergeGeoms, mulberry32 } from './util.js';
+
+const T = 0.3;          // wall thickness
+const DOOR_HALF = 1.1;  // 2.2 m opening: the player's collision radius is 0.42, so this is comfortable
+
+export function buildShop(opts) {
+  const { side, zc, width, depth, height, faceX, signTex, tint, name } = opts;
+  const rng = mulberry32(Math.floor(Math.abs(zc) * 37 + (side > 0 ? 11 : 3)));
+  const group = new THREE.Group();
+  const colliders = [];
+
+  const halfW = (width - 1.2) / 2;
+  const inX = faceX + side * Math.min(6.4, depth * 0.45);
+  const floorY = 0.18;
+  const ceilY = 3.7;
+  const span = Math.abs(inX - faceX);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x6a5c50, roughness: 0.95, metalness: 0.02 });
+  const wallInnerMat = new THREE.MeshStandardMaterial({ color: 0xb9a58c, roughness: 0.92, metalness: 0.02 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x3c2a1e, roughness: 0.72, metalness: 0.04 });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x241f1c, roughness: 0.95 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a3d28, roughness: 0.7, metalness: 0.05 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.7 });
+
+  // ---------- shell ----------
+  // upper mass of the building, so the street still has a building above the shop
+  const upper = new THREE.Mesh(
+    new THREE.BoxGeometry(depth, Math.max(2, height - ceilY), width),
+    new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.95 }),
+  );
+  upper.position.set(faceX + side * (depth / 2 - 0.16), ceilY + (height - ceilY) / 2, zc);
+  upper.castShadow = true;
+  upper.receiveShadow = true;
+  group.add(upper);
+
+  // floor and ceiling
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(span, 0.12, halfW * 2), floorMat);
+  floor.position.set(faceX + side * span / 2, floorY - 0.06, zc);
+  floor.receiveShadow = true;
+  group.add(floor);
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(span, 0.12, halfW * 2), ceilMat);
+  ceil.position.set(faceX + side * span / 2, ceilY, zc);
+  group.add(ceil);
+
+  // back wall + side walls
+  const back = new THREE.Mesh(new THREE.BoxGeometry(T, ceilY - floorY, halfW * 2), wallInnerMat);
+  back.position.set(inX + side * T / 2, (ceilY + floorY) / 2, zc);
+  back.receiveShadow = true;
+  group.add(back);
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(span, ceilY - floorY, T), wallInnerMat);
+    w.position.set(faceX + side * span / 2, (ceilY + floorY) / 2, zc + s * halfW);
+    w.receiveShadow = true;
+    group.add(w);
+    colliders.push({
+      minX: Math.min(faceX, inX) - 0.1, maxX: Math.max(faceX, inX) + 0.1,
+      minZ: zc + s * halfW - 0.25, maxZ: zc + s * halfW + 0.25,
+    });
+  }
+  colliders.push({
+    minX: Math.min(inX, inX + side * T) - 0.1, maxX: Math.max(inX, inX + side * T) + 0.1,
+    minZ: zc - halfW, maxZ: zc + halfW,
+  });
+
+  // ---------- front wall with a doorway ----------
+  const doorH = 2.55;
+  const panelLen = halfW - DOOR_HALF;
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(T, doorH, panelLen), wallMat);
+    p.position.set(faceX, floorY + doorH / 2, zc + s * (DOOR_HALF + panelLen / 2));
+    p.castShadow = true;
+    p.receiveShadow = true;
+    group.add(p);
+    colliders.push({
+      minX: faceX - T / 2 - 0.05, maxX: faceX + T / 2 + 0.05,
+      minZ: zc + s * DOOR_HALF, maxZ: zc + s * (DOOR_HALF + panelLen),
+    });
+  }
+  // header above the door, and the glass either side of it
+  const header = new THREE.Mesh(new THREE.BoxGeometry(T, ceilY - floorY - doorH, halfW * 2), wallMat);
+  header.position.set(faceX, floorY + doorH + (ceilY - floorY - doorH) / 2, zc);
+  group.add(header);
+
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x0e1218, roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.42,
+    envMapIntensity: 1.4,
+  });
+  for (const s of [-1, 1]) {
+    const g = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.5, panelLen * 0.72), glassMat);
+    g.position.set(faceX - side * 0.02, floorY + 1.75, zc + s * (DOOR_HALF + panelLen / 2));
+    group.add(g);
+  }
+  // door frame
+  for (const s of [-1, 1]) {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(T + 0.1, doorH + 0.08, 0.12), metalMat);
+    jamb.position.set(faceX, floorY + doorH / 2, zc + s * DOOR_HALF);
+    group.add(jamb);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(T + 0.1, 0.12, DOOR_HALF * 2), metalMat);
+  lintel.position.set(faceX, floorY + doorH, zc);
+  group.add(lintel);
+
+  // sign over the door
+  if (signTex) {
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(Math.min(halfW * 1.5, 5.4), 0.66),
+      new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, side: THREE.FrontSide }),
+    );
+    sign.position.set(faceX - side * 0.19, floorY + doorH + 0.55, zc);
+    sign.rotation.y = -side * Math.PI / 2;
+    group.add(sign);
+  }
+
+  // ---------- inside: counter, shelves, goods, lamps ----------
+  const counterX = faceX + side * span * 0.62;
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.02, 3.0), woodMat);
+  counter.position.set(counterX, floorY + 0.51, zc);
+  counter.castShadow = true;
+  counter.receiveShadow = true;
+  group.add(counter);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 3.2), new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.45, metalness: 0.1 }));
+  top.position.set(counterX, floorY + 1.06, zc);
+  top.castShadow = true;
+  group.add(top);
+  colliders.push({
+    minX: Math.min(counterX - 0.6, counterX + 0.6), maxX: Math.max(counterX - 0.6, counterX + 0.6),
+    minZ: zc - 1.6, maxZ: zc + 1.6,
+  });
+
+  // shelving on the back wall, filled with coloured goods
+  const shelfParts = [];
+  const goodsParts = [];
+  const goodsColors = [0xd9a24a, 0x9c3b3b, 0x3b6f8c, 0x5e8c4a, 0xc4c1b4, 0x8a5fa0];
+  for (let level = 0; level < 3; level++) {
+    const y = floorY + 0.9 + level * 0.85;
+    shelfParts.push({
+      geo: new THREE.BoxGeometry(0.5, 0.07, halfW * 1.5),
+      matrix: new THREE.Matrix4().makeTranslation(inX - side * 0.3, y, zc),
+    });
+    for (let k = 0; k < 9; k++) {
+      const gz = zc - halfW * 0.7 + (k / 8) * halfW * 1.4 + (rng() - 0.5) * 0.12;
+      const gw = 0.12 + rng() * 0.16;
+      const gh = 0.16 + rng() * 0.22;
+      goodsParts.push({
+        geo: new THREE.BoxGeometry(0.22 + rng() * 0.1, gh, gw),
+        matrix: new THREE.Matrix4().makeTranslation(inX - side * 0.3, y + gh / 2 + 0.04, gz),
+        color: goodsColors[Math.floor(rng() * goodsColors.length)],
+      });
+    }
+  }
+  group.add(new THREE.Mesh(mergeGeoms(shelfParts), woodMat));
+  const goodsGroup = new THREE.Group();
+  const byColor = new Map();
+  for (const g of goodsParts) {
+    if (!byColor.has(g.color)) byColor.set(g.color, []);
+    byColor.get(g.color).push({ geo: g.geo, matrix: g.matrix });
+  }
+  for (const [color, parts] of byColor) {
+    goodsGroup.add(new THREE.Mesh(mergeGeoms(parts), new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05 })));
+  }
+  group.add(goodsGroup);
+
+  // hanging lamps: emissive shades, and one real light so the room reads as lit
+  const lampParts = [];
+  for (const dz of [-halfW * 0.45, halfW * 0.45]) {
+    lampParts.push({
+      geo: new THREE.CylinderGeometry(0.26, 0.34, 0.18, 12),
+      matrix: new THREE.Matrix4().makeTranslation(counterX - side * 0.6, ceilY - 0.5, zc + dz),
+    });
+  }
+  group.add(new THREE.Mesh(mergeGeoms(lampParts), new THREE.MeshBasicMaterial({ color: 0xffdca8, toneMapped: false })));
+  const roomLight = new THREE.PointLight(0xffd0a0, 9, 13, 2);
+  roomLight.position.set(counterX - side * 0.4, ceilY - 0.7, zc);
+  group.add(roomLight);
+
+  // a floor mat and a plant, so the room is not a bare box
+  const mat = new THREE.Mesh(
+    new THREE.BoxGeometry(1.6, 0.03, 2.4),
+    new THREE.MeshStandardMaterial({ color: 0x6a3b2e, roughness: 0.95 }),
+  );
+  mat.position.set(faceX + side * span * 0.32, floorY + 0.015, zc);
+  group.add(mat);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.9 }));
+  pot.position.set(inX - side * 0.9, floorY + 0.21, zc + halfW * 0.72);
+  group.add(pot);
+  const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), new THREE.MeshStandardMaterial({ color: 0x3d6b40, roughness: 0.95 }));
+  bush.position.set(inX - side * 0.9, floorY + 0.66, zc + halfW * 0.72);
+  group.add(bush);
+
+  // the shopkeeper, behind the counter, facing the door
+  const keeper = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: 0xb07d55, roughness: 0.8 });
+  const shirt = new THREE.MeshStandardMaterial({ color: tint ? new THREE.Color(tint).multiplyScalar(0.55) : 0x445a70, roughness: 0.9 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.42, 4, 10), shirt);
+  torso.position.y = 1.15;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), skin);
+  head.position.y = 1.56;
+  const legs = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.5, 4, 8), new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.95 }));
+  legs.position.y = 0.6;
+  keeper.add(torso, head, legs);
+  keeper.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  keeper.position.set(counterX + side * 0.95, floorY, zc);
+  group.add(keeper);
+
+  return {
+    group,
+    colliders,
+    side,
+    zc,
+    door: { x: faceX - side * 0.9, z: zc },
+    counter: { x: counterX, z: zc },
+    inside: {
+      minX: Math.min(faceX, inX) - 0.4, maxX: Math.max(faceX, inX) + 0.4,
+      minZ: zc - halfW, maxZ: zc + halfW,
+    },
+    name: name || 'shop',
+  };
+}

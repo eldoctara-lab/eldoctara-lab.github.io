@@ -138,7 +138,13 @@ const colliders = world.colliders.concat(carColliders);
 
 // people on the sidewalks + soft contact shadows so the car and the player sit on the road
 const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 4 : 7) });
-const objective = createObjective(scene, document.getElementById('hud') || document.body);
+// the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
+// player that shops open
+const dropShop = world.shops.find((s) => s.side > 0) || world.shops[0] || null;
+const objective = createObjective(scene, document.getElementById('hud') || document.body, {
+  dropAt: dropShop ? dropShop.counter : null,
+  dropLabel: 'Deliver it to the shop counter',
+});
 const traffic = spawnTraffic(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 2 : 3) });
 const shadowPlayer = makeContactShadow(1.5, 1.5, 0.45);
 const shadowCar = makeContactShadow(3.4, 6.2, 0.5);
@@ -168,6 +174,8 @@ if (isCoarse) {
 // ---------------- state ----------------
 let mode = 'foot';
 let actionCooldown = 0;
+let wasInside = false;
+let hornTimer = 5;
 let running = false;
 let simTime = 0;
 let hintTimer = 0;
@@ -242,6 +250,23 @@ function simulate(dt, c) {
   shadowCar.rotation.y = car.yaw;
 
   const focus = mode === 'car' ? car.pos : player.pos;
+  const inside = world.shops.some((s) => focus.x > s.inside.minX && focus.x < s.inside.maxX
+    && focus.z > s.inside.minZ && focus.z < s.inside.maxZ);
+  if (inside && !wasInside) sound.chime();
+  wasInside = inside;
+
+  // an occasional horn from the nearest car, so the street is not a silent film
+  hornTimer -= dt;
+  if (hornTimer <= 0) {
+    hornTimer = 7 + Math.random() * 9;
+    let best = Infinity;
+    for (const t of traffic.debug()) {
+      const d = Math.hypot(t.lane - focus.x, t.z - focus.z);
+      if (d < best) best = d;
+    }
+    if (best < 60) sound.horn(clamp(1 - best / 60, 0, 1) * 0.9);
+  }
+
   world.update(dt, focus);
   cameraRig.update(dt, { player, car, colliders });
   sound.update(dt, {
@@ -252,6 +277,7 @@ function simulate(dt, c) {
     handbrake: c.handbrake,
     walking: mode === 'foot' && player.speed > 0.4,
     onGround: true,
+    inside,
   });
   updateHud(dt);
 }
@@ -666,8 +692,10 @@ window.__modelInfo = () => {
 window.__menu = () => ({ state, quality: settings.quality, shadows: settings.shadows, look: settings.look });
 window.__scene = scene;
 window.__player = player;
+window.__rig = cameraRig;
 window.__pedsObj = peds;
 window.__carObj = car;
+window.__shops = () => world.shops.map((s) => ({ name: s.name, side: s.side, zc: +s.zc.toFixed(1), door: s.door, counter: s.counter, inside: s.inside }));
 window.__pinfo = () => {
   const out = { ready: player.modelReady, current: player.current, actions: Object.keys(player.actions || {}), group: player.group.position.toArray().map((n) => +n.toFixed(2)) };
   const m = player.modelRoot;

@@ -30,7 +30,7 @@ function makeMarker(color) {
   return group;
 }
 
-export function createObjective(scene, hudRoot) {
+export function createObjective(scene, hudRoot, opts = {}) {
   const panel = document.createElement('div');
   panel.id = 'objective';
   panel.style.cssText = [
@@ -45,11 +45,12 @@ export function createObjective(scene, hudRoot) {
     + '<div id="objDist" style="font-size:12px;opacity:.7">--</div>';
   hudRoot.appendChild(panel);
 
+  const drop = opts.dropAt ? new THREE.Vector3(opts.dropAt.x, 0, opts.dropAt.z) : DROP;
   const marker = makeMarker(0xffc94d);
   scene.add(marker);
 
   const state = { stage: 'pickup', dist: 0, done: false };
-  const target = () => (state.stage === 'pickup' ? PICKUP : DROP);
+  const target = () => (state.stage === 'pickup' ? PICKUP : drop);
 
   function setText(title, text, dist) {
     panel.querySelector('#objTitle').textContent = title;
@@ -62,7 +63,7 @@ export function createObjective(scene, hudRoot) {
       state.stage = 'drop';
       marker.children[0].material.color.set(0x62d0ff);
       marker.children[1].material.color.set(0x62d0ff);
-      setText('OBJECTIVE', 'Deliver the parcel', '');
+      setText('OBJECTIVE', opts.dropLabel || 'Deliver the parcel', '');
     } else {
       state.done = true;
       state.stage = 'done';
