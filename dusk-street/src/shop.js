@@ -172,11 +172,12 @@ export function buildShop(opts) {
   const spill = new THREE.PointLight(0xffc98a, 7, 10, 2);
   spill.position.set(faceX - side * 0.6, 2.1, zc);
   group.add(spill);
+  // a warm band on the threshold only: a full slab read as a glowing white mat in the doorway
   const threshold = new THREE.Mesh(
-    new THREE.BoxGeometry(0.5, 0.05, DOOR_HALF * 2),
-    new THREE.MeshBasicMaterial({ color: 0xffd7a0, toneMapped: false }),
+    new THREE.BoxGeometry(0.35, 0.02, DOOR_HALF * 1.9),
+    new THREE.MeshBasicMaterial({ color: 0x6a4a2a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
-  threshold.position.set(faceX - side * 0.15, floorY + 0.02, zc);
+  threshold.position.set(faceX - side * 0.2, floorY + 0.03, zc);
   group.add(threshold);
 
   // a floor mat and a plant, so the room is not a bare box
@@ -196,7 +197,7 @@ export function buildShop(opts) {
   // the shopkeeper, behind the counter, facing the door
   const keeper = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: 0xb07d55, roughness: 0.8 });
-  const shirt = new THREE.MeshStandardMaterial({ color: tint ? new THREE.Color(tint).multiplyScalar(0.55) : 0x445a70, roughness: 0.9 });
+  const shirt = new THREE.MeshStandardMaterial({ color: tint ? new THREE.Color(tint).lerp(new THREE.Color(0xcfd8e6), 0.35) : 0x6f8299, roughness: 0.9 });
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.42, 4, 10), shirt);
   torso.position.y = 1.15;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), skin);
@@ -205,7 +206,7 @@ export function buildShop(opts) {
   legs.position.y = 0.6;
   keeper.add(torso, head, legs);
   keeper.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  keeper.position.set(counterX + side * 0.95, floorY, zc);
+  keeper.position.set(counterX + side * 0.85, floorY, zc);
   group.add(keeper);
 
   return {
