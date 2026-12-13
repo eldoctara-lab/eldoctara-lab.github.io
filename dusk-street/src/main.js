@@ -177,6 +177,16 @@ peds.onReady(() => {
       }
     }
   });
+
+  // people waiting at the two bus stops: the pavement needed somebody standing still on it
+  const STOPS = [{ x: 6.5 + 2.6, z: 22, yaw: -Math.PI / 2 }, { x: -(6.5 + 2.6), z: -34, yaw: Math.PI / 2 }];
+  for (const stop of STOPS) {
+    const waiting = peds.stand(krng);
+    if (!waiting) break;
+    waiting.position.set(stop.x + (krng() - 0.5) * 0.5, 0, stop.z + (krng() - 0.5) * 1.2);
+    waiting.rotation.y = stop.yaw;
+    scene.add(waiting);
+  }
 });
 // the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
 // player that shops open
