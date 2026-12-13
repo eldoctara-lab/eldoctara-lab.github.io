@@ -752,6 +752,16 @@ applySettings();
 cameraRig.update(0.016, { player, car, colliders });
 renderFrame();
 
+// Rebuild the sky environment map once the street has actually drawn: a map captured before the sky
+// shader compiles comes back white and washes out every surface in the scene.
+let envRefreshed = false;
+function refreshEnvOnce() {
+  if (envRefreshed) return;
+  envRefreshed = true;
+  try { world.refreshEnv(); } catch (err) { /* keep the first map */ }
+}
+window.__refreshEnv = () => { envRefreshed = false; refreshEnvOnce(); return true; };
+
 let loadP = 0;
 const loadTimer = setInterval(() => {
   loadP = Math.min(1, loadP + 0.22);
@@ -760,6 +770,8 @@ const loadTimer = setInterval(() => {
   if (loadP >= 1) {
     clearInterval(loadTimer);
     show(loadEl, false);
+    renderFrame();
+    refreshEnvOnce();
     if (CAPTURE) { setState('playing'); resetSim(); }
     else { setState('menu'); checkOrientation(); if (params.get('panel') === 'settings') show(settingsEl, true); }
   }

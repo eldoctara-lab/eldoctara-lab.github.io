@@ -60,12 +60,27 @@ export function buildWorld(scene, { mobile = false } = {}) {
   scene.fog = new THREE.Fog(new THREE.Color('#2a3350'), 55, 320);
 
   // Environment map from the sky itself, so metal and glass have something to reflect.
-  const pmrem = new THREE.PMREMGenerator(rendererForPMREM());
-  const envScene = new THREE.Scene();
-  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), skyMat.clone()));
-  const envTex = pmrem.fromScene(envScene, 0.02).texture;
+  // Built once here for the first frame, then rebuilt from the finished sky (refreshEnv). If the sky
+  // shader has not compiled yet when the map is captured, the map comes back white and the whole
+  // street washes out - which is what the burnt screenshots were.
+  function buildEnv() {
+    const pmrem = new THREE.PMREMGenerator(rendererForPMREM());
+    const envScene = new THREE.Scene();
+    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), skyMat.clone()));
+    // no pmrem.dispose() here: it frees the render target the returned texture lives in
+    return pmrem.fromScene(envScene, 0.02).texture;
+  }
+  let envTex = buildEnv();
   scene.environment = envTex;
   scene.environmentIntensity = 0.55;
+  function refreshEnv() {
+    const next = buildEnv();
+    const prev = envTex;
+    envTex = next;
+    scene.environment = next;
+    if (prev) prev.dispose();
+    return true;
+  }
 
   // ---------------- lights ----------------
   const hemi = new THREE.HemisphereLight(0x7494cc, 0x2e2a26, 0.8);
@@ -542,7 +557,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
     }
   }
 
-  return { root, colliders, lamps, sun, sky, update, SUN_DIR, shops };
+  return { root, colliders, lamps, sun, sky, update, SUN_DIR, shops, refreshEnv };
 }
 
 // PMREM needs a renderer; main.js hands one over before building the world.
