@@ -426,6 +426,7 @@ window.__state = () => ({ mode, state, simTime, carSpeed: car.speed, carPos: car
 window.__dbg = () => ({ t: simTime, yaw: cameraRig.yaw, viewYaw: cameraRig.viewYaw, userYaw: cameraRig.userYaw, pos: player.pos.toArray().map((n) => +n.toFixed(2)), vel: player.vel.toArray().map((n) => +n.toFixed(2)), mv: moveVec.toArray().map((n) => +n.toFixed(2)), mode });
 window.__step = (n = 1) => { for (let i = 0; i < n; i++) simulate(1 / 30, demoControls(simTime + 1 / 30)); return window.__dbg(); };
 window.__modelReady = () => player.modelReady === true;
+window.__carInfo = () => ({ proceduralVisible: car.model.proceduralBody ? car.model.proceduralBody.visible : null, wheels: car.model.wheels ? car.model.wheels.length : 0, sedan: !!car.model.sedan, children: car.group.children.length });
 window.__modelInfo = () => {
   if (!player.modelRoot) return { none: true };
   const box = new THREE.Box3().setFromObject(player.modelRoot);

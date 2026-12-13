@@ -13,3 +13,5 @@
 5. **Shadow map size on mobile.** 512 blew out the frame on a mobile-class renderer; 1024
    is the floor.
 6. **GitHub web editor** chokes on files over ~90 KB (fill times out). Push with git instead.
+7. **Compressed glTF.** The Kenney sedan uses EXT_meshopt_compression; GLTFLoader needs
+   `loader.setMeshoptDecoder(MeshoptDecoder)` or it fails with "setMeshoptDecoder must be called".

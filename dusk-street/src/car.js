@@ -1,6 +1,8 @@
 // The car: a low-poly coupe built from an extruded profile, plus arcade driving physics.
 import * as THREE from 'three';
 import { clamp, lerp, damp } from './util.js';
+import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
+import { MeshoptDecoder } from '../vendor/libs/meshopt_decoder.module.js';
 
 const WHEEL_R = 0.34;
 
@@ -21,6 +23,49 @@ function profileGeometry(points, width, bevel = 0.05) {
   geo.rotateY(-Math.PI / 2);
   geo.computeVertexNormals();
   return geo;
+}
+
+// Swaps the hand-built body for the CC0 Kenney sedan once it loads.
+function loadSedan(model) {
+  const urls = ['./assets/sedan.glb', 'https://models.codelove.in/library/car-kit/sedan.glb'];
+  const attempt = (i) => {
+    if (i >= urls.length) return;
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    loader.load(urls[i], (gltf) => {
+      const root = gltf.scene;
+      const box = new THREE.Box3().setFromObject(root);
+      const size = box.getSize(new THREE.Vector3());
+      const k = 4.35 / Math.max(size.z, size.x, 0.001);
+      root.scale.setScalar(k);
+      const box2 = new THREE.Box3().setFromObject(root);
+      root.position.y -= box2.min.y;
+      root.position.x -= (box2.min.x + box2.max.x) / 2;
+      root.position.z -= (box2.min.z + box2.max.z) / 2;
+      root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+
+      const wheels = [];
+      const wheelNodes = [];
+      root.traverse((o) => { if (/^wheel/i.test(o.name)) wheelNodes.push(o); });
+      for (const node of wheelNodes) {
+        const parent = node.parent;
+        const pivot = new THREE.Group();
+        pivot.position.copy(node.position);
+        parent.add(pivot);
+        node.position.set(0, 0, 0);
+        pivot.add(node);
+        wheels.push({ pivot, spin: node, front: /front/i.test(node.name) });
+      }
+
+      model.group.add(root);
+      model.proceduralBody.visible = false;
+      for (const w of model.proceduralWheels) w.pivot.visible = false;
+      model.body = root;
+      model.wheels = wheels;
+      model.sedan = root;
+    }, undefined, (err) => { console.warn('sedan load failed', urls[i], err && err.message ? err.message : String(err)); attempt(i + 1); });
+  };
+  attempt(0);
 }
 
 export function createCarModel({ color = 0xb8342a } = {}) {
@@ -137,7 +182,9 @@ export function createCarModel({ color = 0xb8342a } = {}) {
   body.add(beam);
   body.add(beam.target);
 
-  return { group, body, wheels, tailMat, beam, paint };
+  const model = { group, body, wheels, tailMat, beam, paint, proceduralBody: body, proceduralWheels: wheels };
+  loadSedan(model);
+  return model;
 }
 
 export class Car {

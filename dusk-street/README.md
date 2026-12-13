@@ -37,3 +37,4 @@ license beyond three.js itself (MIT, see vendor/).
   that MIT-licensed repository.
 - **Street, car, city, UI** — built in code for this prototype. No third-party models or textures.
 - **Audio** — synthesised in the browser with WebAudio. No audio files.
+- **Sedan** — `assets/sedan.glb` from the CC0 "Car Kit" (Kenney), licence CC0 1.0, embedded in the file.
