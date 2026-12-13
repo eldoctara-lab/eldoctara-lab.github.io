@@ -104,6 +104,9 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
     const usable = templates.filter((t) => t && t.walk);
     if (!usable.length) return;
     for (let i = 0; i < count; i++) {
+      // every fifth person crosses the road instead of walking along it: a street where nobody ever
+      // steps off the pavement reads like a diorama
+      const crossing = i % 5 === 3;
       const lane = LANES[i % LANES.length];
       const tpl = usable[i % usable.length];
       const group = new THREE.Group();
@@ -130,8 +133,10 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
       // start the crowd down the street from the opening camera: the sidewalk sits off to the side of a
       // camera looking straight down the road, so people have to be 15-40 m ahead to be in the shot
       const z = 34 - i * 3.2 + rng() * 2;
-      group.position.set(lane.x, 0, z);
-      group.rotation.y = lane.dir > 0 ? 0 : Math.PI;
+      const crossZ = 16 + (i % 3) * 14;
+      const crossDir = i % 2 === 0 ? 1 : -1;
+      group.position.set(crossing ? -lane.x : lane.x, 0, crossing ? crossZ : z);
+      group.rotation.y = crossing ? (crossDir > 0 ? Math.PI / 2 : -Math.PI / 2) : (lane.dir > 0 ? 0 : Math.PI);
       scene.add(group);
 
       const shadow = makeContactShadow(1.35, 1.35, 0.4);
@@ -148,7 +153,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
 
       peds.push({
         group, body, mixer, action, tpl: tpl.name, height: +(1.72 * height).toFixed(2),
-        speed, dir: lane.dir, lane,
+        speed, dir: crossing ? crossDir : lane.dir, lane, crossing,
       });
     }
     for (const fn of readyFns) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } }
@@ -191,6 +196,12 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
     update(dt) {
       for (const p of peds) {
         p.mixer.update(dt);
+        if (p.crossing) {
+          p.group.position.x += p.speed * 0.85 * dt * p.dir;
+          if (p.group.position.x > 10.5) { p.group.position.x = 10.5; p.dir = -p.dir; p.group.rotation.y = Math.PI / 2; }
+          if (p.group.position.x < -10.5) { p.group.position.x = -10.5; p.dir = -p.dir; p.group.rotation.y = -Math.PI / 2; }
+          continue;
+        }
         p.group.position.z += p.speed * dt * p.dir;
         if (p.group.position.z > 140) p.group.position.z = -140;
         if (p.group.position.z < -140) p.group.position.z = 140;
