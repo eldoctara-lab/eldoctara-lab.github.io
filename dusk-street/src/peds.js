@@ -212,7 +212,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
     count: () => peds.length,
     debug: () => peds.map((p) => ({
       tpl: p.tpl, h: p.height, x: +p.group.position.x.toFixed(1), z: +p.group.position.z.toFixed(1),
-      dir: p.dir, running: p.action.isRunning(),
+      dir: p.dir, crossing: !!p.crossing, running: p.action.isRunning(),
     })),
     // test hooks
     near(i = 0, dx = 1.8, dz = -6) {
