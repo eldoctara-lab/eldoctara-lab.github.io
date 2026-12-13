@@ -164,7 +164,7 @@ export function buildShop(opts) {
     });
   }
   group.add(new THREE.Mesh(mergeGeoms(lampParts), new THREE.MeshBasicMaterial({ color: 0xffdca8, toneMapped: false })));
-  const roomLight = new THREE.PointLight(0xffd0a0, 9, 13, 2);
+  const roomLight = new THREE.PointLight(0xffd0a0, 13, 15, 2);
   roomLight.position.set(counterX - side * 0.4, ceilY - 0.7, zc);
   group.add(roomLight);
 

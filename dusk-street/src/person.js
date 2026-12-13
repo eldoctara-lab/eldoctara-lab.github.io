@@ -11,6 +11,12 @@ export const HAIR_COLORS = [0x1a1410, 0x241a12, 0x3a2a1c, 0x4a3728, 0x0f0d0c, 0x
 export const SHIRT_COLORS = [0x2f4a6b, 0x7a2f2f, 0x2f5a45, 0x8a7a3a, 0x4a3a5a, 0x9a9a92, 0x3a5a7a, 0xb06a3a];
 export const PANTS_COLORS = [0x23262c, 0x2c3440, 0x3a3630, 0x1e2a2a, 0x44403a];
 
+// the face material ships as a near-white panel, which reads as a grey mask on a dark head; the face
+// should be the person's own skin, a touch lighter
+function lighten(hex, t = 0.18) {
+  return new THREE.Color(hex).lerp(new THREE.Color(0xffffff), t).getHex();
+}
+
 export function pick(list, rng) {
   return list[Math.floor(rng() * list.length) % list.length];
 }
@@ -24,7 +30,7 @@ export function stylePerson(root, { shirt, pants, skin, hair, face } = {}) {
       const n = (m.name || '').toLowerCase();
       if (c.color) {
         if (n.includes('skin')) c.color.setHex(skin !== undefined ? skin : 0xc68a5c);
-        else if (n.includes('face')) c.color.setHex(face !== undefined ? face : 0xf3e6da);
+        else if (n.includes('face')) c.color.setHex(face !== undefined ? face : lighten(skin !== undefined ? skin : 0xc68a5c));
         else if (n.includes('hair')) c.color.setHex(hair !== undefined ? hair : 0x1a1410);
         else if (n.includes('shirt') && shirt !== undefined) c.color.setHex(shirt);
         else if (n.includes('pants') && pants !== undefined) c.color.setHex(pants);
