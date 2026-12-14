@@ -181,9 +181,9 @@ peds.onReady(() => {
   // window shoppers: people stopped at a lit shop window with their back to the street, which reads
   // as a living pavement much better than another walker
   const WINDOWS = [
-    { x: 8.5, z: 21.4, yaw: Math.PI / 2 },
-    { x: 8.9, z: 33.2, yaw: Math.PI / 2 },
-    { x: -8.6, z: 20.2, yaw: -Math.PI / 2 },
+    { x: 8.6, z: 25.6, yaw: Math.PI / 2 },
+    { x: 8.9, z: 34.6, yaw: Math.PI / 2 },
+    { x: -8.7, z: 19.6, yaw: -Math.PI / 2 },
   ];
   for (const w of WINDOWS) {
     const looker = peds.stand(krng);
