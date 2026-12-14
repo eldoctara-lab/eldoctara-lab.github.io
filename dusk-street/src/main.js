@@ -178,6 +178,21 @@ peds.onReady(() => {
     }
   });
 
+  // window shoppers: people stopped at a lit shop window with their back to the street, which reads
+  // as a living pavement much better than another walker
+  const WINDOWS = [
+    { x: 8.5, z: 21.4, yaw: Math.PI / 2 },
+    { x: 8.9, z: 33.2, yaw: Math.PI / 2 },
+    { x: -8.6, z: 20.2, yaw: -Math.PI / 2 },
+  ];
+  for (const w of WINDOWS) {
+    const looker = peds.stand(krng);
+    if (!looker) break;
+    looker.position.set(w.x + (krng() - 0.5) * 0.3, 0, w.z + (krng() - 0.5) * 0.8);
+    looker.rotation.y = w.yaw;
+    scene.add(looker);
+  }
+
   // people waiting at the two bus stops: the pavement needed somebody standing still on it
   const STOPS = [{ x: 6.5 + 2.6, z: 22, yaw: -Math.PI / 2 }, { x: -(6.5 + 2.6), z: -34, yaw: Math.PI / 2 }];
   for (const stop of STOPS) {
