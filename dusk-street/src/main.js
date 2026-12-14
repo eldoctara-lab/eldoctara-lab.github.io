@@ -202,6 +202,32 @@ peds.onReady(() => {
     waiting.rotation.y = stop.yaw;
     scene.add(waiting);
   }
+  // people standing in twos and threes with their shoulders turned to each other. The pavement already
+  // had bodies on it; a crowd reads dead when nobody is ever talking to anybody. Fixed spots and the same
+  // seeded rng as everything else, so the groups land in the same place on every load.
+  const CHATS = [
+    { x: 10.3, z: 21.0, n: 2, axis: 'z' },
+    { x: -10.3, z: -33.2, n: MOBILE ? 2 : 3, axis: 'z' },
+    { x: -9.0, z: 21.6, n: 2, axis: 'x', yaw: -Math.PI / 2 },
+  ];
+  for (const c of CHATS) {
+    for (let i = 0; i < c.n; i++) {
+      const talker = peds.stand(krng);
+      if (!talker) break;
+      const off = (i - (c.n - 1) / 2) * 0.95;
+      if (c.axis === 'z') {
+        // the pair stands across the pavement facing each other, one shoulder toward the street
+        talker.position.set(c.x + (krng() - 0.5) * 0.25, 0, c.z + off);
+        talker.rotation.y = (off > 0 ? Math.PI : 0) + (off > 0 ? 0.4 : -0.4);
+      } else {
+        // two people at one lit window, turned in toward each other instead of both staring at the glass
+        talker.position.set(c.x + (krng() - 0.5) * 0.3, 0, c.z + off);
+        talker.rotation.y = c.yaw + (off > 0 ? -0.85 : 0.85);
+      }
+      scene.add(talker);
+    }
+  }
+
   // people sitting on the benches: the street had eight benches and nobody ever used one. Deterministic
   // picks spread down both pavements, so the same three benches are taken on every load.
   if (world.benchSpots && world.benchSpots.length) {
