@@ -23,6 +23,8 @@ const MODELS = [
   './assets/peds/punk2.glb',
 ];
 
+const CROSS_Z = [-44, 16, 44];
+
 const LANES = [
   { x: -9.0, dir: 1 },
   { x: -7.6, dir: -1 },
@@ -214,7 +216,8 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       // start the crowd down the street from the opening camera: the sidewalk sits off to the side of a
       // camera looking straight down the road, so people have to be 15-40 m ahead to be in the shot
       const z = 34 - i * 3.2 + rng() * 2;
-      const crossZ = 16 + (i % 3) * 14;
+      // the three painted crosswalks, not the middle of the road
+      const crossZ = CROSS_Z[i % CROSS_Z.length];
       const crossDir = i % 2 === 0 ? 1 : -1;
       group.position.set(crossing ? -lane.x : lane.x, 0, crossing ? crossZ : z);
       group.rotation.y = crossing ? (crossDir > 0 ? Math.PI / 2 : -Math.PI / 2) : (lane.dir > 0 ? 0 : Math.PI);
@@ -373,8 +376,13 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
           // step off the curb only into a gap: waiting anywhere on the pavement stalled them for most
           // of the time, so the wait is only at the edge of the road itself
           const atCurb = Math.abs(p.group.position.x) < 8.0;
-          if (atCurb && opts.carNear && opts.carNear(p.group.position.x, p.group.position.z, 5.0)) continue;
-          p.group.position.x += p.speed * 1.05 * dt * p.dir;
+          // the crossing at the junction has a light, and there they walk on the red for cars and wait
+          // on the green; the other two crossings have no signal and are still gap-by-gap
+          const lit = opts.signalZ !== undefined && Math.abs(p.group.position.z - opts.signalZ) < 3.5;
+          if (atCurb && lit && opts.signal && opts.signal !== 'red') continue;
+          if (atCurb && !lit && opts.carNear && opts.carNear(p.group.position.x, p.group.position.z, 5.0)) continue;
+          // hurry across the road itself, so nobody is still in the lane when the cars get their green
+          p.group.position.x += p.speed * (Math.abs(p.group.position.x) > 8.0 ? 1.05 : 1.6) * dt * p.dir;
           if (p.group.position.x > 10.5) { p.group.position.x = 10.5; p.dir = -p.dir; p.group.rotation.y = Math.PI / 2; }
           if (p.group.position.x < -10.5) { p.group.position.x = -10.5; p.dir = -p.dir; p.group.rotation.y = -Math.PI / 2; }
           continue;

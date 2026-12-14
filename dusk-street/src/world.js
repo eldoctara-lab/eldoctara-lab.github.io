@@ -601,10 +601,12 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const red = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), redMat);
   red.position.set(0.18, 4.6, 0);
   tl.add(red);
-  const amber = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0x2a1f10 }));
+  const amberMat = new THREE.MeshBasicMaterial({ color: 0x2a1f10 });
+  const amber = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), amberMat);
   amber.position.set(0.18, 4.3, 0);
   tl.add(amber);
-  const green = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0x0f2a18 }));
+  const greenMat = new THREE.MeshBasicMaterial({ color: 0x0f2a18 });
+  const green = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), greenMat);
   green.position.set(0.18, 4.0, 0);
   tl.add(green);
   tl.position.set(ROAD_HALF + 0.7, 0, -45.5);
@@ -612,6 +614,20 @@ export function buildWorld(scene, { mobile = false } = {}) {
   root.add(tl);
 
   // ---------------- runtime ----------------
+  // The junction light actually cycles: cars get the green, then the red, and the people crossing at
+  // that corner walk on the red. Fixed timings, no rng, so the layout sequence is untouched.
+  const SIGNAL = { period: 26, green: 16, amber: 2 };
+  const signal = { t: 6, state: 'green' };
+  function updateSignal(dt) {
+    signal.t = (signal.t + dt) % SIGNAL.period;
+    const next = signal.t < SIGNAL.green ? 'green' : (signal.t < SIGNAL.green + SIGNAL.amber ? 'amber' : 'red');
+    if (next === signal.state) return;
+    signal.state = next;
+    redMat.color.setHex(next === 'red' ? 0xff3a2e : 0x2a0f0c);
+    amberMat.color.setHex(next === 'amber' ? 0xffb43a : 0x2a1f10);
+    greenMat.color.setHex(next === 'green' ? 0x2eff7a : 0x0f2a18);
+  }
+
   const tmp = new THREE.Vector3();
   // A single non-finite light value poisons the whole lighting sum in the shader, which showed up as
   // "the sun went out" or a fully white frame on some loads. Keep every light's numbers sane.
@@ -634,6 +650,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
   }
   function update(dt, focus) {
     sanitizeLights();
+    updateSignal(dt);
     // move the sun's shadow frustum with the action
     sun.target.position.set(focus.x, 0, focus.z);
     sun.position.copy(SUN_DIR).multiplyScalar(120).add(new THREE.Vector3(focus.x, 0, focus.z));
@@ -653,7 +670,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
     }
   }
 
-  return { root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv };
+  return {
+    root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv,
+    signal: () => signal.state, signalZ: -44,
+  };
 }
 
 // PMREM needs a renderer; main.js hands one over before building the world.

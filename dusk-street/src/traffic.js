@@ -38,7 +38,7 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     takeHonks: () => honks.splice(0, honks.length),
     // playerPos is passed only while the player is on foot: a car brakes for somebody standing in
     // its lane instead of driving through them
-    update(dt, playerPos) {
+    update(dt, playerPos, opts = {}) {
       // keep a gap: a car that catches up to one ahead slows down instead of driving through it
       for (const c of cars) {
         let gap = Infinity;
@@ -48,6 +48,11 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
           if (d > 0 && d < gap) gap = d;
         }
         let target = gap < 11 ? c.speed * 0.3 : c.speed;
+        // red at the junction: pull up short of the line instead of driving through it
+        if (opts.stopLine !== undefined && opts.stop) {
+          const ahead = (opts.stopLine - c.body.position.z) * c.dir;
+          if (ahead > 2.4 && ahead < 11) target = 0;
+        }
         if (playerPos) {
           const ahead = (playerPos.z - c.body.position.z) * c.dir;
           const across = Math.abs(playerPos.x - c.body.position.x);
