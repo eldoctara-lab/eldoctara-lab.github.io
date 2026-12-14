@@ -58,5 +58,23 @@ export function makeFleetCar(models, index, color) {
       envMapIntensity: 0.95,
     });
   });
+  // lamps: the street is at dusk, and a car with no lights reads as a prop. Front lenses face the
+  // model's own -z (that is the direction the lane code drives it), rear lenses are red.
+  const box = new THREE.Box3().setFromObject(g);
+  const size = box.getSize(new THREE.Vector3());
+  const halfW = size.x / 2;
+  const lampY = box.min.y + size.y * 0.44;
+  const frontMat = new THREE.MeshBasicMaterial({ color: 0xfff0cc, toneMapped: false });
+  const rearMat = new THREE.MeshBasicMaterial({ color: 0xff3b28, toneMapped: false });
+  const fGeo = new THREE.BoxGeometry(0.3, 0.14, 0.06);
+  const rGeo = new THREE.BoxGeometry(0.26, 0.12, 0.06);
+  for (const sx of [-1, 1]) {
+    const f = new THREE.Mesh(fGeo, frontMat);
+    f.position.set(sx * (halfW - 0.26), lampY, box.min.z + 0.02);
+    g.add(f);
+    const r = new THREE.Mesh(rGeo, rearMat);
+    r.position.set(sx * (halfW - 0.24), lampY, box.max.z - 0.02);
+    g.add(r);
+  }
   return g;
 }
