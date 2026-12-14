@@ -206,10 +206,12 @@ export function createCarModel({ color = 0xb8342a } = {}) {
   group.add(beam);
   group.add(beam.target);
 
-  const brakeMat = new THREE.MeshBasicMaterial({ color: 0x4a0a06, toneMapped: false });
+  // tail lamps are lit all the time, not only under braking: at dusk a car with dark lenses behind you
+  // reads as switched off, and this is the face of the car the driver looks at for the whole drive
+  const brakeMat = new THREE.MeshBasicMaterial({ color: 0xc4170a, toneMapped: false });
   for (const sx of [-0.62, 0.62]) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.13, 0.05), brakeMat);
-    bar.position.set(sx, 0.82, -2.16);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.15, 0.05), brakeMat);
+    bar.position.set(sx, 0.84, -2.2);
     group.add(bar);
   }
   const headLampMat = new THREE.MeshBasicMaterial({ color: 0xfff2d0, toneMapped: false });
@@ -335,7 +337,7 @@ export class Car {
     }
     const braking = brake > 0.05 || handbrake || (throttle < -0.02 && this.speed > 0.6);
     this.model.tailMat.emissiveIntensity = braking ? 4.2 : 1.1;
-    if (this.model.brakeMat) this.model.brakeMat.color.setHex(braking ? 0xff2a12 : 0x4a0a06);
+    if (this.model.brakeMat) this.model.brakeMat.color.setHex(braking ? 0xff4a24 : 0xc4170a);
   }
 
   resolveCollisions(colliders) {
