@@ -79,7 +79,7 @@ export class CameraRig {
       // was pulling it all the way back to the doorway, so you looked at the shop through the door
       // indoors the look point sits above the player's head: it drops the character into the lower
       // third of the frame and shows the room, instead of filling the middle with the back of a head
-      target.copy(player.pos).add(new THREE.Vector3(0, indoor ? 2.05 : 1.42, 0));
+      target.copy(player.pos).add(new THREE.Vector3(0, indoor ? 1.62 : 1.42, 0));
       dist = indoor ? 3.0 : 4.35;
       lambda = indoor ? 16 : 13;
       // drift the camera behind the player once they have been walking a moment
@@ -184,7 +184,9 @@ export class CameraRig {
     this.roll = damp(this.roll, targetRoll, 6, dt);
     if (Math.abs(this.roll) > 0.0005) this.camera.rotateZ(this.roll);
 
-    const targetFov = this.mode === 'car' ? 62 + clamp(speed, 0, 44) * 0.30 : 60;
+    // indoors a wide lens does the job the boom cannot: the rooms are 7 m deep, so the camera
+    // sits about 2 m behind the player and a 60 degree lens fills the frame with the back of a head
+    const targetFov = this.mode === 'car' ? 62 + clamp(speed, 0, 44) * 0.30 : (indoor ? 74 : 60);
     this.fov = damp(this.fov, targetFov, 4, dt);
     if (Math.abs(this.camera.fov - this.fov) > 0.02) {
       this.camera.fov = this.fov;
