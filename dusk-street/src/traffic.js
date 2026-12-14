@@ -31,7 +31,10 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
   });
 
   const WRAP = 155;
+  const honks = [];
   return {
+    // a car that has been stopped by somebody standing in its lane leans on the horn once
+    takeHonks: () => honks.splice(0, honks.length),
     // playerPos is passed only while the player is on foot: a car brakes for somebody standing in
     // its lane instead of driving through them
     update(dt, playerPos) {
@@ -47,7 +50,18 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         if (playerPos) {
           const ahead = (playerPos.z - c.body.position.z) * c.dir;
           const across = Math.abs(playerPos.x - c.body.position.x);
-          if (ahead > 0 && ahead < 9.5 && across < 2.4) target = ahead < 6 ? 0 : target * 0.25;
+          const held = ahead > 0 && ahead < 6 && across < 2.4;
+          if (ahead > 0 && ahead < 9.5 && across < 2.4) target = held ? 0 : target * 0.25;
+          if (held && c.current < 1.2) {
+            c.held = (c.held || 0) + dt;
+            if (c.held > 0.9 && !c.honked) {
+              c.honked = true;
+              honks.push({ x: c.body.position.x, z: c.body.position.z });
+            }
+          } else if (!held) {
+            c.held = 0;
+            c.honked = false;
+          }
         }
         c.current = c.current === undefined ? target : c.current + (target - c.current) * Math.min(1, dt * 2.5);
         c.body.position.z += c.current * dt * c.dir;

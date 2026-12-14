@@ -241,6 +241,7 @@ let mode = 'foot';
 let actionCooldown = 0;
 let wasInside = false;
 let hornTimer = 5;
+let honkCount = 0;
 let running = false;
 let simTime = 0;
 let hintTimer = 0;
@@ -309,6 +310,11 @@ function simulate(dt, c) {
 
   peds.update(dt, { carNear: (x, z, r) => traffic.near(x, z, r) });
   traffic.update(dt, mode === 'car' ? null : player.pos);
+  for (const h of traffic.takeHonks()) {
+    const d = Math.hypot(h.x - player.pos.x, h.z - player.pos.z);
+    honkCount++;
+    sound.horn(clamp(1 - d / 45, 0.45, 1));
+  }
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
   shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);
   shadowCar.position.set(car.pos.x, 0.02, car.pos.z);
@@ -739,6 +745,7 @@ window.__gfx = () => ({
   passes: composer.passes.length,
 });
 window.__traffic = () => traffic.debug();
+window.__honkCount = () => honkCount;
 window.__objective = () => objective.debug();
 window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : player.pos);
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
