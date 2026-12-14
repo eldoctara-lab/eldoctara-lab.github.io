@@ -91,6 +91,52 @@ function findHips(body) {
   return found;
 }
 
+function findHead(body) {
+  let exact = null;
+  let loose = null;
+  body.traverse((o) => {
+    if (!o.isBone) return;
+    if (/^head$/i.test(o.name)) exact = exact || o;
+    else if (!loose && /head/i.test(o.name)) loose = o;
+  });
+  return exact || loose;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+const lookYaw = new WeakMap();
+const qParent = new THREE.Quaternion();
+const qWorld = new THREE.Quaternion();
+const qInv = new THREE.Quaternion();
+
+// a glance at the player. The mixer rewrites the head bone every frame, so this is applied on top of
+// the animated pose: rotate about the parent's own up axis, eased in and out, and clamped so nobody
+// stares. Costs a few quaternion multiplies for people who are close enough to matter.
+function lookAtPlayer(bone, group, playerPos, dt, maxYaw) {
+  if (!bone || !bone.parent || !playerPos) return;
+  const dx = playerPos.x - group.position.x;
+  const dz = playerPos.z - group.position.z;
+  const dist = Math.hypot(dx, dz);
+  let target = 0;
+  if (dist > 0.5 && dist < 6.5) {
+    let rel = Math.atan2(dx, dz) - group.rotation.y;
+    while (rel > Math.PI) rel -= Math.PI * 2;
+    while (rel < -Math.PI) rel += Math.PI * 2;
+    // only people the player is actually beside or in front of: a glance, not a head on a swivel
+    if (Math.abs(rel) < 1.9) {
+      const near = Math.min(1, (6.5 - dist) / 3.5);
+      target = Math.max(-maxYaw, Math.min(maxYaw, rel)) * near;
+    }
+  }
+  const state = lookYaw.get(bone) || { yaw: 0 };
+  state.yaw += (target - state.yaw) * (1 - Math.exp(-5 * dt));
+  lookYaw.set(bone, state);
+  if (Math.abs(state.yaw) < 0.004) return;
+  bone.parent.getWorldQuaternion(qParent);
+  qWorld.setFromAxisAngle(UP, state.yaw);
+  qInv.copy(qParent).invert();
+  bone.quaternion.premultiply(qInv.multiply(qWorld).multiply(qParent));
+}
+
 export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = {}) {
   const rng = mulberry32(seed);
   const peds = [];
@@ -187,7 +233,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       action.time = rng() * tpl.walk.duration;
 
       peds.push({
-        group, body, mixer, action, tpl: tpl.name, height: +(1.72 * height).toFixed(2),
+        group, body, mixer, action, head: findHead(body), tpl: tpl.name, height: +(1.72 * height).toFixed(2),
         speed, dir: crossing ? crossDir : lane.dir, lane, crossing,
       });
     }
@@ -228,7 +274,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       action.play();
       action.timeScale = 0.85 + rng() * 0.3;
       action.time = rng() * clip.duration;
-      idlers.push(mixer);
+      idlers.push({ mixer, group, head: findHead(body) });
       group.userData.mixer = mixer;
     }
     return group;
@@ -290,7 +336,8 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
     group.updateMatrixWorld(true);
 
     sitters.push({
-      mixer, action, base: tpl.sit.duration * 0.93, amp: tpl.sit.duration * 0.05,
+      mixer, action, group, head: findHead(body),
+      base: tpl.sit.duration * 0.93, amp: tpl.sit.duration * 0.05,
       phase: rng() * Math.PI * 2, t: 0,
     });
     group.userData.sitting = true;
@@ -306,16 +353,21 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
     ready: () => ready,
     onReady(fn) { if (ready) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } } else readyFns.push(fn); },
     update(dt, opts = {}) {
-      for (const m of idlers) m.update(dt);
+      for (const it of idlers) {
+        it.mixer.update(dt);
+        lookAtPlayer(it.head, it.group, opts.playerPos, dt, 0.7);
+      }
       for (const s of sitters) {
         // the clip is held paused at its settled end pose, and the time drifts a few percent back and
         // forth inside that tail: a seated person shifts their weight instead of freezing like a statue
         s.t += dt;
         s.action.time = s.base + Math.sin(s.t * 0.5 + s.phase) * s.amp;
         s.mixer.update(dt);
+        lookAtPlayer(s.head, s.group, opts.playerPos, dt, 0.7);
       }
       for (const p of peds) {
         p.mixer.update(dt);
+        lookAtPlayer(p.head, p.group, opts.playerPos, dt, 0.45);
         if (p.crossing) {
           // step off the curb only into a gap: waiting anywhere on the pavement stalled them for most
           // of the time, so the wait is only at the edge of the road itself
@@ -332,6 +384,18 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       }
     },
     count: () => peds.length,
+    // test hook: how far a walker's head is turned relative to the way the body faces
+    headYaw(i = 0) {
+      const p = peds[i];
+      if (!p || !p.head) return null;
+      const q = new THREE.Quaternion();
+      p.head.getWorldQuaternion(q);
+      const e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+      let rel = e.y - p.group.rotation.y;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      return { rel: +rel.toFixed(3) };
+    },
     // test hook: where each seated body ended up, and where its hips really are in the world
     seated: () => seatedGroups.map((g) => ({
       x: +g.position.x.toFixed(2), y: +g.position.y.toFixed(2), z: +g.position.z.toFixed(2),

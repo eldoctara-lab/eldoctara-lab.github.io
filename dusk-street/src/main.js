@@ -319,7 +319,7 @@ function simulate(dt, c) {
     car.update(dt, { throttle: 0, brake: 0, steer: 0, handbrake: false }, colliders);
   }
 
-  peds.update(dt, { carNear: (x, z, r) => traffic.near(x, z, r) });
+  peds.update(dt, { carNear: (x, z, r) => traffic.near(x, z, r), playerPos: player.pos });
   traffic.update(dt, mode === 'car' ? null : player.pos);
   for (const h of traffic.takeHonks()) {
     const d = Math.hypot(h.x - player.pos.x, h.z - player.pos.z);
@@ -790,6 +790,7 @@ window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : playe
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
 window.__peds = () => ({ count: peds.count(), list: peds.debug() });
 window.__sitters = () => peds.seated();
+window.__headYaw = (i = 0) => peds.headYaw(i);
 // test hook: stand the player in front of a seated person, off to one side, looking straight at them
 window.__seatLook = (i = 0, dist = 2.8, side = 1.4) => {
   const s = peds.seated()[i];
