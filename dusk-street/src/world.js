@@ -346,7 +346,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
         const tintHex = [0xffc08a, 0xa8d8ff, 0xff9db0, 0xffe0a0][bi % 4];
         const shop = buildShop({
           side, zc, width: w, depth: d, height: h, faceX,
-          signTex: makeShopSign(shopName, '#' + new THREE.Color(tintHex).getHexString()),
+          signTex: makeShopSign(shopName, '#' + new THREE.Color(tintHex).getHexString(), 0),
           tint: tintHex, name: shopName,
         });
         buildingGroup.add(shop.group);
@@ -372,7 +372,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
 
         // awning over the shopfront, plus AC boxes on the facade above it
         const faceX = x - side * (d / 2 + 0.16);
-        const signTex = makeShopSign(SHOP_NAME_LIST[bi % SHOP_NAME_LIST.length], '#' + new THREE.Color(tints[bi % tints.length]).getHexString());
+        // signs get their own bright accents instead of the muted wall tint, so the row of shops reads
+        // as a row of different businesses at night
+        const SIGN_ACCENTS = ['#ffcf8a', '#7cf0a8', '#4fc3ff', '#ff5f7e', '#ffd166', '#c79bff'];
+        const signTex = makeShopSign(SHOP_NAME_LIST[bi % SHOP_NAME_LIST.length], SIGN_ACCENTS[bi % SIGN_ACCENTS.length]);
         const sign = new THREE.Mesh(
           new THREE.PlaneGeometry(Math.min(w - 2.6, 6.2), 0.78),
           new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, side: THREE.FrontSide }),

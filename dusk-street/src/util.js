@@ -73,24 +73,58 @@ function toTexture(canvas, { srgb = true, repeat = null, aniso = 4 } = {}) {
 
 
 const SHOP_NAMES = ['BAKERY', 'PHARMACY', 'MARKET', 'COFFEE', 'DINER', 'PIZZA', 'BOOKS',
-  'LAUNDRY', '24 HOURS', 'TACOS', 'BARBER', 'DELI', 'PAWN', 'ARCADE', 'NOODLES', 'GRILL'];
+  'LAUNDRY', '24 HOURS', 'TACOS', 'BARBER', 'DELI', 'PAWN', 'ARCADE', 'NOODLES', 'GRILL',
+  'SHOES', 'FLORIST', 'CINEMA', 'GYM', 'TOYS', 'SUSHI', 'TAILOR', 'HOTEL'];
 export const SHOP_NAME_LIST = SHOP_NAMES;
 
-export function makeShopSign(text, accent = '#ffcf8a') {
+// Three sign layouts, picked from the shop's own name so a shop always keeps the same sign and the
+// buildings' random sequence is never touched. Walk-in shops pass 0 and keep the plain box they had.
+export function makeShopSign(text, accent = '#ffcf8a', variant = null) {
   const w = 512, h = 128;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0b0d12';
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 6;
-  ctx.strokeRect(9, 9, w - 18, h - 18);
-  ctx.fillStyle = accent;
-  ctx.font = 'bold 60px system-ui, Helvetica, Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2 + 3);
+  const v = variant === null
+    ? [...text].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 3
+    : variant;
+  const font = (size) => `bold ${size}px system-ui, Helvetica, Arial, sans-serif`;
+  if (v === 1) {
+    // a solid bar down the left with the name running beside it
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, 74, h);
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(24, 40, 26, 48);
+    ctx.fillStyle = accent;
+    ctx.font = font(58);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 96, h / 2 + 3);
+  } else if (v === 2) {
+    // lit board: the accent is the background and the name is cut out of it
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#0b0d12';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#0b0d12';
+    ctx.font = font(60);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 3);
+  } else {
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(9, 9, w - 18, h - 18);
+    ctx.fillStyle = accent;
+    ctx.font = font(60);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 3);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
