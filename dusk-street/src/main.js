@@ -228,6 +228,16 @@ peds.onReady(() => {
     }
   }
 
+  // the food cart needs somebody behind it, or it reads as abandoned furniture
+  if (world.cart) {
+    const vendor = peds.stand(krng);
+    if (vendor) {
+      vendor.position.set(world.cart.x, 0, world.cart.z + 1.55);
+      vendor.rotation.y = -Math.PI / 2;
+      scene.add(vendor);
+    }
+  }
+
   // people sitting on the benches: the street had eight benches and nobody ever used one. Deterministic
   // picks spread down both pavements, so the same three benches are taken on every load.
   if (world.benchSpots && world.benchSpots.length) {

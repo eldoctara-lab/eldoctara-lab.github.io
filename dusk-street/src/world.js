@@ -616,6 +616,46 @@ export function buildWorld(scene, { mobile = false } = {}) {
   tl.rotation.y = Math.PI * 0.5;
   root.add(tl);
 
+  // ---------------- pavement detail ----------------
+  // Fixed places, no rng: the buildings' random sequence must not move when props are added.
+  const detailMat = new Map();
+  const addProp = (geo, x, y, z, color, rot = 0) => {
+    const m = new THREE.Matrix4().makeRotationY(rot);
+    m.setPosition(x, y, z);
+    if (!detailMat.has(color)) detailMat.set(color, []);
+    detailMat.get(color).push({ geo, matrix: m });
+  };
+  // a street food cart: body, counter, two wheels and a striped canopy, on the pavement by the shops
+  const CART = { x: 10.55, z: 8.0 };
+  addProp(new THREE.BoxGeometry(0.95, 0.8, 1.7), CART.x, 0.85, CART.z, 0x6b5a45);
+  addProp(new THREE.BoxGeometry(1.14, 0.1, 1.86), CART.x, 1.3, CART.z, 0xd9a441);
+  addProp(new THREE.BoxGeometry(0.06, 0.62, 1.7), CART.x - 0.5, 0.85, CART.z, 0xe0b45a);
+  addProp(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12), CART.x - 0.5, 0.28, CART.z - 0.55, 0x14161a, Math.PI / 2);
+  addProp(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12), CART.x - 0.5, 0.28, CART.z + 0.55, 0x14161a, Math.PI / 2);
+  addProp(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), CART.x, 2.25, CART.z, 0x8f8f96);
+  // a proper umbrella: wide skirt over a narrow top, not a floating disc
+  addProp(new THREE.CylinderGeometry(0.16, 1.35, 0.5, 16), CART.x, 3.05, CART.z, 0xc0392b);
+  addProp(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 6), CART.x, 3.45, CART.z, 0x8f8f96);
+  // hydrant, a couple of bins and the bags left out by the shops
+  addProp(new THREE.CylinderGeometry(0.14, 0.16, 0.75, 8), 7.05, 0.4, -18.5, 0x9a2f2f);
+  addProp(new THREE.SphereGeometry(0.15, 8, 6), 7.05, 0.82, -18.5, 0x9a2f2f);
+  addProp(new THREE.BoxGeometry(0.62, 0.95, 0.62), -10.75, 0.5, 24.5, 0x2f3a33);
+  addProp(new THREE.BoxGeometry(0.55, 0.6, 0.55), 10.9, 0.32, 12.6, 0x1d1f24, 0.3);
+  addProp(new THREE.SphereGeometry(0.3, 8, 6), 10.95, 0.3, 13.15, 0x24272e);
+  addProp(new THREE.SphereGeometry(0.24, 8, 6), 10.6, 0.25, 13.35, 0x24272e);
+  for (const [color, parts] of detailMat) {
+    const mesh = new THREE.Mesh(mergeGeoms(parts), new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.12 }));
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  // the cart is solid: walk into it and you stop, like a car or a wall
+  colliders.push({ minX: 10.0, maxX: 11.1, minZ: 7.1, maxZ: 8.9 });
+  // a warm little light under the canopy so the cart is a bright spot on the pavement
+  const cartLamp = new THREE.PointLight(0xffc07a, 9, 8, 2);
+  cartLamp.position.set(CART.x - 0.4, 2.3, CART.z);
+  root.add(cartLamp);
+
   // ---------------- runtime ----------------
   // The junction light actually cycles: cars get the green, then the red, and the people crossing at
   // that corner walk on the red. Fixed timings, no rng, so the layout sequence is untouched.
@@ -675,7 +715,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
 
   return {
     root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv,
-    signal: () => signal.state, signalZ: -44,
+    signal: () => signal.state, signalZ: -44, cart: CART,
   };
 }
 
