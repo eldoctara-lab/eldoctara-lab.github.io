@@ -277,10 +277,19 @@ export function buildWorld(scene, { mobile = false } = {}) {
 
   const shopTex = makeShopfront();
   const shops = [];
-  // walk-in shop slots per side, as z windows for the building centre: the opening stretch the player
-  // starts on, and one more further down the street so there is somewhere to walk into in both directions
-  const shopWindows = { '-1': [[6, 44], [-26, -8]], '1': [[6, 44]] };
-  const shopUsed = { '-1': [], '1': [] };
+  // Walk-in shop slots: fixed places on the pavement, matched by building centre. Adding, moving or
+  // removing a shop never re-rolls the street, because the building grid is generated from its own
+  // sequence and the shop decision below draws nothing from it.
+  const SHOP_SLOTS = [
+    { side: -1, z: 16.5, name: 'BARBER' },
+    { side: 1, z: 28.0, name: 'ARCADE' },
+    { side: -1, z: -17.3, name: 'DELI' },
+  ];
+  const shopTaken = new Set();
+  // The two buildings that were already shops keep skipping the facade-decoration draws they always
+  // skipped, so the layout stays exactly the one that shipped this morning.
+  const AC_SKIP = [[-1, 16.5], [1, 28.0]];
+  const acSkip = (side, zc) => AC_SKIP.some(([s, z]) => s === side && Math.abs(zc - z) < 0.5);
   let bi = 0;
   for (const side of [-1, 1]) {
     let z = -172;
@@ -305,15 +314,27 @@ export function buildWorld(scene, { mobile = false } = {}) {
       // real room behind it. The building above the shop is the normal facade, lifted to clear the room.
       const faceX = x - side * (d / 2 + 0.16);
       let isShop = false;
-      shopWindows[side].forEach(([a, b], wi) => {
-        if (isShop || shopUsed[side].includes(wi)) return;
-        if (zc > a && zc < b) { isShop = true; shopUsed[side].push(wi); }
-      });
+      let shopSlot = null;
+      for (const slot of SHOP_SLOTS) {
+        if (isShop || slot.side !== side || shopTaken.has(slot)) continue;
+        if (Math.abs(zc - slot.z) < 4.6) { isShop = true; shopSlot = slot; shopTaken.add(slot); }
+      }
 
       const mat = new THREE.MeshStandardMaterial({
         map, emissiveMap: emis, emissive: 0xffffff, emissiveIntensity: 1.0,
         roughness: 0.92, metalness: 0.02, envMapIntensity: 0.3,
       });
+      // facade decoration draws happen for every building except the two original shop buildings,
+      // whether or not the building becomes a shop: the street's random sequence never depends on
+      // shop placement, so the grid cannot move when a shop is added
+      const acs = [];
+      if (!acSkip(side, zc) && Math.abs(zc) < 120) {
+        for (let a = 0; a < 2; a++) {
+          if (rng() < 0.45) continue;
+          acs.push({ y: 5.4 + rng() * 5.5, z: zc + (rng() - 0.5) * Math.max(1, w - 3) });
+        }
+      }
+
       const bodyH = isShop ? Math.max(2, h - 3.7) : h;
       const b = new THREE.Mesh(new THREE.BoxGeometry(d, bodyH, w), mat);
       b.position.set(x, isShop ? 3.7 + bodyH / 2 : bodyH / 2, zc);
@@ -321,7 +342,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
       buildingGroup.add(b);
 
       if (isShop) {
-        const shopName = SHOP_NAME_LIST[bi % SHOP_NAME_LIST.length];
+        const shopName = shopSlot.name;
         const tintHex = [0xffc08a, 0xa8d8ff, 0xff9db0, 0xffe0a0][bi % 4];
         const shop = buildShop({
           side, zc, width: w, depth: d, height: h, faceX,
@@ -370,13 +391,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
             matrix: new THREE.Matrix4().makeTranslation(faceX - side * 1.45, 3.24, zc),
           });
         }
-        for (let a = 0; a < 2; a++) {
-          if (rng() < 0.45) continue;
-          const ay = 5.4 + rng() * 5.5;
-          const az = zc + (rng() - 0.5) * Math.max(1, w - 3);
+        for (const ac of acs) {
           acParts.push({
             geo: new THREE.BoxGeometry(0.5, 0.5, 0.8),
-            matrix: new THREE.Matrix4().makeTranslation(faceX - side * 0.3, ay, az),
+            matrix: new THREE.Matrix4().makeTranslation(faceX - side * 0.3, ac.y, ac.z),
           });
         }
       }
