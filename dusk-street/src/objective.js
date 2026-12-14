@@ -11,7 +11,7 @@ function makeMarker(color) {
   const group = new THREE.Group();
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(0.45, 0.45, 5.5, 20, 1, true),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }),
   );
   beam.position.y = 2.75;
   const ring = new THREE.Mesh(
@@ -21,8 +21,8 @@ function makeMarker(color) {
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.06;
   const core = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.28, 0),
-    new THREE.MeshBasicMaterial({ color: 0xffe9a8 }),
+    new THREE.IcosahedronGeometry(0.22, 0),
+    new THREE.MeshBasicMaterial({ color: 0xffc861 }),
   );
   core.position.y = 1.05;
   group.add(beam, ring, core);
