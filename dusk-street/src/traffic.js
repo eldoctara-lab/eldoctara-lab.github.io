@@ -3,7 +3,8 @@
 import { loadFleet, makeFleetCar } from './fleet.js';
 import { mulberry32 } from './util.js';
 
-const PAINTS = [0x2f4258, 0x6d2f2f, 0x2f5a45, 0x5a4a2f, 0x3a3a44, 0x8a8f96, 0x1f2a3a, 0x6b6f76];
+const PAINTS = [0x2f4258, 0x6d2f2f, 0x2f5a45, 0x5a4a2f, 0x3a3a44, 0x8a8f96, 0x1f2a3a, 0x6b6f76,
+  0xb8942f, 0xc9c6bd, 0x4a6b8a, 0x7a4a6b];
 
 export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
   const rng = mulberry32(seed);
