@@ -64,9 +64,20 @@ function pickWalk(animations) {
   return clip.tracks.length ? clip : null;
 }
 
+// standing people breathe: every body ships an Idle clip, so a shopkeeper or a person waiting for the bus
+// is animated instead of frozen in the rest pose
+function pickIdle(animations) {
+  const idle = (animations || []).find((a) => /(^|[|_ ])idle$/i.test(a.name));
+  if (!idle) return null;
+  const clip = idle.clone();
+  clip.tracks = clip.tracks.filter((t) => t.name.endsWith('.quaternion'));
+  return clip.tracks.length ? clip : null;
+}
+
 export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
   const rng = mulberry32(seed);
   const peds = [];
+  const idlers = [];
   const templates = [];
   const readyFns = [];
   let ready = false;
@@ -91,6 +102,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
           unit: scale,
           minY: foot,
           walk,
+          idle: pickIdle(g.animations || []),
         };
       } catch (err) {
         console.warn('ped template failed', url, err && err.message);
@@ -186,6 +198,16 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
     const shadow = makeContactShadow(1.2, 1.2, 0.4);
     shadow.position.y = 0.02;
     group.add(shadow);
+    const clip = tpl.idle || tpl.walk;
+    if (clip) {
+      const mixer = new THREE.AnimationMixer(body);
+      const action = mixer.clipAction(clip);
+      action.play();
+      action.timeScale = 0.85 + rng() * 0.3;
+      action.time = rng() * clip.duration;
+      idlers.push(mixer);
+      group.userData.mixer = mixer;
+    }
     return group;
   }
 
@@ -194,6 +216,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
     ready: () => ready,
     onReady(fn) { if (ready) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } } else readyFns.push(fn); },
     update(dt, opts = {}) {
+      for (const m of idlers) m.update(dt);
       for (const p of peds) {
         p.mixer.update(dt);
         if (p.crossing) {
