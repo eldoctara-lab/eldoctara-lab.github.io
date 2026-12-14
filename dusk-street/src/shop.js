@@ -117,6 +117,32 @@ export function buildShop(opts) {
   top.position.set(counterX, floorY + 1.06, zc);
   top.castShadow = true;
   group.add(top);
+
+  const goodsColors = [0xd9a24a, 0x9c3b3b, 0x3b6f8c, 0x5e8c4a, 0xc4c1b4, 0x8a5fa0];
+  // what is on the counter: a till with its screen turned to the customer, and a few things for sale,
+  // so the shop reads as a shop and not as a lit room with a desk in it
+  const counterY = floorY + 1.10;
+  const till = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.4), metalMat);
+  till.position.set(counterX + side * 0.16, counterY + 0.14, zc - 0.95);
+  till.castShadow = true;
+  group.add(till);
+  const tillScreen = new THREE.Mesh(
+    new THREE.BoxGeometry(0.03, 0.2, 0.32),
+    new THREE.MeshStandardMaterial({ color: 0x14202a, roughness: 0.4, metalness: 0.15, emissive: 0x123a44, emissiveIntensity: 0.7 }),
+  );
+  tillScreen.position.set(counterX - side * 0.075, counterY + 0.16, zc - 0.95);
+  group.add(tillScreen);
+  for (let i = 0; i < 4; i++) {
+    const gw = 0.14 + rng() * 0.12;
+    const gh = 0.1 + rng() * 0.13;
+    const item = new THREE.Mesh(
+      new THREE.BoxGeometry(gw, gh, gw * (0.8 + rng() * 0.5)),
+      new THREE.MeshStandardMaterial({ color: goodsColors[(i * 2 + 1) % goodsColors.length], roughness: 0.7, metalness: 0.05 }),
+    );
+    item.position.set(counterX + side * (0.02 + rng() * 0.22), counterY + gh / 2, zc + 0.3 + i * 0.42 + (rng() - 0.5) * 0.12);
+    item.castShadow = true;
+    group.add(item);
+  }
   colliders.push({
     minX: Math.min(counterX - 0.6, counterX + 0.6), maxX: Math.max(counterX - 0.6, counterX + 0.6),
     minZ: zc - 1.6, maxZ: zc + 1.6,
@@ -125,7 +151,6 @@ export function buildShop(opts) {
   // shelving on the back wall, filled with coloured goods
   const shelfParts = [];
   const goodsParts = [];
-  const goodsColors = [0xd9a24a, 0x9c3b3b, 0x3b6f8c, 0x5e8c4a, 0xc4c1b4, 0x8a5fa0];
   for (let level = 0; level < 3; level++) {
     const y = floorY + 0.9 + level * 0.85;
     shelfParts.push({
