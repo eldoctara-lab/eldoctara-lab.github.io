@@ -526,6 +526,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
 
   // benches along both pavements, facing the road: somewhere to sit, and an anchor for the crowd
   const benchParts = [];
+  const benchSpots = [];
   const benchAt = (x, z, rot) => {
     const base = new THREE.Matrix4().makeRotationY(rot).setPosition(x, 0.19, z);
     const part = (w, h, d, ox, oy, oz) => benchParts.push({
@@ -539,7 +540,13 @@ export function buildWorld(scene, { mobile = false } = {}) {
   };
   for (let i = 0; i < 8; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    benchAt(side * (ROAD_HALF + 2.85), -64 + i * 17 + rng() * 5, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+    const bx = side * (ROAD_HALF + 2.85);
+    const bz = -64 + i * 17 + rng() * 5;
+    const brot = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    benchAt(bx, bz, brot);
+    // same order and the same single rng() call as before, so the street does not re-roll: this only
+    // records where each bench ended up so somebody can sit on it
+    benchSpots.push({ x: bx, z: bz, rot: brot, seatY: 0.19 + 0.44 + 0.04 });
   }
   const benches = new THREE.Mesh(mergeGeoms(benchParts), new THREE.MeshStandardMaterial({ color: 0x2f3a33, roughness: 0.85, metalness: 0.1 }));
   benches.castShadow = true;
@@ -646,7 +653,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
     }
   }
 
-  return { root, colliders, lamps, sun, sky, update, SUN_DIR, shops, refreshEnv };
+  return { root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv };
 }
 
 // PMREM needs a renderer; main.js hands one over before building the world.

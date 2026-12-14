@@ -202,6 +202,17 @@ peds.onReady(() => {
     waiting.rotation.y = stop.yaw;
     scene.add(waiting);
   }
+  // people sitting on the benches: the street had eight benches and nobody ever used one. Deterministic
+  // picks spread down both pavements, so the same three benches are taken on every load.
+  if (world.benchSpots && world.benchSpots.length) {
+    const TAKEN = MOBILE ? [3, 5] : [1, 3, 5];
+    for (const i of TAKEN) {
+      const bench = world.benchSpots[i % world.benchSpots.length];
+      const sitter = peds.seat(bench, krng);
+      if (!sitter) break;
+      scene.add(sitter);
+    }
+  }
 });
 // the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
 // player that shops open
@@ -778,6 +789,22 @@ window.__objective = () => objective.debug();
 window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : player.pos);
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
 window.__peds = () => ({ count: peds.count(), list: peds.debug() });
+window.__sitters = () => peds.seated();
+// test hook: stand the player in front of a seated person, off to one side, looking straight at them
+window.__seatLook = (i = 0, dist = 2.8, side = 1.4) => {
+  const s = peds.seated()[i];
+  if (!s) return 'none';
+  const fx = Math.sin(s.rot);
+  const fz = Math.cos(s.rot);
+  const px = s.x + fx * dist + Math.cos(s.rot) * side;
+  const pz = s.z + fz * dist - Math.sin(s.rot) * side;
+  const yaw = Math.atan2(s.x - px, s.z - pz);
+  player.place(px, pz, yaw);
+  cameraRig.yaw = yaw;
+  cameraRig.userYaw = 0;
+  return { px: +px.toFixed(2), pz: +pz.toFixed(2), yaw: +yaw.toFixed(2), sitter: s };
+};
+window.__benches = () => (world.benchSpots || []).map((b) => ({ x: +b.x.toFixed(2), z: +b.z.toFixed(2), rot: +b.rot.toFixed(2), seatY: b.seatY }));
 window.__pedNear = (i = 0, dx = 1.8, dz = -6) => peds.near(i, dx, dz);
 window.__pedLine = (z = 42) => peds.line(z);
 window.__pedFeet = (i = 0) => peds.feet(i);

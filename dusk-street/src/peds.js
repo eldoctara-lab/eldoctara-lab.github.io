@@ -74,10 +74,25 @@ function pickIdle(animations) {
   return clip.tracks.length ? clip : null;
 }
 
+// sitting down is its own clip on every body and it ends settled in the seat. Unlike the walk and idle
+// clips this one keeps its position tracks: the hips drop, and that drop is the whole point of it.
+function pickSit(animations) {
+  const sit = (animations || []).find((a) => /(^|[|_ ])sit_?down$/i.test(a.name));
+  return sit ? sit.clone() : null;
+}
+
+function findHips(body) {
+  let found = null;
+  body.traverse((o) => { if (!found && o.isBone && /hips/i.test(o.name)) found = o; });
+  return found;
+}
+
 export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
   const rng = mulberry32(seed);
   const peds = [];
   const idlers = [];
+  const sitters = [];
+  const seatedGroups = [];
   const templates = [];
   const readyFns = [];
   let ready = false;
@@ -103,6 +118,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
           minY: foot,
           walk,
           idle: pickIdle(g.animations || []),
+          sit: pickSit(g.animations || []),
         };
       } catch (err) {
         console.warn('ped template failed', url, err && err.message);
@@ -211,12 +227,86 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
     return group;
   }
 
+  // somebody sitting on a bench. Each rig drops its hips by a different amount inside the clip, so the
+  // body is placed by where its hips actually land rather than by its feet: pose the clip, read the
+  // hips, then put the group where that point sits on the seat.
+  function seat(bench, rng) {
+    const usable = templates.filter((t) => t && t.sit);
+    if (!usable.length) return null;
+    const tpl = usable[Math.floor(rng() * usable.length) % usable.length];
+    const group = new THREE.Group();
+    const body = cloneSkeleton(tpl.root);
+    body.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.frustumCulled = false;
+    });
+    stylePerson(body, {
+      shirt: pick(SHIRT_COLORS, rng),
+      pants: pick(PANTS_COLORS, rng),
+      skin: pick(SKIN_TONES, rng),
+      hair: pick(HAIR_COLORS, rng),
+    });
+    const height = 0.95 + rng() * 0.09;
+    const k = tpl.unit * height;
+    body.scale.setScalar(k);
+    body.position.y = -tpl.minY * k;
+    group.add(body);
+    const shadow = makeContactShadow(1.0, 1.0, 0.32);
+    shadow.position.y = 0.02;
+    group.add(shadow);
+
+    const mixer = new THREE.AnimationMixer(body);
+    const action = mixer.clipAction(tpl.sit);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    action.time = tpl.sit.duration * 0.97;
+    action.paused = true;
+    mixer.update(0.0001);
+
+    group.position.set(0, 0, 0);
+    group.rotation.y = 0;
+    group.updateMatrixWorld(true);
+    const hip = findHips(body);
+    const hp = hip ? hip.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 0.45 * k, 0);
+
+    const rot = bench.rot || 0;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    // sit a little deeper into the seat, away from the road, so the legs stay clear of the walking lane
+    const tx = bench.x - sin * 0.1;
+    const tz = bench.z - cos * 0.1;
+    const seatY = (bench.seatY || 0.67) + 0.09;
+    group.rotation.y = rot;
+    group.position.set(tx - (hp.x * cos + hp.z * sin), seatY - hp.y, tz - (-hp.x * sin + hp.z * cos));
+    group.updateMatrixWorld(true);
+
+    sitters.push({
+      mixer, action, base: tpl.sit.duration * 0.93, amp: tpl.sit.duration * 0.05,
+      phase: rng() * Math.PI * 2, t: 0,
+    });
+    group.userData.sitting = true;
+    group.userData.hipY = +seatY.toFixed(2);
+    group.userData.hipWorldY = hip ? +hip.getWorldPosition(new THREE.Vector3()).y.toFixed(2) : null;
+    seatedGroups.push(group);
+    return group;
+  }
+
   return {
     stand,
+    seat,
     ready: () => ready,
     onReady(fn) { if (ready) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } } else readyFns.push(fn); },
     update(dt, opts = {}) {
       for (const m of idlers) m.update(dt);
+      for (const s of sitters) {
+        // the clip is held paused at its settled end pose, and the time drifts a few percent back and
+        // forth inside that tail: a seated person shifts their weight instead of freezing like a statue
+        s.t += dt;
+        s.action.time = s.base + Math.sin(s.t * 0.5 + s.phase) * s.amp;
+        s.mixer.update(dt);
+      }
       for (const p of peds) {
         p.mixer.update(dt);
         if (p.crossing) {
@@ -235,6 +325,11 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
       }
     },
     count: () => peds.length,
+    // test hook: where each seated body ended up, and where its hips really are in the world
+    seated: () => seatedGroups.map((g) => ({
+      x: +g.position.x.toFixed(2), y: +g.position.y.toFixed(2), z: +g.position.z.toFixed(2),
+      rot: +g.rotation.y.toFixed(2), seatY: g.userData.hipY, hipWorldY: g.userData.hipWorldY,
+    })),
     debug: () => peds.map((p) => ({
       tpl: p.tpl, h: p.height, x: +p.group.position.x.toFixed(1), z: +p.group.position.z.toFixed(1),
       dir: p.dir, crossing: !!p.crossing, running: p.action.isRunning(),
