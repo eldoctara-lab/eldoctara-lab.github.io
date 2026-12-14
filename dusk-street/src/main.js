@@ -758,8 +758,7 @@ window.__audioRms = (ms = 300) => {
   }
   const buf = new Float32Array(audioAnalyser.fftSize);
   let peak = 0, sum = 0, n = 0;
-  const t0 = performance.now();
-  const tick = () => {
+  const iv = setInterval(() => {
     audioAnalyser.getFloatTimeDomainData(buf);
     for (let i = 0; i < buf.length; i++) {
       const v = buf[i];
@@ -768,10 +767,11 @@ window.__audioRms = (ms = 300) => {
       sum += v * v;
       n++;
     }
-    if (performance.now() - t0 < ms) requestAnimationFrame(tick);
-    else window.__audioLast = { ready: true, state: sound.ctx.state, rms: +Math.sqrt(sum / Math.max(1, n)).toFixed(4), peak: +peak.toFixed(4) };
-  };
-  tick();
+  }, 16);
+  setTimeout(() => {
+    clearInterval(iv);
+    window.__audioLast = { ready: true, state: sound.ctx.state, rms: +Math.sqrt(sum / Math.max(1, n)).toFixed(4), peak: +peak.toFixed(4) };
+  }, ms);
   return true;
 };
 window.__objective = () => objective.debug();
