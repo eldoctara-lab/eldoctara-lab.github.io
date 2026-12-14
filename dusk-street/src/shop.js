@@ -113,7 +113,7 @@ export function buildShop(opts) {
   counter.castShadow = true;
   counter.receiveShadow = true;
   group.add(counter);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 3.2), new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.45, metalness: 0.1 }));
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 3.2), new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.92, metalness: 0.0 }));
   top.position.set(counterX, floorY + 1.06, zc);
   top.castShadow = true;
   group.add(top);
