@@ -277,7 +277,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
 
   const shopTex = makeShopfront();
   const shops = [];
-  const shopDone = { '-1': false, '1': false };
+  // walk-in shop slots per side, as z windows for the building centre: the opening stretch the player
+  // starts on, and one more further down the street so there is somewhere to walk into in both directions
+  const shopWindows = { '-1': [[6, 44], [-26, -8]], '1': [[6, 44]] };
+  const shopUsed = { '-1': [], '1': [] };
   let bi = 0;
   for (const side of [-1, 1]) {
     let z = -172;
@@ -301,8 +304,11 @@ export function buildWorld(scene, { mobile = false } = {}) {
       // Two of the buildings on the opening stretch are walk-in shops: a doorway in the street wall and a
       // real room behind it. The building above the shop is the normal facade, lifted to clear the room.
       const faceX = x - side * (d / 2 + 0.16);
-      const isShop = !shopDone[side] && zc > 6 && zc < 44;
-      if (isShop) shopDone[side] = true;
+      let isShop = false;
+      shopWindows[side].forEach(([a, b], wi) => {
+        if (isShop || shopUsed[side].includes(wi)) return;
+        if (zc > a && zc < b) { isShop = true; shopUsed[side].push(wi); }
+      });
 
       const mat = new THREE.MeshStandardMaterial({
         map, emissiveMap: emis, emissive: 0xffffff, emissiveIntensity: 1.0,
