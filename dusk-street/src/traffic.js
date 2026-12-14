@@ -32,7 +32,9 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
 
   const WRAP = 155;
   return {
-    update(dt) {
+    // playerPos is passed only while the player is on foot: a car brakes for somebody standing in
+    // its lane instead of driving through them
+    update(dt, playerPos) {
       // keep a gap: a car that catches up to one ahead slows down instead of driving through it
       for (const c of cars) {
         let gap = Infinity;
@@ -41,7 +43,12 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
           const d = (o.body.position.z - c.body.position.z) * c.dir;
           if (d > 0 && d < gap) gap = d;
         }
-        const target = gap < 11 ? c.speed * 0.3 : c.speed;
+        let target = gap < 11 ? c.speed * 0.3 : c.speed;
+        if (playerPos) {
+          const ahead = (playerPos.z - c.body.position.z) * c.dir;
+          const across = Math.abs(playerPos.x - c.body.position.x);
+          if (ahead > 0 && ahead < 9.5 && across < 2.4) target = ahead < 6 ? 0 : target * 0.25;
+        }
         c.current = c.current === undefined ? target : c.current + (target - c.current) * Math.min(1, dt * 2.5);
         c.body.position.z += c.current * dt * c.dir;
         if (c.dir < 0 && c.body.position.z < -WRAP) c.body.position.z = WRAP;

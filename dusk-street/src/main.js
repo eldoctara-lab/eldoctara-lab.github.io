@@ -308,7 +308,7 @@ function simulate(dt, c) {
   }
 
   peds.update(dt, { carNear: (x, z, r) => traffic.near(x, z, r) });
-  traffic.update(dt);
+  traffic.update(dt, mode === 'car' ? null : player.pos);
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
   shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);
   shadowCar.position.set(car.pos.x, 0.02, car.pos.z);
