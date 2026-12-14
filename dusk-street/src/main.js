@@ -746,6 +746,34 @@ window.__gfx = () => ({
 });
 window.__traffic = () => traffic.debug();
 window.__honkCount = () => honkCount;
+// what the mix is actually putting out: RMS and peak of the master bus over a short window
+let audioAnalyser = null;
+window.__audioRms = (ms = 300) => {
+  window.__audioLast = { ready: false };
+  if (!sound.ready) return false;
+  if (!audioAnalyser) {
+    audioAnalyser = sound.ctx.createAnalyser();
+    audioAnalyser.fftSize = 2048;
+    sound.master.connect(audioAnalyser);
+  }
+  const buf = new Float32Array(audioAnalyser.fftSize);
+  let peak = 0, sum = 0, n = 0;
+  const t0 = performance.now();
+  const tick = () => {
+    audioAnalyser.getFloatTimeDomainData(buf);
+    for (let i = 0; i < buf.length; i++) {
+      const v = buf[i];
+      const a = v < 0 ? -v : v;
+      if (a > peak) peak = a;
+      sum += v * v;
+      n++;
+    }
+    if (performance.now() - t0 < ms) requestAnimationFrame(tick);
+    else window.__audioLast = { ready: true, state: sound.ctx.state, rms: +Math.sqrt(sum / Math.max(1, n)).toFixed(4), peak: +peak.toFixed(4) };
+  };
+  tick();
+  return true;
+};
 window.__objective = () => objective.debug();
 window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : player.pos);
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
