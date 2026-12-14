@@ -80,8 +80,11 @@ export class CameraRig {
       // indoors the look point sits above the player's head: it drops the character into the lower
       // third of the frame and shows the room, instead of filling the middle with the back of a head
       target.copy(player.pos).add(new THREE.Vector3(0, indoor ? 1.62 : 1.42, 0));
-      dist = indoor ? 3.0 : 4.35;
+      dist = indoor ? 2.9 : 4.35;
       lambda = indoor ? 16 : 13;
+      // indoors the camera looks down over the player's shoulder: the head drops into the lower third
+      // and the counter, the keeper and the shelves stay visible above it
+      if (indoor) basePitch -= 0.2;
       // drift the camera behind the player once they have been walking a moment
       if (this.lookIdle > 1.2 && player.speed > 0.7) {
         let d = player.yaw - this.yaw;
@@ -116,7 +119,7 @@ export class CameraRig {
         return !(walls || colliders || []).some((c) => ox > c.minX - 0.35 && ox < c.maxX + 0.35
           && oz > c.minZ - 0.35 && oz < c.maxZ + 0.35);
       };
-      for (const o of [0.62, -0.62, 0.4, -0.4]) {
+      for (const o of [0.78, -0.78, 0.5, -0.5]) {
         if (!clear(o)) continue;
         desired.x += Math.cos(viewYaw) * o;
         desired.z -= Math.sin(viewYaw) * o;
