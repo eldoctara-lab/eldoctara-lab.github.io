@@ -78,7 +78,7 @@ export class CameraRig {
       // indoors the camera has to come in close: a 4 m room cannot hold a 4 m boom, and the wall test
       // was pulling it all the way back to the doorway, so you looked at the shop through the door
       target.copy(player.pos).add(new THREE.Vector3(0, indoor ? 1.42 : 1.42, 0));
-      dist = indoor ? 3.35 : 4.35;
+      dist = indoor ? 3.0 : 4.35;
       lambda = indoor ? 16 : 13;
       // drift the camera behind the player once they have been walking a moment
       if (this.lookIdle > 1.2 && player.speed > 0.7) {
