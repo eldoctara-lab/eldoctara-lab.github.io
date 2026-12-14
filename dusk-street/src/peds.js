@@ -17,6 +17,10 @@ const MODELS = [
   './assets/peds/casual-bald.glb',
   './assets/peds/casual-female.glb',
   './assets/peds/casual3-female.glb',
+  './assets/peds/worker.glb',
+  './assets/peds/suit.glb',
+  './assets/peds/punk.glb',
+  './assets/peds/punk2.glb',
 ];
 
 const LANES = [
@@ -77,7 +81,7 @@ function pickIdle(animations) {
 // sitting down is its own clip on every body and it ends settled in the seat. Unlike the walk and idle
 // clips this one keeps its position tracks: the hips drop, and that drop is the whole point of it.
 function pickSit(animations) {
-  const sit = (animations || []).find((a) => /(^|[|_ ])sit_?down$/i.test(a.name));
+  const sit = (animations || []).find((a) => /(^|[|_ ])sit(_?down|ting)?$/i.test(a.name));
   return sit ? sit.clone() : null;
 }
 
@@ -87,7 +91,7 @@ function findHips(body) {
   return found;
 }
 
-export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
+export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = {}) {
   const rng = mulberry32(seed);
   const peds = [];
   const idlers = [];
@@ -100,6 +104,9 @@ export function spawnPeds(scene, { count = 6, seed = 424242 } = {}) {
   const step = () => { done += 1; if (done >= MODELS.length) fill(); };
 
   MODELS.forEach((url, index) => {
+    // a phone only downloads the first few bodies: the rest are variety, not function, and the
+    // street still reads as a crowd with five
+    if (index >= maxModels) { step(); return; }
     // the Quaternius people are EXT_meshopt_compression; without the decoder they load as nothing
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
