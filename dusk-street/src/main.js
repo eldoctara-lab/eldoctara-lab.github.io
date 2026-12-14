@@ -817,6 +817,7 @@ window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position
 window.__peds = () => ({ count: peds.count(), list: peds.debug() });
 window.__sitters = () => peds.seated();
 window.__headYaw = (i = 0) => peds.headYaw(i);
+window.__aside = (i = 0) => peds.aside(i);
 // test hook: stand the player in front of a seated person, off to one side, looking straight at them
 window.__seatLook = (i = 0, dist = 2.8, side = 1.4) => {
   const s = peds.seated()[i];

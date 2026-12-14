@@ -235,6 +235,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       peds.push({
         group, body, mixer, action, head: findHead(body), tpl: tpl.name, height: +(1.72 * height).toFixed(2),
         speed, dir: crossing ? crossDir : lane.dir, lane, crossing,
+        baseX: group.position.x, side: 0,
       });
     }
     for (const fn of readyFns) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } }
@@ -378,12 +379,26 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
           if (p.group.position.x < -10.5) { p.group.position.x = -10.5; p.dir = -p.dir; p.group.rotation.y = -Math.PI / 2; }
           continue;
         }
+        // the player walking into somebody: they step aside a little instead of being walked through.
+        // The offset is a damped sideways shift that springs back to the lane once he is past.
+        let want = 0;
+        const pp = opts.playerPos;
+        if (pp) {
+          const dx = p.group.position.x - pp.x;
+          const dz = p.group.position.z - pp.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 1.5) want = (dx >= 0 ? 1 : -1) * 0.55 * (1 - d / 1.5);
+        }
+        p.side += (want - p.side) * Math.min(1, dt * 4);
+        p.group.position.x = p.baseX + p.side;
         p.group.position.z += p.speed * dt * p.dir;
         if (p.group.position.z > 140) p.group.position.z = -140;
         if (p.group.position.z < -140) p.group.position.z = 140;
       }
     },
     count: () => peds.length,
+    // test hook: how far a walker has shifted sideways out of his lane
+    aside: (i = 0) => (peds[i] ? +peds[i].side.toFixed(3) : null),
     // test hook: how far a walker's head is turned relative to the way the body faces
     headYaw(i = 0) {
       const p = peds[i];
