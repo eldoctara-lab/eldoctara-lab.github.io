@@ -448,6 +448,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const lampHeadParts = [];
   const lampGlowParts = [];
   const poolParts = [];
+  const poolHaloParts = [];
   const lamps = [];
   const glowTex = makeGlow();
   for (const side of [-1, 1]) {
@@ -459,9 +460,12 @@ export function buildWorld(scene, { mobile = false } = {}) {
       lampPoleParts.push({ geo: new THREE.BoxGeometry(Math.abs(headX - px), 0.13, 0.13), matrix: new THREE.Matrix4().makeTranslation((px + headX) / 2, 7.55, z) });
       lampHeadParts.push({ geo: new THREE.BoxGeometry(1.0, 0.2, 0.44), matrix: new THREE.Matrix4().makeTranslation(headX, 7.4, z) });
       lampGlowParts.push({ geo: new THREE.SphereGeometry(0.62, 10, 8), matrix: new THREE.Matrix4().makeTranslation(headX, 7.34, z) });
-      const pool = new THREE.CircleGeometry(5.0, 20);
+      const pool = new THREE.CircleGeometry(5.8, 22);
       pool.rotateX(-Math.PI / 2);
-      poolParts.push({ geo: pool, matrix: new THREE.Matrix4().makeTranslation(headX * 1.02, 0.03, z) });
+      poolParts.push({ geo: pool, matrix: new THREE.Matrix4().makeTranslation(headX * 1.02, 0.215, z) });
+      const halo = new THREE.CircleGeometry(9.6, 18);
+      halo.rotateX(-Math.PI / 2);
+      poolHaloParts.push({ geo: halo, matrix: new THREE.Matrix4().makeTranslation(headX * 1.02, 0.205, z) });
       lamps.push(new THREE.Vector3(headX, 7.2, z));
     }
   }
@@ -471,16 +475,23 @@ export function buildWorld(scene, { mobile = false } = {}) {
   root.add(new THREE.Mesh(mergeGeoms(lampHeadParts), new THREE.MeshBasicMaterial({ color: 0xffe3b0, toneMapped: false })));
   const glowMesh = new THREE.Mesh(
     mergeGeoms(lampGlowParts),
-    new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+    new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0.44, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
   );
   glowMesh.renderOrder = 2;
   root.add(glowMesh);
   const poolMesh = new THREE.Mesh(
     mergeGeoms(poolParts),
-    new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+    new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
   );
   poolMesh.renderOrder = 1;
   root.add(poolMesh);
+  // a much wider, dimmer halo so the lamp reads as lighting the whole stretch of pavement, not a disc
+  const poolHaloMesh = new THREE.Mesh(
+    mergeGeoms(poolHaloParts),
+    new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+  );
+  poolHaloMesh.renderOrder = 0;
+  root.add(poolHaloMesh);
 
   // a small pool of real point lights, re-homed to the nearest lamps each frame
   const lampLights = [];
