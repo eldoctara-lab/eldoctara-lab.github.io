@@ -194,7 +194,28 @@ peds.onReady(() => {
       body.position.set(pts[0].x, 0, pts[0].z);
       body.rotation.y = Math.atan2(pts[1].x - pts[0].x, pts[1].z - pts[0].z);
       walkShop.group.add(body);
-      shopWalker = { body, pts, route: [1, 2, 1, 0], i: 0, wait: 0.6, speed: 1.0 };
+      shopWalkers.push({ body, pts, route: [1, 2, 1, 0], i: 0, wait: 0.6, speed: 1.0, browse: 9, pause: 3 });
+    }
+  }
+
+  // a second customer going into the barber, on his own generator and his own slower pace, so the two
+  // are never in step and adding him shifts nothing else on the street
+  const barberShop = world.shops.find((s) => s.name === 'BARBER' && s.customer);
+  if (barberShop) {
+    const wrng = mulberry32(773311);
+    const body = peds.stand(wrng, { clip: 'walk' });
+    if (body) {
+      const side = barberShop.side;
+      const shelf = barberShop.customer;
+      const pts = [
+        { x: barberShop.door.x - side * 2.8, z: barberShop.door.z },
+        { x: barberShop.door.x, z: barberShop.door.z },
+        { x: shelf.x - side * 1.0, z: shelf.z + 1.35 },
+      ];
+      body.position.set(pts[0].x, 0, pts[0].z);
+      body.rotation.y = Math.atan2(pts[1].x - pts[0].x, pts[1].z - pts[0].z);
+      barberShop.group.add(body);
+      shopWalkers.push({ body, pts, route: [1, 2, 1, 0], i: 0, wait: 2.4, speed: 0.85, browse: 7, pause: 3.5 });
     }
   }
 
@@ -404,6 +425,8 @@ function simulate(dt, c) {
     const d = Math.hypot(h.x - player.pos.x, h.z - player.pos.z);
     honkCount++;
     sound.horn(clamp(1 - d / 45, 0.45, 1));
+    // people on the pavement stop and look at the car that honked
+    peds.honkAt(h.x, h.z, 9);
   }
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
   shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);
@@ -569,27 +592,27 @@ function resetSim() {
   cameraRig.initialised = false;
 }
 
-let shopWalker = null;
+const shopWalkers = [];
 function updateShopWalker(dt) {
-  const w = shopWalker;
-  if (!w) return;
-  if (w.wait > 0) { w.wait -= dt; return; }
-  const tgt = w.pts[w.route[w.i]];
-  const dx = tgt.x - w.body.position.x;
-  const dz = tgt.z - w.body.position.z;
-  const d = Math.hypot(dx, dz);
-  if (d < 0.14) {
-    const reachedShelf = w.route[w.i] === w.pts.length - 1;
-    const reachedPavement = w.route[w.i] === 0;
-    w.i++;
-    if (w.i >= w.route.length) w.i = 0;
-    w.wait = reachedShelf ? 9 : (reachedPavement ? 3 : 0);
-    return;
+  for (const w of shopWalkers) {
+    if (w.wait > 0) { w.wait -= dt; continue; }
+    const tgt = w.pts[w.route[w.i]];
+    const dx = tgt.x - w.body.position.x;
+    const dz = tgt.z - w.body.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.14) {
+      const reachedShelf = w.route[w.i] === w.pts.length - 1;
+      const reachedPavement = w.route[w.i] === 0;
+      w.i++;
+      if (w.i >= w.route.length) w.i = 0;
+      w.wait = reachedShelf ? w.browse : (reachedPavement ? w.pause : 0);
+      continue;
+    }
+    const step = Math.min(d, w.speed * dt);
+    w.body.position.x += (dx / d) * step;
+    w.body.position.z += (dz / d) * step;
+    w.body.rotation.y = Math.atan2(dx, dz);
   }
-  const step = Math.min(d, w.speed * dt);
-  w.body.position.x += (dx / d) * step;
-  w.body.position.z += (dz / d) * step;
-  w.body.rotation.y = Math.atan2(dx, dz);
 }
 
 const FIXED = 1 / 30;
@@ -979,7 +1002,10 @@ window.__signal = () => ({ state: world.signal(), z: world.signalZ });
 window.__bus = () => traffic.bus();
 window.__busTo = (z = 22) => traffic.busTo(z);
 window.__waits = () => peds.waits();
-window.__walker = () => (shopWalker ? { x: +shopWalker.body.position.x.toFixed(2), z: +shopWalker.body.position.z.toFixed(2), i: shopWalker.i, wait: +shopWalker.wait.toFixed(2) } : null);
+window.__walker = () => (shopWalkers[0] ? { x: +shopWalkers[0].body.position.x.toFixed(2), z: +shopWalkers[0].body.position.z.toFixed(2), i: shopWalkers[0].i, wait: +shopWalkers[0].wait.toFixed(2) } : null);
+window.__walkers = () => shopWalkers.map((w) => ({ x: +w.body.position.x.toFixed(2), z: +w.body.position.z.toFixed(2), i: w.i, wait: +w.wait.toFixed(2) }));
+window.__honkAt = (x, z, r = 9) => peds.honkAt(x, z, r);
+window.__flinch = () => peds.flinchState();
 // test hook: stand the player in front of a seated person, off to one side, looking straight at them
 window.__seatLook = (i = 0, dist = 2.8, side = 1.4) => {
   const s = peds.seated()[i];

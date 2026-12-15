@@ -397,6 +397,21 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       for (const p of peds) {
         p.mixer.update(dt);
         lookAtPlayer(p.head, p.group, opts.playerPos, dt, 0.45);
+        if (p.flinch) {
+          // a horn nearby: they stop for a beat and turn to look at the car, then go back to walking
+          p.flinch.t -= dt;
+          const k = 1 - Math.exp(-9 * dt);
+          const want = p.flinch.t > 0.3 ? p.flinch.yaw : p.flinch.base;
+          let rel = want - p.group.rotation.y;
+          while (rel > Math.PI) rel -= Math.PI * 2;
+          while (rel < -Math.PI) rel += Math.PI * 2;
+          p.group.rotation.y += rel * k;
+          if (p.flinch.t <= 0 && Math.abs(rel) < 0.06) {
+            p.group.rotation.y = p.flinch.base;
+            p.flinch = null;
+          }
+          continue;
+        }
         if (p.crossing) {
           // step off the curb only into a gap: waiting anywhere on the pavement stalled them for most
           // of the time, so the wait is only at the edge of the road itself
@@ -432,6 +447,23 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
     count: () => peds.length,
     // test hook: how far a bus-stop waiter has turned to watch the bus
     waits: () => waiters.map((w) => +w.turn.toFixed(3)),
+    // a horn: everyone walking within reach stops and turns toward the car for a moment
+    honkAt(x, z, radius = 9) {
+      let n = 0;
+      for (const p of peds) {
+        if (p.crossing || p.flinch) continue;
+        const dx = x - p.group.position.x;
+        const dz = z - p.group.position.z;
+        if (Math.hypot(dx, dz) > radius) continue;
+        p.flinch = { yaw: Math.atan2(dx, dz), base: p.group.rotation.y, t: 0.85 };
+        n++;
+      }
+      return n;
+    },
+    // test hook: who is currently stopped and turned toward a horn
+    flinchState: () => peds.map((p, i) => (p.flinch
+      ? { i, t: +p.flinch.t.toFixed(2), turned: +(p.group.rotation.y - p.flinch.base).toFixed(3) }
+      : null)).filter(Boolean),
     // test hook: how far a walker has shifted sideways out of his lane
     aside: (i = 0) => (peds[i] ? +peds[i].side.toFixed(3) : null),
     // test hook: how far a walker's head is turned relative to the way the body faces
