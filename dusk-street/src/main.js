@@ -258,6 +258,9 @@ peds.onReady(() => {
     if (!gamer) break;
     gamer.position.set(shop.arcadePlayer.x, 0, shop.arcadePlayer.z);
     gamer.rotation.y = shop.arcadePlayer.yaw;
+    // a teal shirt, away from the red the player wears, so the person at the cabinet never reads as
+    // a second player standing next to him
+    recolor(gamer, 0x2f7a6a, 'shirt');
     shop.group.add(gamer);
     shop.gamerBody = gamer;
   }
