@@ -102,7 +102,7 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         const braking = target < c.speed * 0.6 && c.current < c.speed * 0.92;
         const rear = c.body.userData && c.body.userData.rearMat;
         if (rear) {
-          const want = braking ? 0xff9d86 : 0xff3b28;
+          const want = braking ? 0xff5a2e : 0xff3b28;
           if (c.brakeLit !== want) {
             rear.color.setHex(want);
             c.brakeLit = want;
@@ -144,7 +144,7 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       }
       return null;
     },
-    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1), braking: c.brakeLit === 0xff9d86 })),
+    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1), braking: c.brakeLit === 0xff5a2e })),
     // how close the nearest car is, as one number and no allocation: the mix follows it every frame
     nearestDist(x, z) {
       let best = Infinity;
