@@ -711,6 +711,12 @@ window.__shotAt = (t) => {
 window.__state = () => ({ mode, state, simTime, carSpeed: car.speed, carPos: car.pos.toArray(), playerPos: player.pos.toArray(), camPos: camera.position.toArray() });
 window.__dbg = () => ({ t: simTime, yaw: cameraRig.yaw, viewYaw: cameraRig.viewYaw, userYaw: cameraRig.userYaw, pos: player.pos.toArray().map((n) => +n.toFixed(2)), vel: player.vel.toArray().map((n) => +n.toFixed(2)), mv: moveVec.toArray().map((n) => +n.toFixed(2)), mode });
 window.__step = (n = 1) => { for (let i = 0; i < n; i++) simulate(1 / 30, demoControls(simTime + 1 / 30)); return window.__dbg(); };
+// advance the simulation from the LIVE control state (the same input.poll the render loop uses), so a
+// screenshot can show what a real stick/button press does without waiting on the frame rate
+window.__tick = (n = 1) => {
+  for (let i = 0; i < n; i++) simulate(1 / 30, input.poll(mode));
+  return { mode, pos: [Math.round(player.group.position.x * 100) / 100, Math.round(player.group.position.z * 100) / 100], speed: Math.round((player.speed || 0) * 100) / 100 };
+};
 window.__modelReady = () => player.modelReady === true && (peds.count() > 0 || performance.now() > 12000);
 window.__hunt = () => {
   const read = () => {
