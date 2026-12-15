@@ -97,6 +97,17 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         }
         c.current = c.current === undefined ? target : c.current + (target - c.current) * Math.min(1, dt * 2.5);
         c.body.position.z += c.current * dt * c.dir;
+        // brake lights: a car pulling up for a light, a pedestrian or the gap ahead lights its rear
+        // lenses brighter, which is the one thing that makes moving traffic read as traffic at night
+        const braking = target < c.speed * 0.6 && c.current < c.speed * 0.92;
+        const rear = c.body.userData && c.body.userData.rearMat;
+        if (rear) {
+          const want = braking ? 0xff9d86 : 0xff3b28;
+          if (c.brakeLit !== want) {
+            rear.color.setHex(want);
+            c.brakeLit = want;
+          }
+        }
         if (c.dir < 0 && c.body.position.z < -WRAP) { c.body.position.z = WRAP; c.stopped = false; c.dwell = 0; }
         if (c.dir > 0 && c.body.position.z > WRAP) { c.body.position.z = -WRAP; c.stopped = false; c.dwell = 0; }
       }
@@ -133,7 +144,7 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       }
       return null;
     },
-    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1) })),
+    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1), braking: c.brakeLit === 0xff9d86 })),
     // how close the nearest car is, as one number and no allocation: the mix follows it every frame
     nearestDist(x, z) {
       let best = Infinity;

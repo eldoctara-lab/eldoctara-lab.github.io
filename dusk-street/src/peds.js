@@ -354,6 +354,17 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
     return group;
   }
 
+  let lastTicked = 0;
+  // far from the camera a walking skeleton costs the same as one right in front of it. Anything past
+  // this distance keeps moving but stops animating, which is what makes a bigger crowd affordable.
+  const ANIM_RANGE = 45;
+  function inRange(x, z, pp) {
+    if (!pp) return true;
+    const dx = x - pp.x;
+    const dz = z - pp.z;
+    return dx * dx + dz * dz < ANIM_RANGE * ANIM_RANGE;
+  }
+
   return {
     stand,
     seat,
@@ -365,6 +376,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
     ready: () => ready,
     onReady(fn) { if (ready) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } } else readyFns.push(fn); },
     update(dt, opts = {}) {
+      let ticked = 0;
       // the bus: everybody waiting at a stop turns toward it as it comes in, and turns back when it goes
       const bus = opts.bus;
       for (const w of waiters) {
@@ -383,20 +395,27 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
         w.group.rotation.y = w.base + w.turn;
       }
       for (const it of idlers) {
+        if (!inRange(it.group.position.x, it.group.position.z, opts.playerPos)) continue;
         it.mixer.update(dt);
         lookAtPlayer(it.head, it.group, opts.playerPos, dt, 0.7);
+        ticked++;
       }
       for (const s of sitters) {
+        if (!inRange(s.group.position.x, s.group.position.z, opts.playerPos)) continue;
         // the clip is held paused at its settled end pose, and the time drifts a few percent back and
         // forth inside that tail: a seated person shifts their weight instead of freezing like a statue
         s.t += dt;
         s.action.time = s.base + Math.sin(s.t * 0.5 + s.phase) * s.amp;
         s.mixer.update(dt);
         lookAtPlayer(s.head, s.group, opts.playerPos, dt, 0.7);
+        ticked++;
       }
       for (const p of peds) {
-        p.mixer.update(dt);
-        lookAtPlayer(p.head, p.group, opts.playerPos, dt, 0.45);
+        if (inRange(p.group.position.x, p.group.position.z, opts.playerPos)) {
+          p.mixer.update(dt);
+          lookAtPlayer(p.head, p.group, opts.playerPos, dt, 0.45);
+          ticked++;
+        }
         if (p.flinch) {
           // a horn nearby: they stop for a beat and turn to look at the car, then go back to walking
           p.flinch.t -= dt;
@@ -443,8 +462,11 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
         if (p.group.position.z > 140) p.group.position.z = -140;
         if (p.group.position.z < -140) p.group.position.z = 140;
       }
+      lastTicked = ticked;
     },
     count: () => peds.length,
+    // test hook: how many skeletons were actually animated on the last update
+    stats: () => ({ ticked: lastTicked, total: peds.length + idlers.length + sitters.length, crowd: peds.length }),
     // test hook: how far a bus-stop waiter has turned to watch the bus
     waits: () => waiters.map((w) => +w.turn.toFixed(3)),
     // a horn: everyone walking within reach stops and turns toward the car for a moment

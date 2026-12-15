@@ -138,7 +138,7 @@ loadFleet((models) => {
 const colliders = world.colliders.concat(carColliders);
 
 // people on the sidewalks + soft contact shadows so the car and the player sit on the road
-const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 8 : 14), maxModels: MOBILE ? 5 : 99 });
+const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 11 : 14), maxModels: MOBILE ? 5 : 99 });
 
 // every shop gets a real person behind the counter, from the same body family as the crowd: the old
 // capsule blob read as a mannequin and was half hidden by the counter anyway
@@ -995,6 +995,7 @@ window.__objective = () => objective.debug();
 window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : player.pos);
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
 window.__peds = () => ({ count: peds.count(), list: peds.debug() });
+window.__pedStats = () => peds.stats();
 window.__sitters = () => peds.seated();
 window.__headYaw = (i = 0) => peds.headYaw(i);
 window.__aside = (i = 0) => peds.aside(i);

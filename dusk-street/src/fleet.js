@@ -85,6 +85,8 @@ export function makeFleetCar(models, index, color, opts = {}) {
     sign.position.set(0, box.max.y + 0.12, (box.min.z + box.max.z) / 2);
     g.add(sign);
   }
+  // the traffic brightens these when the car brakes
+  g.userData.rearMat = rearMat;
   return g;
 }
 
@@ -141,11 +143,12 @@ export function makeBus(color = 0xb9b3a4) {
   g.add(sign);
   // lamps
   const lampY = 0.95;
+  const busRearMat = new THREE.MeshBasicMaterial({ color: 0xff3b28, toneMapped: false });
   for (const sx of [-1, 1]) {
     const f = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff0cc, toneMapped: false }));
     f.position.set(sx * (W / 2 - 0.3), lampY, -L / 2 - 0.01);
     g.add(f);
-    const r = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.06), new THREE.MeshBasicMaterial({ color: 0xff3b28, toneMapped: false }));
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.06), busRearMat);
     r.position.set(sx * (W / 2 - 0.28), lampY, L / 2 + 0.01);
     g.add(r);
   }
@@ -161,5 +164,6 @@ export function makeBus(color = 0xb9b3a4) {
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.userData.isBus = true;
+  g.userData.rearMat = busRearMat;
   return g;
 }
