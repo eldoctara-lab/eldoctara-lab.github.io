@@ -610,7 +610,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
     for (const lz of [-1.4, 1.4]) {
       metal.push({ geo: new THREE.BoxGeometry(0.3, 0.5, 0.06), matrix: new THREE.Matrix4().makeTranslation(stopX + 0.7, 0.26, stopZ + lz) });
     }
-    const shelter = new THREE.Mesh(mergeGeoms(metal), new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.5, metalness: 0.55 }));
+    const shelter = new THREE.Mesh(mergeGeoms(metal), new THREE.MeshStandardMaterial({ color: 0x3a424c, roughness: 0.5, metalness: 0.55 }));
     shelter.castShadow = true;
     root.add(shelter);
 
@@ -621,6 +621,15 @@ export function buildWorld(scene, { mobile = false } = {}) {
     roof.position.set(stopX + 0.2, 2.42, stopZ);
     roof.rotation.z = 0.06;
     root.add(roof);
+
+    // a lit strip under the roof: at night the shelter is dark metal and glass, and without this it
+    // disappears into the pavement
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.06, 4.5),
+      new THREE.MeshStandardMaterial({ color: 0x2a241c, emissive: 0xfff0cf, emissiveIntensity: 1.5, roughness: 0.5 }),
+    );
+    strip.position.set(stopX - 0.42, 2.3, stopZ);
+    root.add(strip);
 
     // the lit ad panel on the building side: the one thing that makes the shelter read at night
     const ad = new THREE.Mesh(
