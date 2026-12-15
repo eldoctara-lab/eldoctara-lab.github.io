@@ -232,6 +232,7 @@ export function buildShop(opts) {
   // gets lit cabinets. All boxes, merged into one mesh per material.
   const fitParts = [];
   const litParts = [];
+  const arcadeScreens = [];
   const put = (arr, w, h, d, x, y, z) => arr.push({ geo: new THREE.BoxGeometry(w, h, d), matrix: new THREE.Matrix4().makeTranslation(x, y, z) });
   const roomZ = zc - halfW * 0.45;
   if (/barber/i.test(name || '')) {
@@ -243,12 +244,42 @@ export function buildShop(opts) {
     put(fitParts, 0.12, 0.6, 0.12, chairX, floorY + 0.3, chairZ);
     put(litParts, 0.06, 1.15, 0.9, inX - side * 0.08, floorY + 1.55, chairZ);
   } else if (/arcade/i.test(name || '')) {
-    // cabinets along the side wall, screens turned into the room
-    for (const dx of [0.0, 0.8]) {
-      const cabX = faceX + side * span * 0.38 + side * dx;
+    // An arcade needs lit cabinets, not two grey boxes. Four in a row along the side wall, screens
+    // turned into the room, each with its own screen colour and a marquee above it; plus two facing
+    // the door so the lit screens are the first thing you see coming off the pavement.
+    const screenColors = [0x35c8ff, 0xff33c4, 0x63ff45, 0xffc21a];
+    const marqueeColors = [0xffc21a, 0x35c8ff, 0xff33c4, 0x63ff45];
+    for (let i = 0; i < 4; i++) {
+      const cabX = faceX + side * span * 0.34 + side * i * 0.78;
       const cabZ = zc + halfW * 0.62;
-      put(fitParts, 0.62, 1.7, 0.6, cabX, floorY + 0.85, cabZ);
-      put(litParts, 0.46, 0.5, 0.06, cabX, floorY + 1.32, cabZ - 0.33);
+      put(fitParts, 0.64, 1.72, 0.58, cabX, floorY + 0.86, cabZ);
+      arcadeScreens.push({
+        geo: new THREE.BoxGeometry(0.48, 0.52, 0.05),
+        matrix: new THREE.Matrix4().makeTranslation(cabX, floorY + 1.40, cabZ - 0.31),
+        color: screenColors[i % 4],
+      });
+      arcadeScreens.push({
+        geo: new THREE.BoxGeometry(0.52, 0.15, 0.05),
+        matrix: new THREE.Matrix4().makeTranslation(cabX, floorY + 1.98, cabZ - 0.31),
+        color: marqueeColors[i % 4],
+      });
+      colliders.push({ minX: cabX - 0.35, maxX: cabX + 0.35, minZ: cabZ - 0.32, maxZ: cabZ + 0.32 });
+    }
+    for (let j = 0; j < 2; j++) {
+      const cabX = counterX + side * 1.5;
+      const cabZ = zc + (j === 0 ? -2.9 : 2.9);
+      put(fitParts, 0.58, 1.72, 0.64, cabX, floorY + 0.86, cabZ);
+      arcadeScreens.push({
+        geo: new THREE.BoxGeometry(0.05, 0.52, 0.48),
+        matrix: new THREE.Matrix4().makeTranslation(cabX - side * 0.31, floorY + 1.40, cabZ),
+        color: screenColors[(j + 1) % 4],
+      });
+      arcadeScreens.push({
+        geo: new THREE.BoxGeometry(0.05, 0.15, 0.52),
+        matrix: new THREE.Matrix4().makeTranslation(cabX - side * 0.31, floorY + 1.98, cabZ),
+        color: marqueeColors[(j + 1) % 4],
+      });
+      colliders.push({ minX: cabX - 0.32, maxX: cabX + 0.32, minZ: cabZ - 0.35, maxZ: cabZ + 0.35 });
     }
   } else {
     put(fitParts, 0.9, 0.9, 0.6, inX - side * 0.6, floorY + 0.45, roomZ);
@@ -262,6 +293,16 @@ export function buildShop(opts) {
   if (litParts.length) {
     const lit = new THREE.Mesh(mergeGeoms(litParts), new THREE.MeshBasicMaterial({ color: 0xbcd6e6, toneMapped: false }));
     group.add(lit);
+  }
+  if (arcadeScreens.length) {
+    const arcadeByColor = new Map();
+    for (const s of arcadeScreens) {
+      if (!arcadeByColor.has(s.color)) arcadeByColor.set(s.color, []);
+      arcadeByColor.get(s.color).push({ geo: s.geo, matrix: s.matrix });
+    }
+    for (const [color, parts] of arcadeByColor) {
+      group.add(new THREE.Mesh(mergeGeoms(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
+    }
   }
 
   // A lit drink cooler on the side wall and a price board over the counter: the two things that make a
