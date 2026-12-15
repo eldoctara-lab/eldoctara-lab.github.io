@@ -663,14 +663,20 @@ export function buildWorld(scene, { mobile = false } = {}) {
   // that corner walk on the red. Fixed timings, no rng, so the layout sequence is untouched.
   const SIGNAL = { period: 26, green: 16, amber: 2 };
   const signal = { t: 6, state: 'green' };
+  function paintSignal(state) {
+    redMat.color.setHex(state === 'red' ? 0xff3a2e : 0x2a0f0c);
+    amberMat.color.setHex(state === 'amber' ? 0xffb43a : 0x2a1f10);
+    greenMat.color.setHex(state === 'green' ? 0x2eff7a : 0x0f2a18);
+  }
+  // the lamps start on the state the light is actually in: before this, the first ten seconds of every
+  // load showed a red lamp while the junction was green, and the cars drove through it.
+  paintSignal(signal.state);
   function updateSignal(dt) {
     signal.t = (signal.t + dt) % SIGNAL.period;
     const next = signal.t < SIGNAL.green ? 'green' : (signal.t < SIGNAL.green + SIGNAL.amber ? 'amber' : 'red');
     if (next === signal.state) return;
     signal.state = next;
-    redMat.color.setHex(next === 'red' ? 0xff3a2e : 0x2a0f0c);
-    amberMat.color.setHex(next === 'amber' ? 0xffb43a : 0x2a1f10);
-    greenMat.color.setHex(next === 'green' ? 0x2eff7a : 0x0f2a18);
+    paintSignal(next);
   }
 
   const tmp = new THREE.Vector3();
