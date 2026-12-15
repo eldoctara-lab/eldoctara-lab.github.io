@@ -355,6 +355,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
   }
 
   let lastTicked = 0;
+  let bumpCount = 0;
   // far from the camera a walking skeleton costs the same as one right in front of it. Anything past
   // this distance keeps moving but stops animating, which is what makes a bigger crowd affordable.
   const ANIM_RANGE = 45;
@@ -446,6 +447,35 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
           if (p.group.position.x < -10.5) { p.group.position.x = -10.5; p.dir = -p.dir; p.group.rotation.y = -Math.PI / 2; }
           continue;
         }
+        // the player walking right into somebody: he stops, turns to him and puts a hand up for a beat,
+        // then goes back to walking. The sideways shuffle below still runs when he is only close by.
+        const toPlayer = opts.playerPos
+          ? Math.hypot(p.group.position.x - opts.playerPos.x, p.group.position.z - opts.playerPos.z)
+          : Infinity;
+        if (!p.bump && toPlayer < 0.95 && (p.bumpCool || 0) <= 0) {
+          p.bump = {
+            t: 0.95,
+            base: p.group.rotation.y,
+            yaw: Math.atan2(opts.playerPos.x - p.group.position.x, opts.playerPos.z - p.group.position.z),
+          };
+          p.bumpCool = 2.6;
+          bumpCount++;
+        }
+        if (p.bumpCool > 0) p.bumpCool = Math.max(0, p.bumpCool - dt);
+        if (p.bump) {
+          p.bump.t -= dt;
+          const k = 1 - Math.exp(-9 * dt);
+          const goal = p.bump.t > 0.4 ? p.bump.yaw : p.bump.base;
+          let rel = goal - p.group.rotation.y;
+          while (rel > Math.PI) rel -= Math.PI * 2;
+          while (rel < -Math.PI) rel += Math.PI * 2;
+          p.group.rotation.y += rel * k;
+          if (p.bump.t <= 0) {
+            p.group.rotation.y = p.bump.base;
+            p.bump = null;
+          }
+          continue;
+        }
         // the player walking into somebody: they step aside a little instead of being walked through.
         // The offset is a damped sideways shift that springs back to the lane once he is past.
         let want = 0;
@@ -485,6 +515,11 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
     // test hook: who is currently stopped and turned toward a horn
     flinchState: () => peds.map((p, i) => (p.flinch
       ? { i, t: +p.flinch.t.toFixed(2), turned: +(p.group.rotation.y - p.flinch.base).toFixed(3) }
+      : null)).filter(Boolean),
+    // test hook: how many times the player has walked into somebody, and who is reacting right now
+    bumps: () => bumpCount,
+    bumpState: () => peds.map((p, i) => (p.bump
+      ? { i, t: +p.bump.t.toFixed(2), turned: +(p.group.rotation.y - p.bump.base).toFixed(3) }
       : null)).filter(Boolean),
     // test hook: how far a walker has shifted sideways out of his lane
     aside: (i = 0) => (peds[i] ? +peds[i].side.toFixed(3) : null),
