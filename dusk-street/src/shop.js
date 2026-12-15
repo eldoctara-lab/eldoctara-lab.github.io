@@ -77,12 +77,12 @@ export function buildShop(opts) {
   group.add(header);
 
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x121820, roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.4,
-    envMapIntensity: 1.4, emissive: 0x2a1a0c, emissiveIntensity: 0.7,
+    color: 0x0b1016, roughness: 0.14, metalness: 0.45, transparent: true, opacity: 0.94,
+    envMapIntensity: 1.3, emissive: new THREE.Color(tint).multiplyScalar(0.4), emissiveIntensity: 0.18,
   });
   for (const s of [-1, 1]) {
-    const g = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.5, panelLen * 0.72), glassMat);
-    g.position.set(faceX - side * 0.02, floorY + 1.75, zc + s * (DOOR_HALF + panelLen / 2));
+    const g = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.62, panelLen * 0.78), glassMat);
+    g.position.set(faceX - side * (T / 2 + 0.02), floorY + 1.78, zc + s * (DOOR_HALF + panelLen / 2));
     group.add(g);
   }
   // door frame
@@ -105,6 +105,48 @@ export function buildShop(opts) {
     sign.rotation.y = -side * Math.PI / 2;
     group.add(sign);
   }
+
+  // ---------- awning ----------
+  // The rest of the street already has awnings over its shopfronts; the three shops you can walk into
+  // were the bare ones. Canopy in the shop's own tint, a short skirt on its outer edge, and a lit strip
+  // along the wall under it. Three boxes per shop, so it stays cheap on a phone.
+  const AW_COLORS = { BARBER: 0x8f2f33, ARCADE: 0x3b3a8f, DELI: 0x2f6f4a };
+  const awCol = new THREE.Color(AW_COLORS[name] || tint);
+  const awW = Math.min(halfW * 2 * 0.92, 7.6);
+  const awOut = 1.5;                       // how far it reaches over the pavement
+  const awY = floorY + doorH + 0.24;        // sits just under the sign, well clear of the doorway
+  const canopy = new THREE.Mesh(
+    new THREE.BoxGeometry(awOut + 0.14, 0.1, awW),
+    new THREE.MeshStandardMaterial({
+      color: awCol, emissive: awCol, emissiveIntensity: 0.35,
+      roughness: 0.88, metalness: 0.02,
+    }),
+  );
+  canopy.position.set(faceX - side * (awOut / 2 - 0.06), awY, zc);
+  canopy.rotation.z = side * 0.15;          // slopes down towards the street
+  canopy.castShadow = true;
+  canopy.receiveShadow = true;
+  group.add(canopy);
+
+  const valance = new THREE.Mesh(
+    new THREE.BoxGeometry(0.07, 0.44, awW),
+    new THREE.MeshStandardMaterial({
+      color: awCol.clone().multiplyScalar(0.62), emissive: awCol, emissiveIntensity: 0.2,
+      roughness: 0.9, metalness: 0.02,
+    }),
+  );
+  valance.position.set(faceX - side * awOut, awY - Math.sin(0.15) * awOut / 2 - 0.21, zc);
+  valance.castShadow = true;
+  group.add(valance);
+
+  const awStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.1, 0.05, awW * 0.94),
+    new THREE.MeshStandardMaterial({
+      color: 0x241d16, emissive: new THREE.Color(tint), emissiveIntensity: 1.6, roughness: 0.5, metalness: 0.0,
+    }),
+  );
+  awStrip.position.set(faceX - side * 0.26, awY - 0.09, zc);
+  group.add(awStrip);
 
   // ---------- inside: counter, shelves, goods, lamps ----------
   const counterX = faceX + side * span * 0.62;
