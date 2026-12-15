@@ -36,7 +36,9 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     bus.rotation.y = 0;
     bus.position.set(3.2, 0, -150 + 0.62 * 300);
     scene.add(bus);
-    cars.push({ body: bus, dir: -1, lane: 3.2, speed: 5.6, len: 9.6 });
+    // it pulls in at the stop on the pavement side and waits there, so the people standing at the
+    // shelter have something to wait for
+    cars.push({ body: bus, dir: -1, lane: 3.2, speed: 5.6, len: 9.6, stopZ: 22, dwell: 0, stopped: false });
   });
 
   const WRAP = 155;
@@ -78,10 +80,25 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
             c.honked = false;
           }
         }
+        // the bus eases into the stop, holds for a moment, then pulls away again
+        if (c.stopZ !== undefined) {
+          const ahead = (c.stopZ - c.body.position.z) * c.dir;
+          if (c.dwell > 0) {
+            c.dwell -= dt;
+            target = 0;
+          } else if (ahead > 0 && ahead < 13) {
+            target = Math.min(target, Math.max(0, ahead * 0.85));
+            if (ahead < 1.1 && (c.current || 0) < 0.6 && !c.stopped) {
+              c.stopped = true;
+              c.dwell = 2.8;
+              target = 0;
+            }
+          }
+        }
         c.current = c.current === undefined ? target : c.current + (target - c.current) * Math.min(1, dt * 2.5);
         c.body.position.z += c.current * dt * c.dir;
-        if (c.dir < 0 && c.body.position.z < -WRAP) c.body.position.z = WRAP;
-        if (c.dir > 0 && c.body.position.z > WRAP) c.body.position.z = -WRAP;
+        if (c.dir < 0 && c.body.position.z < -WRAP) { c.body.position.z = WRAP; c.stopped = false; c.dwell = 0; }
+        if (c.dir > 0 && c.body.position.z > WRAP) { c.body.position.z = -WRAP; c.stopped = false; c.dwell = 0; }
       }
     },
     // is a car close to this spot? crossing pedestrians wait at the curb rather than walking through
