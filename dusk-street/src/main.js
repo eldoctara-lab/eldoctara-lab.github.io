@@ -178,6 +178,26 @@ peds.onReady(() => {
     }
   });
 
+  // a customer who actually walks in off the pavement, stops at the shelves for a while, and walks back
+  // out again. Fixed route, fixed speed: the same shop on every load.
+  const walkShop = world.shops.find((s) => s.customer && s.name === 'DELI') || world.shops.find((s) => s.customer);
+  if (walkShop) {
+    const body = peds.stand(krng, { clip: 'walk' });
+    if (body) {
+      const side = walkShop.side;
+      const shelf = walkShop.customer;
+      const pts = [
+        { x: walkShop.door.x - side * 2.8, z: walkShop.door.z },
+        { x: walkShop.door.x, z: walkShop.door.z },
+        { x: shelf.x - side * 1.0, z: shelf.z + 1.35 },
+      ];
+      body.position.set(pts[0].x, 0, pts[0].z);
+      body.rotation.y = Math.atan2(pts[1].x - pts[0].x, pts[1].z - pts[0].z);
+      walkShop.group.add(body);
+      shopWalker = { body, pts, route: [1, 2, 1, 0], i: 0, wait: 0.6, speed: 1.0 };
+    }
+  }
+
   // window shoppers: people stopped at a lit shop window with their back to the street, which reads
   // as a living pavement much better than another walker
   const WINDOWS = [
@@ -201,6 +221,7 @@ peds.onReady(() => {
     waiting.position.set(stop.x + (krng() - 0.5) * 0.5, 0, stop.z + (krng() - 0.5) * 1.2);
     waiting.rotation.y = stop.yaw;
     scene.add(waiting);
+    peds.waitAt(waiting);
   }
   // people standing in twos and threes with their shoulders turned to each other. The pavement already
   // had bodies on it; a crowd reads dead when nobody is ever talking to anybody. Fixed spots and the same
@@ -375,7 +396,9 @@ function simulate(dt, c) {
     playerPos: player.pos,
     signal: world.signal(),
     signalZ: world.signalZ,
+    bus: traffic.bus(),
   });
+  updateShopWalker(dt);
   traffic.update(dt, mode === 'car' ? null : player.pos, { stopLine: world.signalZ, stop: world.signal() === 'red' });
   for (const h of traffic.takeHonks()) {
     const d = Math.hypot(h.x - player.pos.x, h.z - player.pos.z);
@@ -544,6 +567,29 @@ function resetSim() {
   cameraRig.yaw = Math.PI;
   cameraRig.pitch = -0.10;
   cameraRig.initialised = false;
+}
+
+let shopWalker = null;
+function updateShopWalker(dt) {
+  const w = shopWalker;
+  if (!w) return;
+  if (w.wait > 0) { w.wait -= dt; return; }
+  const tgt = w.pts[w.route[w.i]];
+  const dx = tgt.x - w.body.position.x;
+  const dz = tgt.z - w.body.position.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.14) {
+    const reachedShelf = w.route[w.i] === w.pts.length - 1;
+    const reachedPavement = w.route[w.i] === 0;
+    w.i++;
+    if (w.i >= w.route.length) w.i = 0;
+    w.wait = reachedShelf ? 9 : (reachedPavement ? 3 : 0);
+    return;
+  }
+  const step = Math.min(d, w.speed * dt);
+  w.body.position.x += (dx / d) * step;
+  w.body.position.z += (dz / d) * step;
+  w.body.rotation.y = Math.atan2(dx, dz);
 }
 
 const FIXED = 1 / 30;
@@ -930,6 +976,9 @@ window.__sitters = () => peds.seated();
 window.__headYaw = (i = 0) => peds.headYaw(i);
 window.__aside = (i = 0) => peds.aside(i);
 window.__signal = () => ({ state: world.signal(), z: world.signalZ });
+window.__bus = () => traffic.bus();
+window.__waits = () => peds.waits();
+window.__walker = () => (shopWalker ? { x: +shopWalker.body.position.x.toFixed(2), z: +shopWalker.body.position.z.toFixed(2), i: shopWalker.i, wait: +shopWalker.wait.toFixed(2) } : null);
 // test hook: stand the player in front of a seated person, off to one side, looking straight at them
 window.__seatLook = (i = 0, dist = 2.8, side = 1.4) => {
   const s = peds.seated()[i];

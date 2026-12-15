@@ -112,6 +112,17 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       return +z.toFixed(1);
     },
     count: () => cars.length,
+    // the bus that serves the stop, so the people waiting can watch it come in
+    bus() {
+      for (const c of cars) {
+        if (c.stopZ === undefined) continue;
+        return {
+          x: c.lane, z: c.body.position.z, stopZ: c.stopZ,
+          speed: +(c.current || 0).toFixed(2), stopped: (c.dwell || 0) > 0,
+        };
+      }
+      return null;
+    },
     debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1) })),
     // how close the nearest car is, as one number and no allocation: the mix follows it every frame
     nearestDist(x, z) {

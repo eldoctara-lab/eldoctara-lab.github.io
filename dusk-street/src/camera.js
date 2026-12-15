@@ -69,11 +69,15 @@ export class CameraRig {
     if (this.mode === 'car') {
       const speed = Math.abs(car.speed);
       baseYaw = car.yaw;
-      basePitch = -0.075 - clamp(speed * 0.0010, 0, 0.04);
+      // the faster the car, the higher the lens rides: at speed a low, close chase view fills the frame
+      // with the car's own roof instead of the street
+      basePitch = -0.09 - clamp(speed * 0.005, 0, 0.10);
       target.copy(car.pos).add(new THREE.Vector3(0, 1.0, 0));
       target.addScaledVector(car.forward, 1.7 + speed * 0.15);
-      dist = 6.5 + speed * 0.055;
-      lambda = 8.5;
+      dist = 8.4 + speed * 0.22;
+      // a hard launch used to leave the chase camera inside the car for a moment: the follow stiffens
+      // with speed so the camera keeps up when the car pulls away
+      lambda = 8.5 + clamp(speed, 0, 30) * 0.55;
     } else {
       // indoors the camera has to come in close: a 4 m room cannot hold a 4 m boom, and the wall test
       // was pulling it all the way back to the doorway, so you looked at the shop through the door
@@ -171,6 +175,20 @@ export class CameraRig {
     this.look.y = damp(this.look.y, target.y, lambda * 1.35, dt);
     this.look.z = damp(this.look.z, target.z, lambda * 1.35, dt);
 
+    // a hard pull away used to drag the lens into the bodywork: whatever the frame rate, the chase
+    // camera is never allowed closer than the boom length to the car itself
+    if (this.mode === 'car') {
+      const bx = this.pos.x - car.pos.x;
+      const bz = this.pos.z - car.pos.z;
+      const back = Math.hypot(bx, bz);
+      const MINBACK = 6.4;
+      if (back > 0.05 && back < MINBACK) {
+        const k = (MINBACK - back) / back;
+        this.pos.x += bx * k;
+        this.pos.z += bz * k;
+        if (this.pos.y < 2.3) this.pos.y = 2.3;
+      }
+    }
     this.camera.position.copy(this.pos);
 
     // a little shake at speed, a little lean in the corners

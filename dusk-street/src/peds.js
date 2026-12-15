@@ -143,6 +143,8 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
   const rng = mulberry32(seed);
   const peds = [];
   const idlers = [];
+  // the queue at a bus stop: they stand facing the road, and when the bus comes in they turn to watch it
+  const waiters = [];
   const sitters = [];
   const seatedGroups = [];
   const templates = [];
@@ -246,7 +248,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
 
   // a still person from the same family: shopkeepers, stall holders, anyone who stands. Same bodies,
   // same colours and same height ruler as the crowd, so the inside of a shop belongs to the street.
-  function stand(rng) {
+  function stand(rng, opts = {}) {
     const usable = templates.filter((t) => t);
     if (!usable.length) return null;
     const tpl = usable[Math.floor(rng() * usable.length) % usable.length];
@@ -271,7 +273,8 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
     const shadow = makeContactShadow(1.2, 1.2, 0.4);
     shadow.position.y = 0.02;
     group.add(shadow);
-    const clip = tpl.idle || tpl.walk;
+    // a body that is going to walk uses the walk clip instead of the idle one
+    const clip = (opts.clip === 'walk' && tpl.walk) ? tpl.walk : (tpl.idle || tpl.walk);
     if (clip) {
       const mixer = new THREE.AnimationMixer(body);
       const action = mixer.clipAction(clip);
@@ -354,9 +357,31 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
   return {
     stand,
     seat,
+    // register somebody as waiting at a stop, so the bus gets their attention
+    waitAt(group) {
+      if (group) waiters.push({ group, base: group.rotation.y, turn: 0 });
+      return group;
+    },
     ready: () => ready,
     onReady(fn) { if (ready) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } } else readyFns.push(fn); },
     update(dt, opts = {}) {
+      // the bus: everybody waiting at a stop turns toward it as it comes in, and turns back when it goes
+      const bus = opts.bus;
+      for (const w of waiters) {
+        let want = 0;
+        if (bus) {
+          const dz = Math.abs(bus.z - w.group.position.z);
+          const near = Math.max(0, 1 - Math.max(0, dz - 4) / 14);
+          if (near > 0.01) {
+            let rel = Math.atan2(bus.x - w.group.position.x, bus.z - w.group.position.z) - w.base;
+            while (rel > Math.PI) rel -= Math.PI * 2;
+            while (rel < -Math.PI) rel += Math.PI * 2;
+            want = Math.max(-0.85, Math.min(0.85, rel)) * near;
+          }
+        }
+        w.turn += (want - w.turn) * (1 - Math.exp(-3.2 * dt));
+        w.group.rotation.y = w.base + w.turn;
+      }
       for (const it of idlers) {
         it.mixer.update(dt);
         lookAtPlayer(it.head, it.group, opts.playerPos, dt, 0.7);
@@ -405,6 +430,8 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       }
     },
     count: () => peds.length,
+    // test hook: how far a bus-stop waiter has turned to watch the bus
+    waits: () => waiters.map((w) => +w.turn.toFixed(3)),
     // test hook: how far a walker has shifted sideways out of his lane
     aside: (i = 0) => (peds[i] ? +peds[i].side.toFixed(3) : null),
     // test hook: how far a walker's head is turned relative to the way the body faces

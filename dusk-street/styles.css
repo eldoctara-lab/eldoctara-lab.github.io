@@ -453,6 +453,15 @@ html, body {
   .btns { bottom: max(96px, calc(env(safe-area-inset-bottom) + 96px)); }
   .hint { top: max(10px, env(safe-area-inset-top)); font-size: 11px; }
 }
+/* short landscape phones (640x360 and down): the BRAKE button used to sit on top of the speedo and the
+   control hint clipped the objective panel, so pull the button stack up, shrink the dial and the hint */
+@media (orientation: landscape) and (max-height: 400px) {
+  .speedo { width: 84px; height: 84px; }
+  .speedo-read span { font-size: 22px; }
+  .btns { bottom: max(112px, calc(env(safe-area-inset-bottom) + 112px)); }
+  .hint { top: max(8px, env(safe-area-inset-top)); font-size: 10px; padding: 4px 9px; }
+  #objective { max-width: 158px; font-size: 12.5px; }
+}
 @media (orientation: landscape) and (max-height: 460px) {
   .menu-inner { width: 92vw; }
   .brand h1 { font-size: 30px; }
