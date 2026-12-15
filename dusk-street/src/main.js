@@ -378,6 +378,26 @@ function simulate(dt, c) {
   if (inside && !wasInside) sound.chime();
   wasInside = inside;
 
+  // the keeper turns to face you as you come through the door, and drifts back to watching the street
+  // when you leave. The head already glances at people nearby; this is the body following it round.
+  for (const s of world.shops) {
+    const body = s.keeperBody;
+    if (!body) continue;
+    const base = s.side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    const you = focus.x > s.inside.minX && focus.x < s.inside.maxX
+      && focus.z > s.inside.minZ && focus.z < s.inside.maxZ;
+    let target = base;
+    if (you) {
+      const dx = focus.x - body.position.x;
+      const dz = focus.z - body.position.z;
+      let rel = Math.atan2(dx, dz) - base;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      target = base + clamp(rel, -1.15, 1.15);
+    }
+    body.rotation.y = damp(body.rotation.y, target, 3.5, dt);
+  }
+
   // an occasional horn from the nearest car, so the street is not a silent film
   hornTimer -= dt;
   if (hornTimer <= 0) {
