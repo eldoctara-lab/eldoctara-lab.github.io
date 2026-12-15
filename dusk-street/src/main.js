@@ -890,6 +890,7 @@ window.__rig = cameraRig;
 window.__pedsObj = peds;
 window.__carObj = car;
 window.__shops = () => world.shops.map((s) => ({ name: s.name, side: s.side, zc: +s.zc.toFixed(1), door: s.door, counter: s.counter, inside: s.inside }));
+window.__keepers = () => world.shops.map((s) => (s.keeperBody ? +s.keeperBody.rotation.y.toFixed(2) : null));
 window.__pinfo = () => {
   const out = { ready: player.modelReady, current: player.current, actions: Object.keys(player.actions || {}), group: player.group.position.toArray().map((n) => +n.toFixed(2)) };
   const m = player.modelRoot;
