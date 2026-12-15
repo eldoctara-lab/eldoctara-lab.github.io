@@ -638,6 +638,22 @@ export function buildWorld(scene, { mobile = false } = {}) {
     );
     ad.position.set(stopX + 0.9, 1.45, stopZ + 2.15);
     root.add(ad);
+
+    // a faint glass back panel and a warm roof edge: at night the posts and the dark roof alone do
+    // not read as a shelter from the pavement, these two give it a shape without a real light
+    const back = new THREE.Mesh(
+      new THREE.BoxGeometry(0.05, 1.7, 4.4),
+      new THREE.MeshStandardMaterial({ color: 0x9fb4c4, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.2, emissive: 0x8fa8bd, emissiveIntensity: 0.1 }),
+    );
+    back.position.set(stopX + 0.92, 1.35, stopZ);
+    root.add(back);
+
+    const edge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.1, 4.9),
+      new THREE.MeshStandardMaterial({ color: 0x5a6470, roughness: 0.45, metalness: 0.6, emissive: 0x3a2f22, emissiveIntensity: 0.45 }),
+    );
+    edge.position.set(stopX - 0.72, 2.36, stopZ);
+    root.add(edge);
     const adFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.5, metalness: 0.55 }));
     adFrame.position.set(stopX + 0.95, 1.45, stopZ + 2.15);
     root.add(adFrame);
