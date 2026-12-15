@@ -121,10 +121,12 @@ export function makeBus(color = 0xb9b3a4) {
   bumper.position.set(0, 0.62, -L / 2 - 0.04);
   g.add(bumper);
   // a red waistline and a dark skirt, the two lines that make a box read as a bus
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.22, L), stripeMat);
+  // both bands run a touch past the body at each end: coplanar faces with the body front z-fought into
+  // a comb of orange lines across the nose
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.22, L + 0.04), stripeMat);
   stripe.position.y = 1.24;
   g.add(stripe);
-  const skirt = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.34, L), trimMat);
+  const skirt = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.34, L + 0.04), trimMat);
   skirt.position.y = 0.72;
   g.add(skirt);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.16, L - 0.2), bodyMat);
