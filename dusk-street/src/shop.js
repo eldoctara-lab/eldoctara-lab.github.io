@@ -390,6 +390,10 @@ export function buildShop(opts) {
     keeper,
     // where a customer stands to browse the shelves, and which way they face
     customer: { x: inX - side * 1.55, z: zc - halfW * 0.5, yaw: side > 0 ? Math.PI / 2 : -Math.PI / 2 },
+    // the arcade also gets somebody standing at a cabinet, facing its screen
+    arcadePlayer: /arcade/i.test(name || '')
+      ? { x: faceX + side * span * 0.34 + side * 0.84, z: zc + halfW * 0.62 - 0.95, yaw: 0 }
+      : null,
     tint,
     side,
     zc,

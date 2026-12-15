@@ -249,6 +249,18 @@ peds.onReady(() => {
       scene.add(sitter);
     }
   }
+
+  // somebody playing at the arcade cabinets: the room had a keeper and a shelf browser but nobody in
+  // front of a lit screen. Last stand() call on purpose, so every other body stays exactly where it was.
+  for (const shop of world.shops) {
+    if (!shop.arcadePlayer) continue;
+    const gamer = peds.stand(krng);
+    if (!gamer) break;
+    gamer.position.set(shop.arcadePlayer.x, 0, shop.arcadePlayer.z);
+    gamer.rotation.y = shop.arcadePlayer.yaw;
+    shop.group.add(gamer);
+    shop.gamerBody = gamer;
+  }
 });
 // the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
 // player that shops open
