@@ -188,10 +188,10 @@ export class Sound {
       this.squeal.gain.gain.setTargetAtTime(0, now, 0.1);
       this.wind.gain.gain.setTargetAtTime(0, now, 0.2);
       if (walking && onGround) {
-        this.stepPhase += dt * (absSpeed > 4 ? 2.6 : 1.9);
+        this.stepPhase += dt * (absSpeed > 4 ? 2.9 : 2.15);
         if (this.stepPhase > 1) {
           this.stepPhase -= 1;
-          this.footstep(absSpeed > 4 ? 0.34 : 0.22);
+          this.footstep(absSpeed > 4 ? 0.5 : 0.36);
         }
       }
     }
@@ -201,21 +201,35 @@ export class Sound {
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
-    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.09), ctx.sampleRate);
+    // a step is two layers: a short scuff high enough to survive a phone speaker, and a low thump under
+    // it for weight. The old single low bandpass sat under the city and could not be heard at all.
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.07), ctx.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.2);
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const f = ctx.createBiquadFilter();
     f.type = 'bandpass';
-    f.frequency.value = 240 + Math.random() * 120;
-    f.Q.value = 1.1;
+    f.frequency.value = 820 + Math.random() * 380;
+    f.Q.value = 0.9;
     const g = ctx.createGain();
-    g.gain.value = level;
+    g.gain.value = level * 0.8;
     src.connect(f); f.connect(g); g.connect(this.master);
     src.start(now);
+
+    const thump = ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(118, now);
+    thump.frequency.exponentialRampToValueAtTime(72, now + 0.07);
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(0.0001, now);
+    tg.gain.exponentialRampToValueAtTime(level * 0.5, now + 0.008);
+    tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    thump.connect(tg); tg.connect(this.master);
+    thump.start(now);
+    thump.stop(now + 0.1);
   }
 
   // a car horn somewhere down the street: level falls off with distance
@@ -225,8 +239,8 @@ export class Sound {
     const now = ctx.currentTime;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.14 * level, now + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    g.gain.exponentialRampToValueAtTime(0.17 * level, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
     const f = ctx.createBiquadFilter();
     f.type = 'lowpass';
     f.frequency.value = 2100;
