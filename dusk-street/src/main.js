@@ -977,6 +977,7 @@ window.__headYaw = (i = 0) => peds.headYaw(i);
 window.__aside = (i = 0) => peds.aside(i);
 window.__signal = () => ({ state: world.signal(), z: world.signalZ });
 window.__bus = () => traffic.bus();
+window.__busTo = (z = 22) => traffic.busTo(z);
 window.__waits = () => peds.waits();
 window.__walker = () => (shopWalker ? { x: +shopWalker.body.position.x.toFixed(2), z: +shopWalker.body.position.z.toFixed(2), i: shopWalker.i, wait: +shopWalker.wait.toFixed(2) } : null);
 // test hook: stand the player in front of a seated person, off to one side, looking straight at them

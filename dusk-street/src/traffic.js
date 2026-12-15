@@ -112,6 +112,16 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       return +z.toFixed(1);
     },
     count: () => cars.length,
+    // test hook: put the bus at a given z, so it can be photographed at the stop on any device
+    busTo(z) {
+      for (const c of cars) {
+        if (c.stopZ === undefined) continue;
+        c.body.position.z = z;
+        c.dwell = 0; c.stopped = false; c.current = 0;
+        return +z.toFixed(1);
+      }
+      return null;
+    },
     // the bus that serves the stop, so the people waiting can watch it come in
     bus() {
       for (const c of cars) {

@@ -592,6 +592,48 @@ export function buildWorld(scene, { mobile = false } = {}) {
   stop.castShadow = true;
   root.add(stop);
 
+  // a bus shelter at the near stop: posts, a glass roof, a lit ad panel at the back and a bench under
+  // it. No rng() calls, so the street's own sequence is untouched and nothing re-rolls.
+  {
+    const stopX = ROAD_HALF + 2.6;
+    const stopZ = 22;
+    const metal = [];
+    const posts = [[stopX - 0.45, -2.1], [stopX - 0.45, 2.1], [stopX + 0.85, -2.1], [stopX + 0.85, 2.1]];
+    for (const [px, pz] of posts) {
+      metal.push({
+        geo: new THREE.CylinderGeometry(0.06, 0.06, 2.4, 8),
+        matrix: new THREE.Matrix4().makeTranslation(px, 1.2, stopZ + pz),
+      });
+    }
+    // the bench along the back of the shelter
+    metal.push({ geo: new THREE.BoxGeometry(0.36, 0.06, 3.4), matrix: new THREE.Matrix4().makeTranslation(stopX + 0.7, 0.52, stopZ) });
+    for (const lz of [-1.4, 1.4]) {
+      metal.push({ geo: new THREE.BoxGeometry(0.3, 0.5, 0.06), matrix: new THREE.Matrix4().makeTranslation(stopX + 0.7, 0.26, stopZ + lz) });
+    }
+    const shelter = new THREE.Mesh(mergeGeoms(metal), new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.5, metalness: 0.55 }));
+    shelter.castShadow = true;
+    root.add(shelter);
+
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(1.9, 0.06, 4.9),
+      new THREE.MeshStandardMaterial({ color: 0x1a222b, roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.55 }),
+    );
+    roof.position.set(stopX + 0.2, 2.42, stopZ);
+    roof.rotation.z = 0.06;
+    root.add(roof);
+
+    // the lit ad panel on the building side: the one thing that makes the shelter read at night
+    const ad = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 1.35, 1.05),
+      new THREE.MeshStandardMaterial({ color: 0xd9d2c4, emissive: 0xffd9a0, emissiveIntensity: 1.1, roughness: 0.6 }),
+    );
+    ad.position.set(stopX + 0.9, 1.45, stopZ + 1.55);
+    root.add(ad);
+    const adFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.5, metalness: 0.55 }));
+    adFrame.position.set(stopX + 0.95, 1.45, stopZ + 1.55);
+    root.add(adFrame);
+  }
+
   // traffic light at the junction
   const tl = new THREE.Group();
   const tlPole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 4.4, 8), new THREE.MeshStandardMaterial({ color: 0x22262c, metalness: 0.7, roughness: 0.5 }));
