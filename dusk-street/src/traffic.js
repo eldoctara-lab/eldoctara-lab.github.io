@@ -1,6 +1,6 @@
 // Traffic that actually drives: CC0 car bodies from fleet.js looping along the road in both directions.
 // Bodies, paints, speeds and spacing all vary, so the street is not the same car passing twice.
-import { loadFleet, makeFleetCar } from './fleet.js';
+import { loadFleet, makeFleetCar, makeBus } from './fleet.js';
 import { mulberry32 } from './util.js';
 
 const PAINTS = [0x2f4258, 0x6d2f2f, 0x2f5a45, 0x5a4a2f, 0x3a3a44, 0x8a8f96, 0x1f2a3a, 0x6b6f76,
@@ -15,7 +15,8 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       const dir = i % 2 === 0 ? -1 : 1; // -1 drives away from the start point, +1 comes at the player
       const lane = dir === -1 ? 3.0 + rng() * 0.4 : -3.0 - rng() * 0.4;
       // a different body per car: sedan, van, SUV and truck all take a turn in the lane
-      const body = makeFleetCar(models, i, PAINTS[i % PAINTS.length]);
+      const taxi = i === 1;
+      const body = makeFleetCar(models, i, taxi ? 0xd8a11e : PAINTS[i % PAINTS.length], { taxi });
       if (!body) continue;
       body.rotation.y = dir === -1 ? 0 : Math.PI;
       const spread = (i + rng() * 0.6) / count;
@@ -29,6 +30,13 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         speed: 7.5 + rng() * 6.5,
       });
     }
+    // one bus on the road as well, so the traffic is not only cars. Built from boxes, so it costs
+    // less than another cloned model.
+    const bus = makeBus();
+    bus.rotation.y = 0;
+    bus.position.set(3.2, 0, -150 + 0.62 * 300);
+    scene.add(bus);
+    cars.push({ body: bus, dir: -1, lane: 3.2, speed: 5.6, len: 9.6 });
   });
 
   const WRAP = 155;
@@ -47,7 +55,8 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
           const d = (o.body.position.z - c.body.position.z) * c.dir;
           if (d > 0 && d < gap) gap = d;
         }
-        let target = gap < 11 ? c.speed * 0.3 : c.speed;
+        const need = 11 + (c.len || 0) * 0.5;
+        let target = gap < need ? c.speed * 0.3 : c.speed;
         // red at the junction: pull up short of the line instead of driving through it
         if (opts.stopLine !== undefined && opts.stop) {
           const ahead = (opts.stopLine - c.body.position.z) * c.dir;

@@ -40,7 +40,7 @@ export function loadFleet(onReady) {
   });
 }
 
-export function makeFleetCar(models, index, color) {
+export function makeFleetCar(models, index, color, opts = {}) {
   const src = models[index % models.length];
   if (!src) return null;
   const g = src.clone(true);
@@ -76,5 +76,88 @@ export function makeFleetCar(models, index, color) {
     r.position.set(sx * (halfW - 0.24), lampY, box.max.z - 0.02);
     g.add(r);
   }
+  // a taxi reads as a taxi from the roof sign, not from the paint alone
+  if (opts.taxi) {
+    const sign = new THREE.Mesh(
+      new THREE.BoxGeometry(0.86, 0.22, 0.34),
+      new THREE.MeshBasicMaterial({ color: 0xffe6a8, toneMapped: false }),
+    );
+    sign.position.set(0, box.max.y + 0.12, (box.min.z + box.max.z) / 2);
+    g.add(sign);
+  }
+  return g;
+}
+
+// A city bus, built from boxes: a long low-poly body with a lit window band, a destination sign and
+// six wheels. Cheaper than a downloaded model and it keeps the same flat-shaded look as the street.
+export function makeBus(color = 0xb9b3a4) {
+  const g = new THREE.Group();
+  const W = 2.45;
+  const L = 9.6;
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.18 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0x8f3a34, roughness: 0.6, metalness: 0.2 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.85 });
+  // the windows carry their own warm light, so the bus reads as a lit room going past at dusk
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1b2831, roughness: 0.4, metalness: 0.15, emissive: 0x24343c, emissiveIntensity: 0.3, envMapIntensity: 0.25 });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.95 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W, 2.0, L), bodyMat);
+  body.position.y = 1.45;
+  g.add(body);
+  // window band down both sides, kept inside the body so it never rides over the roof
+  const band = new THREE.Mesh(new THREE.BoxGeometry(W + 0.04, 0.78, L - 0.9), glassMat);
+  band.position.y = 2.02;
+  g.add(band);
+  // the windscreen gets its own darker glass: the side band reflects the sky and turned into a
+  // cream panel across the front of the bus
+  const frontGlass = new THREE.MeshStandardMaterial({ color: 0x141d24, roughness: 0.55, metalness: 0.0, emissive: 0x18242c, emissiveIntensity: 0.35, envMapIntensity: 0.15 });
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(W - 0.16, 1.02, 0.06), trimMat);
+  frame.position.set(0, 2.0, -L / 2 - 0.02);
+  g.add(frame);
+  const windscreen = new THREE.Mesh(new THREE.BoxGeometry(W - 0.34, 0.88, 0.05), frontGlass);
+  windscreen.position.set(0, 2.0, -L / 2 - 0.05);
+  g.add(windscreen);
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, 0.24, 0.18), trimMat);
+  bumper.position.set(0, 0.62, -L / 2 - 0.04);
+  g.add(bumper);
+  // a red waistline and a dark skirt, the two lines that make a box read as a bus
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.22, L), stripeMat);
+  stripe.position.y = 1.24;
+  g.add(stripe);
+  const skirt = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.34, L), trimMat);
+  skirt.position.y = 0.72;
+  g.add(skirt);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.16, L - 0.2), bodyMat);
+  roof.position.y = 2.53;
+  g.add(roof);
+  // destination sign over the windscreen
+  const signBox = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.26, 0.06), trimMat);
+  signBox.position.set(0, 2.6, -L / 2 - 0.03);
+  g.add(signBox);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.14, 0.03), new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }));
+  sign.position.set(0, 2.6, -L / 2 - 0.07);
+  g.add(sign);
+  // lamps
+  const lampY = 0.95;
+  for (const sx of [-1, 1]) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff0cc, toneMapped: false }));
+    f.position.set(sx * (W / 2 - 0.3), lampY, -L / 2 - 0.01);
+    g.add(f);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.06), new THREE.MeshBasicMaterial({ color: 0xff3b28, toneMapped: false }));
+    r.position.set(sx * (W / 2 - 0.28), lampY, L / 2 + 0.01);
+    g.add(r);
+  }
+  // six wheels: front, middle and back axles
+  const wGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.3, 12);
+  for (const wz of [-L / 2 + 1.5, 0.4, L / 2 - 1.5]) {
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Mesh(wGeo, wheelMat);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(sx * (W / 2 - 0.12), 0.46, wz);
+      g.add(w);
+    }
+  }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.isBus = true;
   return g;
 }
