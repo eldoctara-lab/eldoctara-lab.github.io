@@ -306,6 +306,27 @@ peds.onReady(() => {
     shop.group.add(gamer);
     shop.gamerBody = gamer;
   }
+
+  // the barbershop: somebody in the chair with the barber standing behind him, so the room reads as a
+  // barbershop from the doorway instead of a room with a chair in it. Last draws on the generator, so
+  // every body placed above stays exactly where it was.
+  const chairShop = world.shops.find((s) => s.chair);
+  if (chairShop) {
+    const c = chairShop.chair;
+    const client = peds.seat(c, krng);
+    if (client) {
+      scene.add(client);
+      chairShop.clientBody = client;
+    }
+    const barber = peds.stand(krng);
+    if (barber) {
+      barber.position.set(c.x - chairShop.side * 0.66, 0, c.z);
+      barber.rotation.y = c.rot;
+      recolor(barber, 0x24405a, 'shirt');
+      chairShop.group.add(barber);
+      chairShop.barberBody = barber;
+    }
+  }
 });
 // the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
 // player that shops open
@@ -1042,7 +1063,7 @@ window.__player = player;
 window.__rig = cameraRig;
 window.__pedsObj = peds;
 window.__carObj = car;
-window.__shops = () => world.shops.map((s) => ({ name: s.name, side: s.side, zc: +s.zc.toFixed(1), door: s.door, counter: s.counter, inside: s.inside }));
+window.__shops = () => world.shops.map((s) => ({ name: s.name, side: s.side, zc: +s.zc.toFixed(1), door: s.door, counter: s.counter, inside: s.inside, chair: s.chair || null }));
 window.__keepers = () => world.shops.map((s) => (s.keeperBody ? +s.keeperBody.rotation.y.toFixed(2) : null));
 window.__pinfo = () => {
   const out = { ready: player.modelReady, current: player.current, actions: Object.keys(player.actions || {}), group: player.group.position.toArray().map((n) => +n.toFixed(2)) };

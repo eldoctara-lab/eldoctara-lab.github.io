@@ -273,18 +273,25 @@ export function buildShop(opts) {
   // Fittings, so two shops are not the same room twice: a barber gets a chair and a mirror, an arcade
   // gets lit cabinets. All boxes, merged into one mesh per material.
   const fitParts = [];
+  const chairParts = [];
   const litParts = [];
   const arcadeScreens = [];
   const put = (arr, w, h, d, x, y, z) => arr.push({ geo: new THREE.BoxGeometry(w, h, d), matrix: new THREE.Matrix4().makeTranslation(x, y, z) });
   const roomZ = zc - halfW * 0.45;
+  let chair = null;
   if (/barber/i.test(name || '')) {
     // chair to one side of the room, facing the back wall, with the mirror in front of it
     const chairX = faceX + side * span * 0.46;
     const chairZ = zc + halfW * 0.55;
-    put(fitParts, 0.52, 0.1, 0.52, chairX, floorY + 0.62, chairZ);
-    put(fitParts, 0.09, 0.62, 0.52, chairX + side * 0.22, floorY + 0.95, chairZ);
+    // the chair gets its own leather colour: merged into the dark grey fittings it disappeared and the
+    // barbershop read as a room with two people standing in it
+    put(chairParts, 0.58, 0.12, 0.58, chairX, floorY + 0.62, chairZ);
+    put(chairParts, 0.1, 0.68, 0.58, chairX + side * 0.24, floorY + 0.99, chairZ);
     put(fitParts, 0.12, 0.6, 0.12, chairX, floorY + 0.3, chairZ);
+    put(fitParts, 0.5, 0.06, 0.5, chairX, floorY + 0.03, chairZ);
     put(litParts, 0.06, 1.15, 0.9, inX - side * 0.08, floorY + 1.55, chairZ);
+    // where a customer sits and which way they face (the mirror), so somebody can actually be in it
+    chair = { x: chairX, z: chairZ, rot: side > 0 ? Math.PI / 2 : -Math.PI / 2, seatY: floorY + 0.67 };
   } else if (/arcade/i.test(name || '')) {
     // An arcade needs lit cabinets, not two grey boxes. Four in a row along the side wall, screens
     // turned into the room, each with its own screen colour and a marquee above it; plus two facing
@@ -326,6 +333,11 @@ export function buildShop(opts) {
   } else {
     put(fitParts, 0.9, 0.9, 0.6, inX - side * 0.6, floorY + 0.45, roomZ);
     put(fitParts, 0.7, 0.5, 0.5, inX - side * 0.6, floorY + 1.15, roomZ);
+  }
+  if (chairParts.length) {
+    const chairMesh = new THREE.Mesh(mergeGeoms(chairParts), new THREE.MeshStandardMaterial({ color: 0x6e2b2b, roughness: 0.5, metalness: 0.12 }));
+    chairMesh.castShadow = true;
+    group.add(chairMesh);
   }
   if (fitParts.length) {
     const fittings = new THREE.Mesh(mergeGeoms(fitParts), new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.55, metalness: 0.35 }));
@@ -436,6 +448,7 @@ export function buildShop(opts) {
     arcadePlayer: /arcade/i.test(name || '')
       ? { x: faceX + side * span * 0.34 + side * 0.84, z: zc + halfW * 0.62 - 0.95, yaw: 0 }
       : null,
+    chair,
     tint,
     side,
     zc,
