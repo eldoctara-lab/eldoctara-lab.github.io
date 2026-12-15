@@ -264,6 +264,68 @@ export function buildShop(opts) {
     group.add(lit);
   }
 
+  // A lit drink cooler on the side wall and a price board over the counter: the two things that make a
+  // room read as a shop from the doorway. Fixed offsets and no rng, so every shop keeps the goods it
+  // already had and two shops still do not look the same.
+  const coolParts = [];
+  const coolLit = [];
+  const bottleParts = [];
+  const coolX = faceX + side * span * 0.44;
+  const wallZ = zc - halfW + 0.03;
+  put(coolParts, 1.1, 0.06, 0.06, coolX, floorY + 1.93, wallZ + 0.03);          // top
+  put(coolParts, 1.1, 1.9, 0.06, coolX, floorY + 0.97, wallZ);                  // back
+  for (const sx of [-0.55, 0.55]) put(coolParts, 0.06, 1.9, 0.56, coolX + sx, floorY + 0.97, wallZ + 0.31);
+  put(coolParts, 1.0, 0.1, 0.52, coolX, floorY + 0.06, wallZ + 0.31);           // plinth
+  put(coolLit, 1.0, 1.78, 0.03, coolX, floorY + 1.02, wallZ + 0.1);             // lit back panel
+  for (let lvl = 0; lvl < 3; lvl++) {
+    const y = floorY + 0.5 + lvl * 0.5;
+    put(coolParts, 1.0, 0.04, 0.46, coolX, y, wallZ + 0.32);                    // shelf
+    for (let b = 0; b < 5; b++) {
+      const bx = coolX - 0.4 + b * 0.2;
+      const col = goodsColors[(lvl * 5 + b * 2) % goodsColors.length];
+      bottleParts.push({
+        geo: new THREE.BoxGeometry(0.12, 0.26, 0.12),
+        matrix: new THREE.Matrix4().makeTranslation(bx, y + 0.16, wallZ + 0.33),
+        color: col,
+      });
+    }
+  }
+  const coolMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.45, metalness: 0.55 });
+  const coolMesh = new THREE.Mesh(mergeGeoms(coolParts), coolMat);
+  coolMesh.castShadow = true;
+  group.add(coolMesh);
+  group.add(new THREE.Mesh(mergeGeoms(coolLit), new THREE.MeshBasicMaterial({ color: 0x9fd6e8, toneMapped: false })));
+  const bottlesByColor = new Map();
+  for (const b of bottleParts) {
+    if (!bottlesByColor.has(b.color)) bottlesByColor.set(b.color, []);
+    bottlesByColor.get(b.color).push({ geo: b.geo, matrix: b.matrix });
+  }
+  for (const [color, parts] of bottlesByColor) {
+    group.add(new THREE.Mesh(mergeGeoms(parts), new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.1, emissive: new THREE.Color(color).multiplyScalar(0.25) })));
+  }
+  colliders.push({ minX: coolX - 0.62, maxX: coolX + 0.62, minZ: zc - halfW - 0.05, maxZ: wallZ + 0.62 });
+
+  // price board over the counter: a dark panel with a few lit lines, so the back wall is not empty
+  const boardParts = [];
+  const boardLit = [];
+  put(boardParts, 0.07, 0.62, halfW * 1.15, inX - side * 0.14, floorY + 2.98, zc);
+  for (let i = 0; i < 4; i++) {
+    const lineLen = halfW * (0.5 + (i % 3) * 0.16);
+    put(boardLit, 0.02, 0.07, lineLen, inX - side * 0.18, floorY + 2.78 + i * 0.13, zc - halfW * 0.1);
+  }
+  group.add(new THREE.Mesh(mergeGeoms(boardParts), new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.7 })));
+  group.add(new THREE.Mesh(mergeGeoms(boardLit), new THREE.MeshBasicMaterial({ color: 0xffd79a, toneMapped: false })));
+
+  // a couple of crates by the door, stacked
+  const crateParts = [];
+  put(crateParts, 0.56, 0.42, 0.56, faceX + side * 0.62, floorY + 0.21, zc - halfW * 0.78);
+  put(crateParts, 0.5, 0.38, 0.5, faceX + side * 0.66, floorY + 0.6, zc - halfW * 0.8);
+  put(crateParts, 0.44, 0.34, 0.44, faceX + side * 1.02, floorY + 0.17, zc - halfW * 0.72);
+  const crates = new THREE.Mesh(mergeGeoms(crateParts), new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.88 }));
+  crates.castShadow = true;
+  group.add(crates);
+  colliders.push({ minX: faceX + side * 0.3, maxX: faceX + side * 1.3, minZ: zc - halfW * 0.95, maxZ: zc - halfW * 0.55 });
+
   // the shopkeeper, behind the counter, facing the door
   const keeper = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: 0xb07d55, roughness: 0.8 });
