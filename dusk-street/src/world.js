@@ -625,12 +625,12 @@ export function buildWorld(scene, { mobile = false } = {}) {
     // the lit ad panel on the building side: the one thing that makes the shelter read at night
     const ad = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 1.35, 1.05),
-      new THREE.MeshStandardMaterial({ color: 0xd9d2c4, emissive: 0xffd9a0, emissiveIntensity: 1.1, roughness: 0.6 }),
+      new THREE.MeshStandardMaterial({ color: 0xcfc6b4, emissive: 0xffd9a0, emissiveIntensity: 0.62, roughness: 0.6 }),
     );
-    ad.position.set(stopX + 0.9, 1.45, stopZ + 1.55);
+    ad.position.set(stopX + 0.9, 1.45, stopZ + 2.15);
     root.add(ad);
     const adFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.5, metalness: 0.55 }));
-    adFrame.position.set(stopX + 0.95, 1.45, stopZ + 1.55);
+    adFrame.position.set(stopX + 0.95, 1.45, stopZ + 2.15);
     root.add(adFrame);
   }
 
