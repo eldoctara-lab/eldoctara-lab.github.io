@@ -165,6 +165,7 @@ peds.onReady(() => {
       shop.keeper.visible = false;
       shop.group.add(body);
       shop.keeperBody = body;
+      registerKeeper(shop, body);
     }
     // someone browsing the shelves, so a shop reads as open rather than empty
     if (shop.customer) {
@@ -440,6 +441,7 @@ function simulate(dt, c) {
     signalZ: world.signalZ,
     bus: traffic.bus(),
   });
+  updateKeepers(dt);
   updateShopWalker(dt);
   traffic.update(dt, mode === 'car' ? null : player.pos, { stopLine: world.signalZ, stop: world.signal() === 'red' });
   for (const h of traffic.takeHonks()) {
@@ -611,6 +613,79 @@ function resetSim() {
   cameraRig.yaw = Math.PI;
   cameraRig.pitch = -0.10;
   cameraRig.initialised = false;
+}
+
+// ---------------- shopkeepers greet you ----------------
+// The keeper behind each counter turns to the player and raises a hand for a few seconds when he walks in,
+// then goes back to facing the door. The arm is driven on top of the idle clip: peds.update() runs the
+// mixers first, this runs after it and adds the wave to whatever pose the clip wrote this frame.
+const keepers = [];
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+function registerKeeper(shop, body) {
+  // glTF node names lose their dots on the way in (UpperArm.R arrives as UpperArmR), so match loosely
+  const pick = (re) => { let found = null; body.traverse((o) => { if (!found && re.test(o.name || '')) found = o; }); return found; };
+  const upper = pick(/upperarm.*r$/i) || pick(/upperarm/i);
+  const lower = pick(/lowerarm.*r$/i) || pick(/lowerarm/i);
+  const rec = {
+    shop, body, baseYaw: body.rotation.y, waveT: 0, amt: 0,
+    upper, lower, axis: new THREE.Vector3(0, 0, 1), sign: 1,
+  };
+  if (upper) {
+    // Which local axis swings the arm out and up? The rigs are one family but not identical, so measure
+    // it: try each axis both ways and keep the pose that carries the elbow furthest from the body's
+    // centre line while lifting it. Lifting alone buried the arm against the chest and read as nothing.
+    const q0 = upper.quaternion.clone();
+    const probe = new THREE.Vector3();
+    const local = new THREE.Vector3();
+    const delta = new THREE.Quaternion();
+    let best = -Infinity;
+    for (const ax of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+      for (const sgn of [1, -1]) {
+        delta.setFromAxisAngle(new THREE.Vector3(ax[0], ax[1], ax[2]), sgn * 1.15);
+        upper.quaternion.copy(q0).multiply(delta);
+        body.updateMatrixWorld(true);
+        (lower || upper).getWorldPosition(probe);
+        local.copy(probe);
+        body.worldToLocal(local);
+        const score = Math.abs(local.x) + 0.3 * local.y;
+        if (score > best) { best = score; rec.axis.set(ax[0], ax[1], ax[2]); rec.sign = sgn; }
+      }
+    }
+    upper.quaternion.copy(q0);
+    body.updateMatrixWorld(true);
+  }
+  keepers.push(rec);
+}
+
+const _kq = new THREE.Quaternion();
+function updateKeepers(dt) {
+  const step = Math.max(0, Math.min(dt, 0.1));
+  for (const k of keepers) {
+    const s = k.shop.inside;
+    const px = player.pos.x;
+    const pz = player.pos.z;
+    const inside = px > s.minX && px < s.maxX && pz > s.minZ && pz < s.maxZ;
+    if (inside && k.waveT <= 0 && !k.wasInside) k.waveT = 3.2;
+    if (!inside) k.waveT = 0;
+    k.wasInside = inside;
+    if (k.waveT > 0) k.waveT -= step;
+    // face the customer while he is in the room, the door when he is not
+    const dx = px - k.body.position.x;
+    const dz = pz - k.body.position.z;
+    const want = inside ? Math.atan2(dx, dz) : k.baseYaw;
+    k.body.rotation.y = damp(k.body.rotation.y, k.body.rotation.y + wrapAngle(want - k.body.rotation.y), 4.5, step);
+    k.amt = damp(k.amt, k.waveT > 0 ? 1 : 0, 3.2, step);
+    if (k.upper) {
+      // arm out to the side, then the forearm flaps: a raised arm on its own reads as a stuck pose
+      _kq.setFromAxisAngle(k.axis, k.sign * 1.12 * k.amt);
+      k.upper.quaternion.multiply(_kq);
+      if (k.lower) {
+        _kq.setFromAxisAngle(k.axis, k.sign * k.amt * (0.42 + 0.38 * Math.sin(simTime * 9)));
+        k.lower.quaternion.multiply(_kq);
+      }
+    }
+  }
 }
 
 const shopWalkers = [];
@@ -1012,6 +1087,16 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
     }, Math.max(50, ms - lead));
   }, lead);
 });
+window.__greeters = () => keepers.map((k) => ({
+  name: k.shop.name,
+  x: +k.body.position.x.toFixed(2), z: +k.body.position.z.toFixed(2),
+  yaw: +k.body.rotation.y.toFixed(2), wave: +k.amt.toFixed(2), t: +k.waveT.toFixed(2),
+  arm: k.upper ? k.upper.quaternion.toArray().map((n) => +n.toFixed(3)) : null,
+  hasLower: !!k.lower,
+  axis: k.axis.toArray().join('/') + 'x' + k.sign,
+  elbowY: k.lower ? +k.lower.getWorldPosition(new THREE.Vector3()).y.toFixed(3) : null,
+  elbowX: k.lower ? +k.lower.getWorldPosition(new THREE.Vector3()).x.toFixed(3) : null,
+}));
 window.__objective = () => objective.debug();
 window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : player.pos);
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
