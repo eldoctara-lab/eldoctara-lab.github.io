@@ -424,6 +424,17 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       x: +g.position.x.toFixed(2), y: +g.position.y.toFixed(2), z: +g.position.z.toFixed(2),
       rot: +g.rotation.y.toFixed(2), seatY: g.userData.hipY, hipWorldY: g.userData.hipWorldY,
     })),
+    // how close the nearest walking body is, for the crowd murmur
+    nearestDist(x, z) {
+      let best = Infinity;
+      for (const p of peds) {
+        const dx = p.group.position.x - x;
+        const dz = p.group.position.z - z;
+        const d = dx * dx + dz * dz;
+        if (d < best) best = d;
+      }
+      return Math.sqrt(best);
+    },
     debug: () => peds.map((p) => ({
       tpl: p.tpl, h: p.height, x: +p.group.position.x.toFixed(1), z: +p.group.position.z.toFixed(1),
       dir: p.dir, crossing: !!p.crossing, running: p.action.isRunning(),

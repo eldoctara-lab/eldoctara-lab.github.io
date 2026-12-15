@@ -87,5 +87,16 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     },
     count: () => cars.length,
     debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1) })),
+    // how close the nearest car is, as one number and no allocation: the mix follows it every frame
+    nearestDist(x, z) {
+      let best = Infinity;
+      for (const c of cars) {
+        const dx = c.lane - x;
+        const dz = c.body.position.z - z;
+        const d = dx * dx + dz * dz;
+        if (d < best) best = d;
+      }
+      return Math.sqrt(best);
+    },
   };
 }

@@ -427,6 +427,9 @@ function simulate(dt, c) {
 
   world.update(dt, focus);
   cameraRig.update(dt, { player, car, colliders, walls: world.colliders, indoor: inside });
+  // the mix follows the street: the nearest car gives the passing roar, the nearest body the murmur
+  const carProx = clamp(1 - traffic.nearestDist(focus.x, focus.z) / 26, 0, 1);
+  const pedProx = clamp(1 - peds.nearestDist(focus.x, focus.z) / 7, 0, 1);
   sound.update(dt, {
     mode,
     speed: mode === 'car' ? car.speed : player.speed,
@@ -436,6 +439,8 @@ function simulate(dt, c) {
     walking: mode === 'foot' && player.speed > 0.4,
     onGround: true,
     inside,
+    nearCar: carProx,
+    nearPed: pedProx,
   });
   updateHud(dt);
 }
@@ -861,6 +866,56 @@ window.__audioRms = (ms = 300) => {
   }, ms);
   return true;
 };
+// what each layer of the mix is putting out, and a probe that drives the same sound.update() the game
+// runs for a moment and then measures the master bus. A headless browser does not run the render loop,
+// so this is how the mix gets measured on the live page.
+window.__mix = () => (sound.ready ? {
+  ambience: +sound.ambience.gain.gain.value.toFixed(3),
+  passing: +sound.passing.gain.gain.value.toFixed(3),
+  crowd: +sound.crowd.gain.gain.value.toFixed(3),
+  engine: +sound.engine.gain.gain.value.toFixed(3),
+  wind: +sound.wind.gain.gain.value.toFixed(3),
+} : false);
+window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
+  if (!sound.ready) return resolve(false);
+  const STATES = {
+    idle: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0 },
+    still: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },
+    walk: { mode: 'foot', speed: 3.2, throttle: 0, brake: 0, handbrake: false, walking: true, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },
+    inside: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.2, nearPed: 0 },
+    car: { mode: 'car', speed: 18, throttle: 1, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.5, nearPed: 0 },
+  };
+  const st = STATES[what] || STATES.still;
+  if (what === 'horn') sound.horn(1);
+  if (what === 'chime') sound.chime();
+  const iv = setInterval(() => sound.update(1 / 30, st), 33);
+  if (!audioAnalyser) {
+    audioAnalyser = sound.ctx.createAnalyser();
+    audioAnalyser.fftSize = 2048;
+    sound.master.connect(audioAnalyser);
+  }
+  const an = audioAnalyser;
+  const buf = new Float32Array(an.fftSize);
+  let peak = 0, sum = 0, n = 0;
+  const lead = Math.min(400, ms * 0.4);
+  setTimeout(() => {
+    const siv = setInterval(() => {
+      an.getFloatTimeDomainData(buf);
+      for (let i = 0; i < buf.length; i++) {
+        const v = buf[i];
+        const a = v < 0 ? -v : v;
+        if (a > peak) peak = a;
+        sum += v * v;
+        n++;
+      }
+    }, 16);
+    setTimeout(() => {
+      clearInterval(iv);
+      clearInterval(siv);
+      resolve({ what, rms: +Math.sqrt(sum / Math.max(1, n)).toFixed(4), peak: +peak.toFixed(4), mix: window.__mix() });
+    }, Math.max(50, ms - lead));
+  }, lead);
+});
 window.__objective = () => objective.debug();
 window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : player.pos);
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);

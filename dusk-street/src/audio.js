@@ -96,6 +96,48 @@ export class Sound {
       amb.start();
       this.ambience = { gain: ambGain, filter: ambFilter };
 
+      // traffic passing on the road: a low roar that comes up and fades away with the nearest car, so
+      // a car going by is something you hear and not only something you see
+      const passSrc = ctx.createBufferSource();
+      passSrc.buffer = noiseBuf;
+      passSrc.loop = true;
+      const passFilter = ctx.createBiquadFilter();
+      passFilter.type = 'lowpass';
+      passFilter.frequency.value = 380;
+      passFilter.Q.value = 0.9;
+      const passGain = ctx.createGain();
+      passGain.gain.value = 0;
+      passSrc.connect(passFilter);
+      passFilter.connect(passGain);
+      passGain.connect(master);
+      passSrc.start();
+      this.passing = { gain: passGain, filter: passFilter };
+
+      // crowd murmur: a soft band of noise for the people standing about, with a slow wobble so it does
+      // not sit on one tone
+      const crowdSrc = ctx.createBufferSource();
+      crowdSrc.buffer = noiseBuf;
+      crowdSrc.loop = true;
+      const crowdFilter = ctx.createBiquadFilter();
+      crowdFilter.type = 'bandpass';
+      crowdFilter.frequency.value = 620;
+      crowdFilter.Q.value = 1.3;
+      const crowdGain = ctx.createGain();
+      crowdGain.gain.value = 0;
+      const wobble = ctx.createOscillator();
+      wobble.type = 'sine';
+      wobble.frequency.value = 0.8;
+      const wobbleGain = ctx.createGain();
+      wobbleGain.gain.value = 110;
+      wobble.connect(wobbleGain);
+      wobbleGain.connect(crowdFilter.frequency);
+      wobble.start();
+      crowdSrc.connect(crowdFilter);
+      crowdFilter.connect(crowdGain);
+      crowdGain.connect(master);
+      crowdSrc.start();
+      this.crowd = { gain: crowdGain, filter: crowdFilter };
+
       this.ready = true;
       if (ctx.state === 'suspended') ctx.resume();
     } catch (err) {
@@ -103,7 +145,7 @@ export class Sound {
     }
   }
 
-  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside }) {
+  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0 }) {
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -114,6 +156,17 @@ export class Sound {
       const target = inside ? 0.035 : 0.085;
       this.ambience.gain.gain.setTargetAtTime(target, now, 0.25);
       this.ambience.filter.frequency.setTargetAtTime(inside ? 260 : 520, now, 0.3);
+    }
+
+    // two more layers of street, both driven by how close the nearest car and person are
+    if (this.passing) {
+      const nc = nearCar < 0 ? 0 : nearCar > 1 ? 1 : nearCar;
+      this.passing.gain.gain.setTargetAtTime(nc * 0.22, now, 0.18);
+      this.passing.filter.frequency.setTargetAtTime(300 + nc * 520, now, 0.25);
+    }
+    if (this.crowd) {
+      const np = nearPed < 0 ? 0 : nearPed > 1 ? 1 : nearPed;
+      this.crowd.gain.gain.setTargetAtTime(inside ? 0 : np * 0.12, now, 0.3);
     }
 
     if (mode === 'car') {
@@ -138,7 +191,7 @@ export class Sound {
         this.stepPhase += dt * (absSpeed > 4 ? 2.6 : 1.9);
         if (this.stepPhase > 1) {
           this.stepPhase -= 1;
-          this.footstep(absSpeed > 4 ? 0.10 : 0.06);
+          this.footstep(absSpeed > 4 ? 0.34 : 0.22);
         }
       }
     }
