@@ -613,7 +613,9 @@ export function buildWorld(scene, { mobile = false } = {}) {
   green.position.set(0.18, 4.0, 0);
   tl.add(green);
   tl.position.set(ROAD_HALF + 0.7, 0, -45.5);
-  tl.rotation.y = Math.PI * 0.5;
+  // the lamp face points at the pavement, not away from it: you walk up to the junction and see the
+  // light change in front of you. Same fixed numbers, no rng, so the layout sequence is untouched.
+  tl.rotation.y = -Math.PI * 0.5;
   root.add(tl);
 
   // ---------------- pavement detail ----------------
