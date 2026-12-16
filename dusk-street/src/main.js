@@ -146,6 +146,12 @@ const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBIL
 const shopperActor = {
   body: null, state: 'home', t: 0, home: new THREE.Vector3(), bag: null, deli: null, trips: 0,
 };
+// people who cross the road at the zebra outside the barber. They only step off the kerb when the
+// lane is clear, and the traffic brakes for them like it brakes for the player.
+const CROSS_Z = 16;
+const CROSS_FROM = -7.8;
+const CROSS_TO = 7.8;
+const crossers = [];
 
 peds.onReady(() => {
   const krng = mulberry32(90210);
@@ -357,6 +363,17 @@ peds.onReady(() => {
     shopperActor.bag = bag;
     if (walker.userData.mixer) { walker.userData.mixer.setTime(0); walker.userData.mixer.timeScale = 0; }
   }
+
+  // three people waiting on the kerb by the zebra, spawned after the shopper so the rng stays put
+  for (let i = 0; i < 3; i++) {
+    const body = peds.stand(krng, { clip: 'walk' });
+    if (!body) break;
+    body.position.set(CROSS_FROM, 0, CROSS_Z - 1.2 + i * 1.15);
+    body.rotation.y = Math.PI / 2;
+    scene.add(body);
+    if (body.userData.mixer) { body.userData.mixer.setTime(0); body.userData.mixer.timeScale = 0; }
+    crossers.push({ body, fromX: CROSS_FROM, toX: CROSS_TO, state: 'wait', t: 0, pause: 4.5 + i * 2.6, trips: 0 });
+  }
 });
 // ---------------- a shopper who actually goes in ----------------
 // One body on the pavement outside the deli waits, then walks in through the door, stands at the counter
@@ -417,6 +434,46 @@ function updateShopper(dt) {
       if (mixer) { mixer.setTime(0); mixer.timeScale = 0; }
     }
   }
+}
+
+function updateCrossers(dt) {
+  for (const cr of crossers) {
+    const b = cr.body;
+    const mixer = b.userData.mixer;
+    if (cr.state === 'wait') {
+      if (mixer) mixer.timeScale = 0;
+      cr.t += dt;
+      b.rotation.y = cr.toX > b.position.x ? Math.PI / 2 : -Math.PI / 2;
+      if (cr.t > cr.pause && traffic.clearAt(CROSS_Z, 11)) { cr.state = 'cross'; cr.t = 0; }
+    } else {
+      if (mixer) mixer.timeScale = 0.95;
+      const dx = cr.toX - b.position.x;
+      const d = Math.abs(dx);
+      if (d < 0.45) {
+        cr.state = 'wait';
+        cr.t = 0;
+        cr.pause = 6 + (cr.trips % 3) * 2.2;
+        cr.trips += 1;
+        const swap = cr.fromX;
+        cr.fromX = cr.toX;
+        cr.toX = swap;
+        if (mixer) { mixer.setTime(0); mixer.timeScale = 0; }
+      } else {
+        const step = Math.min(d, 1.55 * dt);
+        b.position.x += Math.sign(dx) * step;
+        b.rotation.y = dx > 0 ? Math.PI / 2 : -Math.PI / 2;
+      }
+    }
+  }
+}
+
+// only the ones actually on the road need the cars to see them
+function crosserBlockers() {
+  const out = [];
+  for (const cr of crossers) {
+    if (Math.abs(cr.body.position.x) < 6.9) out.push({ x: cr.body.position.x, z: cr.body.position.z });
+  }
+  return out;
 }
 
 // the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
@@ -597,9 +654,12 @@ function simulate(dt, c) {
   });
   updateKeepers(dt);
   updateShopWalker(dt);
-  traffic.update(dt, mode === 'car' ? null : player.pos, { stopLine: world.signalZ, stop: world.signal() === 'red' });
+  traffic.update(dt, mode === 'car' ? null : player.pos, {
+    stopLine: world.signalZ, stop: world.signal() === 'red', blockers: crosserBlockers(),
+  });
   updateBoarder(dt);
   updateShopper(dt);
+  updateCrossers(dt);
   for (const h of traffic.takeHonks()) {
     const d = Math.hypot(h.x - player.pos.x, h.z - player.pos.z);
     honkCount++;
@@ -1299,6 +1359,8 @@ window.__greeters = () => keepers.map((k) => ({
   elbowX: k.lower ? +k.lower.getWorldPosition(new THREE.Vector3()).x.toFixed(3) : null,
 }));
 window.__objective = () => objective.debug();
+window.__crossers = () => crossers.map((c) => ({ state: c.state, x: +c.body.position.x.toFixed(2),
+  z: +c.body.position.z.toFixed(2), trips: c.trips }));
 window.__shopper = () => (shopperActor.body ? { state: shopperActor.state, t: +shopperActor.t.toFixed(1),
   pos: [+shopperActor.body.position.x.toFixed(2), +shopperActor.body.position.z.toFixed(2)],
   bag: shopperActor.bag.visible, trips: shopperActor.trips } : null);

@@ -46,8 +46,13 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
   return {
     // a car that has been stopped by somebody standing in its lane leans on the horn once
     takeHonks: () => honks.splice(0, honks.length),
+    // nothing within pad metres of this z, in either lane: used before somebody steps off the kerb
+    clearAt(z, pad = 11) {
+      for (const c of cars) if (Math.abs(c.body.position.z - z) < pad) return false;
+      return true;
+    },
     // playerPos is passed only while the player is on foot: a car brakes for somebody standing in
-    // its lane instead of driving through them
+    // its lane instead of driving through them. opts.blockers adds more people (the crossers).
     update(dt, playerPos, opts = {}) {
       // keep a gap: a car that catches up to one ahead slows down instead of driving through it
       for (const c of cars) {
@@ -64,21 +69,31 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
           const ahead = (opts.stopLine - c.body.position.z) * c.dir;
           if (ahead > 2.4 && ahead < 11) target = 0;
         }
-        if (playerPos) {
-          const ahead = (playerPos.z - c.body.position.z) * c.dir;
-          const across = Math.abs(playerPos.x - c.body.position.x);
-          const held = ahead > 0 && ahead < 6 && across < 2.4;
-          if (ahead > 0 && ahead < 9.5 && across < 2.4) target = held ? 0 : target * 0.25;
-          if (held && c.current < 1.2) {
-            c.held = (c.held || 0) + dt;
-            if (c.held > 0.9 && !c.honked) {
-              c.honked = true;
-              honks.push({ x: c.body.position.x, z: c.body.position.z });
-            }
-          } else if (!held) {
-            c.held = 0;
-            c.honked = false;
+        // somebody in the lane: the player, or a pedestrian on the zebra. A car eases off early and
+        // stops short of them instead of driving through.
+        let held = false;
+        const inLane = (bp) => {
+          const ahead = (bp.z - c.body.position.z) * c.dir;
+          const across = Math.abs(bp.x - c.body.position.x);
+          if (ahead > 0 && ahead < 9.5 && across < 2.4) {
+            if (ahead < 6) held = true;
+            return true;
           }
+          return false;
+        };
+        let blocked = false;
+        if (playerPos && inLane(playerPos)) blocked = true;
+        if (opts.blockers) for (let bi = 0; bi < opts.blockers.length; bi++) { if (inLane(opts.blockers[bi])) blocked = true; }
+        if (blocked) target = held ? 0 : target * 0.25;
+        if (held && c.current < 1.2) {
+          c.held = (c.held || 0) + dt;
+          if (c.held > 0.9 && !c.honked) {
+            c.honked = true;
+            honks.push({ x: c.body.position.x, z: c.body.position.z });
+          }
+        } else if (!held) {
+          c.held = 0;
+          c.honked = false;
         }
         // the bus eases into the stop, holds for a moment, then pulls away again
         if (c.stopZ !== undefined) {
