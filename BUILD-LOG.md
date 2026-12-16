@@ -9,3 +9,4 @@ rebuilt from it. Newest last.
 - 3976fac delivered crate moved to the far end of the barber counter, clear of the goods, and made a little bigger.
 - 81f8c64 shop signs hum; 5 of 26 are failing tubes that stutter every few seconds. Driven from simTime, no seeded draws. __signs() added.
 - 00cbb75 warm light spills from every walk-in shop doorway onto the pavement (two additive discs per door, no new lights). Frame mean 46.7, max 229.
+- 261a09e a shopper on the pavement outside the DELI now walks in, stands at the counter for 4 s, and comes back out with a bag (f588604 first try broke the page for ~1 min: the body was spawned outside the peds-ready callback where krng is not in scope; fixed in 261a09e). Verified live: home (-8.04,-13.9) -> toCounter -> served with bag=true -> backHome. __shopper() added. Regression: objective 4 steps, signs 26/5, bus walk with door 0.72.
