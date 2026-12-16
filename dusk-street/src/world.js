@@ -381,6 +381,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
           new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, side: THREE.FrontSide }),
         );
         sign.position.set(faceX - side * 0.09, 4.18, zc);
+        sign.name = 'shopSign';
         sign.rotation.y = -side * Math.PI / 2;
         buildingGroup.add(sign);
         const awW = Math.min(w - 2.2, 7.5);

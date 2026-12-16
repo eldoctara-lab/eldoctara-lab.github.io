@@ -453,6 +453,26 @@ function carAabb() {
   return { minX: car.pos.x - hx, maxX: car.pos.x + hx, minZ: car.pos.z - hz, maxZ: car.pos.z + hz };
 }
 
+// ---------------- signs that are not quite healthy ----------------
+// every shop sign on the street hums a little, and one in five is a failing tube that stutters for a
+// couple of frames every few seconds. It is driven from simTime alone, so it costs nothing and never
+// touches the seeded layout.
+const flickerSigns = [];
+world.root.traverse((o) => { if (o.isMesh && o.name === 'shopSign') flickerSigns.push(o); });
+const signTubes = flickerSigns.map((m, i) => ({ m, phase: i * 1.73, bad: i % 5 === 2 }));
+function updateSigns(t) {
+  for (let i = 0; i < signTubes.length; i++) {
+    const s = signTubes[i];
+    let b = 0.95 + 0.05 * Math.sin(t * 3.1 + s.phase);
+    if (s.bad) {
+      const k = (t * 0.41 + s.phase * 0.31) % 1;
+      if (k < 0.035) b *= 0.22;
+      else if (k < 0.06) b *= 0.62;
+    }
+    s.m.material.color.setScalar(b);
+  }
+}
+
 function simulate(dt, c) {
   simTime += dt;
   if (c.lookDx || c.lookDy) cameraRig.addLook(c.lookDx, c.lookDy);
@@ -499,6 +519,7 @@ function simulate(dt, c) {
     peds.honkAt(h.x, h.z, 9);
   }
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
+  updateSigns(simTime);
   shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);
   shadowCar.position.set(car.pos.x, 0.02, car.pos.z);
   shadowCar.rotation.y = car.yaw;
@@ -1189,6 +1210,8 @@ window.__greeters = () => keepers.map((k) => ({
   elbowX: k.lower ? +k.lower.getWorldPosition(new THREE.Vector3()).x.toFixed(3) : null,
 }));
 window.__objective = () => objective.debug();
+window.__signs = () => ({ count: signTubes.length, bad: signTubes.filter((s) => s.bad).length,
+  sample: signTubes.slice(0, 4).map((s) => +s.m.material.color.r.toFixed(3)) });
 window.__crate = () => ({ carried: carried.visible, onCounter: !!crateOnCounter,
   at: crateOnCounter ? [+crateOnCounter.position.x.toFixed(2), +crateOnCounter.position.y.toFixed(2), +crateOnCounter.position.z.toFixed(2)] : null,
   shops: { deli: deliShop ? deliShop.counter : null, barber: barberShop ? barberShop.counter : null } });

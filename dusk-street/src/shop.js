@@ -102,6 +102,7 @@ export function buildShop(opts) {
       new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, side: THREE.FrontSide }),
     );
     sign.position.set(faceX - side * 0.19, floorY + doorH + 0.55, zc);
+    sign.name = 'shopSign';
     sign.rotation.y = -side * Math.PI / 2;
     group.add(sign);
   }
