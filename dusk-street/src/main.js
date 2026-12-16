@@ -152,6 +152,7 @@ const CROSS_Z = 16;
 const CROSS_FROM = -7.8;
 const CROSS_TO = 7.8;
 const crossers = [];
+let crossStartAt = -99;
 
 peds.onReady(() => {
   const krng = mulberry32(90210);
@@ -444,7 +445,12 @@ function updateCrossers(dt) {
       if (mixer) mixer.timeScale = 0;
       cr.t += dt;
       b.rotation.y = cr.toX > b.position.x ? Math.PI / 2 : -Math.PI / 2;
-      if (cr.t > cr.pause && traffic.clearAt(CROSS_Z, 11)) { cr.state = 'cross'; cr.t = 0; }
+      // one at a time: three people stepping off the kerb in a perfect line reads as a glitch
+      if (cr.t > cr.pause && simTime - crossStartAt > 1.15 && traffic.clearAt(CROSS_Z, 11)) {
+        cr.state = 'cross';
+        cr.t = 0;
+        crossStartAt = simTime;
+      }
     } else {
       if (mixer) mixer.timeScale = 0.95;
       const dx = cr.toX - b.position.x;
