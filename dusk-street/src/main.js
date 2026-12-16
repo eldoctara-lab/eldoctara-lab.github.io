@@ -342,11 +342,11 @@ const deliShop = world.shops.find((s) => s.name === 'DELI') || null;
 const barberShop = world.shops.find((s) => s.name === 'BARBER') || null;
 const carried = new THREE.Group();
 {
-  const cardboard = new THREE.MeshStandardMaterial({ color: 0x9c7a4a, roughness: 0.88, metalness: 0.02 });
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.3), cardboard);
+  const cardboard = new THREE.MeshStandardMaterial({ color: 0xb08a55, roughness: 0.9, metalness: 0.0 });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.36), cardboard);
   const strap = new THREE.Mesh(
-    new THREE.BoxGeometry(0.375, 0.05, 0.075),
-    new THREE.MeshStandardMaterial({ color: 0xd9c68e, roughness: 0.8, metalness: 0.02 }),
+    new THREE.BoxGeometry(0.435, 0.06, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0xe4d6a6, roughness: 0.85, metalness: 0.0 }),
   );
   box.castShadow = true;
   carried.add(box, strap);
@@ -360,7 +360,9 @@ function handOverCrate() {
   if (crateOnCounter || !barberShop) return;
   const g = carried.clone(true);
   g.visible = true;
-  g.position.set(barberShop.counter.x, 1.42, barberShop.counter.z + 1.0);
+  // the far end of the counter, clear of the goods already standing on it, so the crate reads as a
+  // crate and not as one more coloured box
+  g.position.set(barberShop.counter.x, 1.46, barberShop.counter.z - 1.5);
   g.rotation.y = 0.34;
   scene.add(g);
   crateOnCounter = g;
