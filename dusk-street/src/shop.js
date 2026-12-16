@@ -36,6 +36,29 @@ function makePoleTex() {
   return t;
 }
 
+
+// a small OPEN sign for the doorway: the shops are walk-in, and at night the thing that says so from
+// across the road is a warm little sign hanging in the opening
+function makeOpenTex() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#120f0c';
+  g.fillRect(0, 0, 128, 64);
+  g.strokeStyle = '#ffcf8a';
+  g.lineWidth = 4;
+  g.strokeRect(4, 4, 120, 56);
+  g.fillStyle = '#ffd79a';
+  g.font = 'bold 30px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('OPEN', 64, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 2;
+  return t;
+}
+
 export function buildShop(opts) {
   const { side, zc, width, depth, height, faceX, signTex, tint, name } = opts;
   const rng = mulberry32(Math.floor(Math.abs(zc) * 37 + (side > 0 ? 11 : 3)));
@@ -164,6 +187,24 @@ export function buildShop(opts) {
       zc + (DOOR_HALF + 0.62) * (side > 0 ? 1 : -1),
     );
     group.add(pole);
+  }
+
+  // a little OPEN sign hanging in the opening, on a short cord, swinging gently
+  {
+    const tex = makeOpenTex();
+    const pivot = new THREE.Group();
+    pivot.name = 'openSign';
+    pivot.position.set(faceX - side * 0.04, floorY + doorH - 0.04, zc);
+    const cord = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.18, 0.015), metalMat);
+    cord.position.y = -0.09;
+    const board = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.82, 0.4),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, toneMapped: false }),
+    );
+    board.position.y = -0.38;
+    board.rotation.y = -side * Math.PI / 2;
+    pivot.add(cord, board);
+    group.add(pivot);
   }
 
   // ---------- awning ----------
