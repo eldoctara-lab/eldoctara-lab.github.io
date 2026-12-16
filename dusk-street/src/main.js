@@ -142,6 +142,11 @@ const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBIL
 
 // every shop gets a real person behind the counter, from the same body family as the crowd: the old
 // capsule blob read as a mannequin and was half hidden by the counter anyway
+// state for the deli shopper; declared before the peds-ready callback so the callback can use it
+const shopperActor = {
+  body: null, state: 'home', t: 0, home: new THREE.Vector3(), bag: null, deli: null, trips: 0,
+};
+
 peds.onReady(() => {
   const krng = mulberry32(90210);
   // staff colours, deliberately away from the red the player and half the crowd wear, so a shopkeeper
@@ -330,24 +335,17 @@ peds.onReady(() => {
       chairShop.barberBody = barber;
     }
   }
-});
-// ---------------- a shopper who actually goes in ----------------
-// One body on the pavement outside the deli waits, then walks in through the door, stands at the counter
-// like a customer for a few seconds, and comes back out with a bag. Waypoints and a walk clip, the same
-// shape as the bus boarder, so it is cheap. Created last so it takes the final rng draws and nothing
-// that already shipped moves.
-const shopper = { body: null, state: 'home', t: 0, home: new THREE.Vector3(), bag: null, trips: 0 };
-{
-  const deli = world.shops.find((s) => s.name === 'DELI');
+
+  // the shopper outside the deli: spawned last, so every rng draw above stays exactly where it was
+  const shopperDeli = world.shops.find((s) => s.name === 'DELI');
   const walker = peds.stand(krng, { clip: 'walk' });
-  if (deli && walker) {
-    shopper.home.set(deli.door.x + 2.6, 0, deli.door.z + 3.4);
-    walker.position.copy(shopper.home);
+  if (shopperDeli && walker) {
+    shopperActor.deli = shopperDeli;
+    shopperActor.home.set(shopperDeli.door.x + 2.6, 0, shopperDeli.door.z + 3.4);
+    walker.position.copy(shopperActor.home);
     walker.rotation.y = Math.PI / 2;
     scene.add(walker);
-    shopper.body = walker;
-    shopper.deli = deli;
-    // the bag only appears once he has been served
+    shopperActor.body = walker;
     const bag = new THREE.Mesh(
       new THREE.BoxGeometry(0.22, 0.26, 0.12),
       new THREE.MeshStandardMaterial({ color: 0xe8dfc6, roughness: 0.95, metalness: 0.0 }),
@@ -356,13 +354,16 @@ const shopper = { body: null, state: 'home', t: 0, home: new THREE.Vector3(), ba
     bag.castShadow = true;
     bag.visible = false;
     walker.add(bag);
-    shopper.bag = bag;
+    shopperActor.bag = bag;
     if (walker.userData.mixer) { walker.userData.mixer.setTime(0); walker.userData.mixer.timeScale = 0; }
   }
-}
-
+});
+// ---------------- a shopper who actually goes in ----------------
+// One body on the pavement outside the deli waits, then walks in through the door, stands at the counter
+// like a customer for a few seconds, and comes back out with a bag. Waypoints and a walk clip, the same
+// shape as the bus boarder, so it is cheap.
 function shopperWalkTo(dt, tx, tz, speed) {
-  const b = shopper.body;
+  const b = shopperActor.body;
   const dx = tx - b.position.x;
   const dz = tz - b.position.z;
   const d = Math.hypot(dx, dz);
@@ -375,43 +376,44 @@ function shopperWalkTo(dt, tx, tz, speed) {
 }
 
 function updateShopper(dt) {
-  const b = shopper.body;
+  const b = shopperActor.body;
   if (!b) return;
-  const deli = shopper.deli;
+  const deli = shopperActor.deli;
+  if (!deli) return;
   const mixer = b.userData.mixer;
-  const moving = shopper.state === 'toDoor' || shopper.state === 'toCounter'
-    || shopper.state === 'backDoor' || shopper.state === 'backHome';
+  const moving = shopperActor.state === 'toDoor' || shopperActor.state === 'toCounter'
+    || shopperActor.state === 'backDoor' || shopperActor.state === 'backHome';
   if (mixer) mixer.timeScale = moving ? 0.95 : 0;
   const doorX = deli.door.x;
   const doorZ = deli.door.z;
   const standX = deli.counter.x + 1.35;
   const standZ = deli.counter.z + 1.05;
-  if (shopper.state === 'home') {
-    shopper.t += dt;
+  if (shopperActor.state === 'home') {
+    shopperActor.t += dt;
     b.rotation.y = Math.PI / 2;
-    if (shopper.t > 19) { shopper.state = 'toDoor'; shopper.t = 0; }
-  } else if (shopper.state === 'toDoor') {
-    if (shopperWalkTo(dt, doorX, doorZ, 1.45)) { shopper.state = 'toCounter'; }
-  } else if (shopper.state === 'toCounter') {
+    if (shopperActor.t > 19) { shopperActor.state = 'toDoor'; shopperActor.t = 0; }
+  } else if (shopperActor.state === 'toDoor') {
+    if (shopperWalkTo(dt, doorX, doorZ, 1.45)) shopperActor.state = 'toCounter';
+  } else if (shopperActor.state === 'toCounter') {
     if (shopperWalkTo(dt, standX, standZ, 1.35)) {
-      shopper.state = 'served';
-      shopper.t = 0;
+      shopperActor.state = 'served';
+      shopperActor.t = 0;
       b.rotation.y = Math.atan2(deli.counter.x - b.position.x, deli.counter.z - b.position.z);
       if (mixer) { mixer.setTime(0); mixer.timeScale = 0; }
-      shopper.bag.visible = true;
+      shopperActor.bag.visible = true;
     }
-  } else if (shopper.state === 'served') {
-    shopper.t += dt;
-    if (shopper.t > 4.2) { shopper.state = 'backDoor'; shopper.t = 0; }
-  } else if (shopper.state === 'backDoor') {
-    if (shopperWalkTo(dt, doorX, doorZ, 1.4)) { shopper.state = 'backHome'; }
-  } else if (shopper.state === 'backHome') {
-    if (shopperWalkTo(dt, shopper.home.x, shopper.home.z, 1.5)) {
-      shopper.state = 'home';
-      shopper.t = 0;
-      shopper.trips += 1;
+  } else if (shopperActor.state === 'served') {
+    shopperActor.t += dt;
+    if (shopperActor.t > 4.2) { shopperActor.state = 'backDoor'; shopperActor.t = 0; }
+  } else if (shopperActor.state === 'backDoor') {
+    if (shopperWalkTo(dt, doorX, doorZ, 1.4)) shopperActor.state = 'backHome';
+  } else if (shopperActor.state === 'backHome') {
+    if (shopperWalkTo(dt, shopperActor.home.x, shopperActor.home.z, 1.5)) {
+      shopperActor.state = 'home';
+      shopperActor.t = 0;
+      shopperActor.trips += 1;
       b.rotation.y = Math.PI / 2;
-      shopper.bag.visible = false;
+      shopperActor.bag.visible = false;
       if (mixer) { mixer.setTime(0); mixer.timeScale = 0; }
     }
   }
@@ -1297,9 +1299,9 @@ window.__greeters = () => keepers.map((k) => ({
   elbowX: k.lower ? +k.lower.getWorldPosition(new THREE.Vector3()).x.toFixed(3) : null,
 }));
 window.__objective = () => objective.debug();
-window.__shopper = () => (shopper.body ? { state: shopper.state, t: +shopper.t.toFixed(1),
-  pos: [+shopper.body.position.x.toFixed(2), +shopper.body.position.z.toFixed(2)],
-  bag: shopper.bag.visible, trips: shopper.trips } : null);
+window.__shopper = () => (shopperActor.body ? { state: shopperActor.state, t: +shopperActor.t.toFixed(1),
+  pos: [+shopperActor.body.position.x.toFixed(2), +shopperActor.body.position.z.toFixed(2)],
+  bag: shopperActor.bag.visible, trips: shopperActor.trips } : null);
 window.__signs = () => ({ count: signTubes.length, bad: signTubes.filter((s) => s.bad).length,
   sample: signTubes.slice(0, 4).map((s) => +s.m.material.color.r.toFixed(3)) });
 window.__crate = () => ({ carried: carried.visible, onCounter: !!crateOnCounter,
