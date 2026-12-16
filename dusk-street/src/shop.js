@@ -7,6 +7,35 @@ import { mergeGeoms, mulberry32 } from './util.js';
 const T = 0.3;          // wall thickness
 const DOOR_HALF = 1.1;  // 2.2 m opening: the player's collision radius is 0.42, so this is comfortable
 
+
+// a barber pole: diagonal red/white/blue stripes on a cylinder. Spinning it about its own axis makes
+// the stripes travel up the pole, which is the whole point of the thing.
+function makePoleTex() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#efe9dd';
+  g.fillRect(0, 0, 64, 128);
+  const cols = ['#b8362c', '#efe9dd', '#26479a', '#efe9dd'];
+  const bandW = 16;
+  for (let i = -10; i < 14; i++) {
+    g.fillStyle = cols[((i % 4) + 4) % 4];
+    g.beginPath();
+    const x0 = i * bandW;
+    g.moveTo(x0, 0);
+    g.lineTo(x0 + bandW, 0);
+    g.lineTo(x0 + bandW + 64, 128);
+    g.lineTo(x0 + 64, 128);
+    g.closePath();
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 export function buildShop(opts) {
   const { side, zc, width, depth, height, faceX, signTex, tint, name } = opts;
   const rng = mulberry32(Math.floor(Math.abs(zc) * 37 + (side > 0 ? 11 : 3)));
@@ -105,6 +134,36 @@ export function buildShop(opts) {
     sign.name = 'shopSign';
     sign.rotation.y = -side * Math.PI / 2;
     group.add(sign);
+  }
+
+  // ---------- barber pole ----------
+  // The barber shop had a sign and nothing else on the wall; a spinning pole is the one thing that
+  // reads as a barber from across the road at night. Three small meshes and no light.
+  if (/barber/i.test(name || '')) {
+    const tex = makePoleTex();
+    const pole = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.085, 0.085, 1.0, 14, 1, true),
+      new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.30,
+        roughness: 0.55, metalness: 0.05,
+      }),
+    );
+    body.name = 'barberPole';
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.42, metalness: 0.7 });
+    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.1, 14), capMat);
+    capTop.position.y = 0.55;
+    const capBot = capTop.clone();
+    capBot.position.y = -0.55;
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.09), capMat);
+    bracket.position.x = side * 0.15;
+    pole.add(body, capTop, capBot, bracket);
+    pole.position.set(
+      faceX - side * 0.3,
+      floorY + 2.35,
+      zc + (DOOR_HALF + 0.62) * (side > 0 ? 1 : -1),
+    );
+    group.add(pole);
   }
 
   // ---------- awning ----------

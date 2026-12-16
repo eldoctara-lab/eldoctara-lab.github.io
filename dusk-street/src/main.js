@@ -608,6 +608,8 @@ function carAabb() {
 // every shop sign on the street hums a little, and one in five is a failing tube that stutters for a
 // couple of frames every few seconds. It is driven from simTime alone, so it costs nothing and never
 // touches the seeded layout.
+const barberPoles = [];
+world.root.traverse((o) => { if (o.isMesh && o.name === 'barberPole') barberPoles.push(o); });
 const flickerSigns = [];
 world.root.traverse((o) => { if (o.isMesh && o.name === 'shopSign') flickerSigns.push(o); });
 const signTubes = flickerSigns.map((m, i) => ({ m, phase: i * 1.73, bad: i % 5 === 2 }));
@@ -675,6 +677,7 @@ function simulate(dt, c) {
   }
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
   updateSigns(simTime);
+  for (let i = 0; i < barberPoles.length; i++) barberPoles[i].rotation.y += dt * 1.9;
   shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);
   shadowCar.position.set(car.pos.x, 0.02, car.pos.z);
   shadowCar.rotation.y = car.yaw;
@@ -1370,6 +1373,8 @@ window.__crossers = () => crossers.map((c) => ({ state: c.state, x: +c.body.posi
 window.__shopper = () => (shopperActor.body ? { state: shopperActor.state, t: +shopperActor.t.toFixed(1),
   pos: [+shopperActor.body.position.x.toFixed(2), +shopperActor.body.position.z.toFixed(2)],
   bag: shopperActor.bag.visible, trips: shopperActor.trips } : null);
+window.__pole = () => ({ count: barberPoles.length,
+  spin: barberPoles.length ? +barberPoles[0].rotation.y.toFixed(2) : null });
 window.__signs = () => ({ count: signTubes.length, bad: signTubes.filter((s) => s.bad).length,
   sample: signTubes.slice(0, 4).map((s) => +s.m.material.color.r.toFixed(3)) });
 window.__crate = () => ({ carried: carried.visible, onCounter: !!crateOnCounter,
