@@ -162,6 +162,21 @@ export function makeBus(color = 0xb9b3a4) {
       g.add(w);
     }
   }
+  // the passenger door on the pavement side: two leaves that slide apart at the stop, over a dim warm
+  // recess, so the opening reads at night instead of the bus looking sealed
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x212a31, roughness: 0.5, metalness: 0.1, emissive: 0x1a232a, emissiveIntensity: 0.25 });
+  const recess = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.84, 1.24), new THREE.MeshBasicMaterial({ color: 0x8a6338, toneMapped: false }));
+  recess.position.set(W / 2 + 0.02, 1.32, -1.88);
+  g.add(recess);
+  const doorLeaves = [];
+  for (const s of [-1, 1]) {
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.8, 0.62), doorMat);
+    leaf.position.set(W / 2 + 0.06, 1.3, -1.88 + s * 0.31);
+    g.add(leaf);
+    doorLeaves.push(leaf);
+  }
+  g.userData.doorLeaves = doorLeaves;
+  g.userData.doorBaseZ = doorLeaves.map((l) => l.position.z);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.userData.isBus = true;
   g.userData.rearMat = busRearMat;

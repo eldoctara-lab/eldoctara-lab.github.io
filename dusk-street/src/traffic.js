@@ -86,13 +86,27 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
           if (c.dwell > 0) {
             c.dwell -= dt;
             target = 0;
+            // doors: open over the first 0.6 s of the stop, shut again over the last 0.7 s
+            const elapsed = (c.dwellMax || 3.6) - Math.max(0, c.dwell);
+            c.door = Math.max(0, Math.min(1, Math.min(elapsed / 0.6, Math.max(0, c.dwell) / 0.7)));
           } else if (ahead > 0 && ahead < 13) {
             target = Math.min(target, Math.max(0, ahead * 0.85));
             if (ahead < 1.1 && (c.current || 0) < 0.6 && !c.stopped) {
               c.stopped = true;
-              c.dwell = 2.8;
+              c.dwellMax = 3.6;
+              c.dwell = 3.6;
               target = 0;
             }
+          }
+        }
+        if (c.stopZ !== undefined) {
+          // the door leaves ride on the stop state, and close themselves once the bus pulls away
+          if (!(c.dwell > 0)) c.door = Math.max(0, (c.door || 0) - dt * 2.2);
+          const leaves = c.body.userData && c.body.userData.doorLeaves;
+          if (leaves) {
+            const o = c.door || 0;
+            const base = c.body.userData.doorBaseZ;
+            for (let i = 0; i < leaves.length; i++) leaves[i].position.z = base[i] + (i === 0 ? -1 : 1) * 0.58 * o;
           }
         }
         c.current = c.current === undefined ? target : c.current + (target - c.current) * Math.min(1, dt * 2.5);
@@ -140,6 +154,7 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         return {
           x: c.lane, z: c.body.position.z, stopZ: c.stopZ,
           speed: +(c.current || 0).toFixed(2), stopped: (c.dwell || 0) > 0,
+          door: +(c.door || 0).toFixed(2),
         };
       }
       return null;

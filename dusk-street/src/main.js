@@ -244,6 +244,8 @@ peds.onReady(() => {
     waiting.rotation.y = stop.yaw;
     scene.add(waiting);
     peds.waitAt(waiting);
+    // the one at the shelter is the one who gets on the bus
+    if (stop.z === 22) stopWaiter = waiting;
   }
   // people standing in twos and threes with their shoulders turned to each other. The pavement already
   // had bodies on it; a crowd reads dead when nobody is ever talking to anybody. Fixed spots and the same
@@ -444,6 +446,7 @@ function simulate(dt, c) {
   updateKeepers(dt);
   updateShopWalker(dt);
   traffic.update(dt, mode === 'car' ? null : player.pos, { stopLine: world.signalZ, stop: world.signal() === 'red' });
+  updateBoarder(dt);
   for (const h of traffic.takeHonks()) {
     const d = Math.hypot(h.x - player.pos.x, h.z - player.pos.z);
     honkCount++;
@@ -684,6 +687,50 @@ function updateKeepers(dt) {
         _kq.setFromAxisAngle(k.axis, k.sign * k.amt * (0.42 + 0.38 * Math.sin(simTime * 9)));
         k.lower.quaternion.multiply(_kq);
       }
+    }
+  }
+}
+
+// ---------------- the bus stop ----------------
+// The bus already pulls in and holds. Now the doors open while it stands there and the person waiting at
+// the shelter walks to the door and gets on; he is back at the stop a few seconds after it pulls away.
+let stopWaiter = null;
+const boarder = { state: 'wait', t: 0, home: null, boarded: 0 };
+function updateBoarder(dt) {
+  if (!stopWaiter) return;
+  if (!boarder.home) boarder.home = stopWaiter.position.clone();
+  const b = traffic.bus();
+  if (!b) return;
+  if (boarder.state === 'wait') {
+    if (b.stopped && b.door > 0.45) boarder.state = 'walk';
+  } else if (boarder.state === 'walk') {
+    // the door sits behind the front axle, on the pavement side of the bus
+    const tx = b.x + 1.55;
+    const tz = b.z - 1.88;
+    const dx = tx - stopWaiter.position.x;
+    const dz = tz - stopWaiter.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.5) {
+      stopWaiter.visible = false;
+      boarder.state = 'in';
+      boarder.boarded++;
+      boarder.t = 0;
+    } else {
+      const step = Math.min(d, 2.4 * dt);
+      stopWaiter.position.x += (dx / d) * step;
+      stopWaiter.position.z += (dz / d) * step;
+      stopWaiter.rotation.y = Math.atan2(dx, dz);
+    }
+  } else if (boarder.state === 'in') {
+    boarder.t += dt;
+    if (boarder.t > 3.0) { boarder.state = 'away'; boarder.t = 0; }
+  } else if (boarder.state === 'away') {
+    boarder.t += dt;
+    if (boarder.t > 9) {
+      stopWaiter.position.copy(boarder.home);
+      stopWaiter.rotation.y = -Math.PI / 2;
+      stopWaiter.visible = true;
+      boarder.state = 'wait';
     }
   }
 }
@@ -1107,6 +1154,10 @@ window.__headYaw = (i = 0) => peds.headYaw(i);
 window.__aside = (i = 0) => peds.aside(i);
 window.__signal = () => ({ state: world.signal(), z: world.signalZ });
 window.__bus = () => traffic.bus();
+window.__busStop = () => {
+  const b = traffic.bus();
+  return { phase: boarder.state, boarded: boarder.boarded, door: b ? b.door : null, z: b ? b.z : null, stopped: b ? b.stopped : null };
+};
 window.__busTo = (z = 22) => traffic.busTo(z);
 window.__waits = () => peds.waits();
 window.__walker = () => (shopWalkers[0] ? { x: +shopWalkers[0].body.position.x.toFixed(2), z: +shopWalkers[0].body.position.z.toFixed(2), i: shopWalkers[0].i, wait: +shopWalkers[0].wait.toFixed(2) } : null);
