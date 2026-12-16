@@ -494,6 +494,36 @@ export function buildWorld(scene, { mobile = false } = {}) {
   poolHaloMesh.renderOrder = 0;
   root.add(poolHaloMesh);
 
+  // ---------------- light spilling out of the shop doors ----------------
+  // the walk-in shops are lit inside, so some of that light lands on the pavement in front of the
+  // doorway. Two additive discs per door, the same trick as the lamp pools, so it costs no lights.
+  const spillParts = [];
+  const spillHaloParts = [];
+  for (const s of shops) {
+    if (!s.door) continue;
+    const outX = -s.side; // the doorway faces the road
+    const disc = new THREE.CircleGeometry(2.4, 20);
+    disc.rotateX(-Math.PI / 2);
+    spillParts.push({ geo: disc, matrix: new THREE.Matrix4().makeTranslation(s.door.x + outX * 1.35, 0.226, s.door.z) });
+    const halo = new THREE.CircleGeometry(4.3, 16);
+    halo.rotateX(-Math.PI / 2);
+    spillHaloParts.push({ geo: halo, matrix: new THREE.Matrix4().makeTranslation(s.door.x + outX * 1.6, 0.222, s.door.z) });
+  }
+  if (spillParts.length) {
+    const spillMesh = new THREE.Mesh(
+      mergeGeoms(spillParts),
+      new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffd2a0, transparent: true, opacity: 0.30, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+    );
+    spillMesh.renderOrder = 1;
+    root.add(spillMesh);
+    const spillHalo = new THREE.Mesh(
+      mergeGeoms(spillHaloParts),
+      new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffc48a, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+    );
+    spillHalo.renderOrder = 0;
+    root.add(spillHalo);
+  }
+
   // a small pool of real point lights, re-homed to the nearest lamps each frame
   const lampLights = [];
   for (let i = 0; i < 4; i++) {
