@@ -414,8 +414,15 @@ export function buildShop(opts) {
       if (!arcadeByColor.has(s.color)) arcadeByColor.set(s.color, []);
       arcadeByColor.get(s.color).push({ geo: s.geo, matrix: s.matrix });
     }
+    let si = 0;
     for (const [color, parts] of arcadeByColor) {
-      group.add(new THREE.Mesh(mergeGeoms(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
+      const m = new THREE.Mesh(mergeGeoms(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+      // the cabinets are on, so their screens breathe a little; main.js drives the brightness
+      m.name = 'arcadeScreen';
+      m.userData.baseColor = color;
+      m.userData.phase = si * 1.37;
+      si += 1;
+      group.add(m);
     }
   }
 

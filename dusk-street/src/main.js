@@ -608,6 +608,8 @@ function carAabb() {
 // every shop sign on the street hums a little, and one in five is a failing tube that stutters for a
 // couple of frames every few seconds. It is driven from simTime alone, so it costs nothing and never
 // touches the seeded layout.
+const arcadeScreens = [];
+world.root.traverse((o) => { if (o.isMesh && o.name === 'arcadeScreen') arcadeScreens.push(o); });
 const barberPoles = [];
 world.root.traverse((o) => { if (o.isMesh && o.name === 'barberPole') barberPoles.push(o); });
 const flickerSigns = [];
@@ -678,6 +680,13 @@ function simulate(dt, c) {
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
   updateSigns(simTime);
   for (let i = 0; i < barberPoles.length; i++) barberPoles[i].rotation.y += dt * 1.9;
+  // attract mode on the arcade cabinets: each screen group breathes on its own beat
+  for (let i = 0; i < arcadeScreens.length; i++) {
+    const m = arcadeScreens[i];
+    const ph = m.userData.phase || 0;
+    const b = 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(simTime * 2.4 + ph));
+    m.material.color.setHex(m.userData.baseColor).multiplyScalar(b);
+  }
   shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);
   shadowCar.position.set(car.pos.x, 0.02, car.pos.z);
   shadowCar.rotation.y = car.yaw;
@@ -1373,6 +1382,8 @@ window.__crossers = () => crossers.map((c) => ({ state: c.state, x: +c.body.posi
 window.__shopper = () => (shopperActor.body ? { state: shopperActor.state, t: +shopperActor.t.toFixed(1),
   pos: [+shopperActor.body.position.x.toFixed(2), +shopperActor.body.position.z.toFixed(2)],
   bag: shopperActor.bag.visible, trips: shopperActor.trips } : null);
+window.__arcade = () => ({ screens: arcadeScreens.length,
+  sample: arcadeScreens.slice(0, 3).map((m) => +m.material.color.r.toFixed(3)) });
 window.__pole = () => ({ count: barberPoles.length,
   spin: barberPoles.length ? +barberPoles[0].rotation.y.toFixed(2) : null });
 window.__signs = () => ({ count: signTubes.length, bad: signTubes.filter((s) => s.bad).length,
