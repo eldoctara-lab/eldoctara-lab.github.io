@@ -1,6 +1,7 @@
-// A small objective you can actually finish: pick up the parcel on the pavement, then carry it to the
-// drop-off further down the street. Everything is drawn in the scene plus one HUD panel, so a single
-// screenshot shows the marker, the distance and the state.
+// A small objective you can actually finish: pick up the parcel on the pavement, carry it to the
+// drop-off further down the street, and then take the second job the shop hands you. Everything is
+// drawn in the scene plus one HUD panel, so a single screenshot shows the marker, the distance and
+// the state.
 import * as THREE from 'three';
 
 const PICKUP = new THREE.Vector3(8.2, 0, 30);
@@ -46,11 +47,30 @@ export function createObjective(scene, hudRoot, opts = {}) {
   hudRoot.appendChild(panel);
 
   const drop = opts.dropAt ? new THREE.Vector3(opts.dropAt.x, 0, opts.dropAt.z) : DROP;
+  // the job chain: collect the parcel, hand it over at the counter, and then the shop gives you a
+  // second run - a crate from the deli counter down to the barber. Each step is the same reach test,
+  // so the whole chain reads the same way as the first parcel did.
+  const steps = [
+    { key: 'pickup', at: PICKUP.clone(), title: 'OBJECTIVE', text: 'Collect the parcel', color: 0xffc94d },
+    { key: 'drop', at: drop, title: 'OBJECTIVE', text: opts.dropLabel || 'Deliver the parcel', color: 0x62d0ff },
+  ];
+  if (opts.job2 && opts.job2.pickup && opts.job2.drop) {
+    steps.push({
+      key: 'crate', at: new THREE.Vector3(opts.job2.pickup.x, 0, opts.job2.pickup.z),
+      title: 'NEW JOB', text: opts.job2.pickupLabel || 'Pick up the crate', color: 0xffb347,
+    });
+    steps.push({
+      key: 'crateDrop', at: new THREE.Vector3(opts.job2.drop.x, 0, opts.job2.drop.z),
+      title: 'NEW JOB', text: opts.job2.dropLabel || 'Carry it down the street', color: 0xffb347,
+    });
+  }
+
   const marker = makeMarker(0xffc94d);
   scene.add(marker);
 
-  const state = { stage: 'pickup', dist: 0, done: false };
-  const target = () => (state.stage === 'pickup' ? PICKUP : drop);
+  const state = { index: 0, dist: 0, done: false };
+  const step = () => steps[Math.min(state.index, steps.length - 1)];
+  const target = () => step().at;
 
   function setText(title, text, dist) {
     panel.querySelector('#objTitle').textContent = title;
@@ -58,20 +78,32 @@ export function createObjective(scene, hudRoot, opts = {}) {
     panel.querySelector('#objDist').textContent = dist;
   }
 
+  function paint(s) {
+    marker.userData.beam.material.color.set(s.color);
+    marker.userData.ring.material.color.set(s.color);
+    setText(s.title, s.text, '');
+  }
+
+  function announce(key) {
+    if (opts.onStage) opts.onStage(key, state.index);
+  }
+
   function advance() {
-    if (state.stage === 'pickup') {
-      state.stage = 'drop';
-      marker.children[0].material.color.set(0x62d0ff);
-      marker.children[1].material.color.set(0x62d0ff);
-      setText('OBJECTIVE', opts.dropLabel || 'Deliver the parcel', '');
-    } else {
+    state.index += 1;
+    if (state.index >= steps.length) {
       state.done = true;
-      state.stage = 'done';
       marker.visible = false;
       panel.style.borderColor = 'rgba(120,240,150,0.7)';
-      setText('OBJECTIVE COMPLETE', 'Parcel delivered', '');
+      setText('OBJECTIVE COMPLETE', opts.doneLabel || 'Parcel delivered', '');
+      announce('done');
+      return;
     }
+    paint(step());
+    announce(step().key);
   }
+
+  paint(steps[0]);
+  announce(steps[0].key);
 
   return {
     update(dt, playerPos, time = 0) {
@@ -89,7 +121,13 @@ export function createObjective(scene, hudRoot, opts = {}) {
       panel.querySelector('#objDist').textContent = Math.round(state.dist) + ' m';
     },
     // test hooks: warp the marker to the player so a screenshot can show the pickup happening
-    debug: () => ({ stage: state.stage, dist: Math.round(state.dist), done: state.done }),
+    debug: () => ({
+      stage: state.done ? 'done' : step().key,
+      step: state.index,
+      steps: steps.length,
+      dist: Math.round(state.dist),
+      done: state.done,
+    }),
     warpToPlayer(playerPos) {
       const t = target();
       t.set(playerPos.x, 0, playerPos.z);

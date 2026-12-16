@@ -334,9 +334,51 @@ peds.onReady(() => {
 // the parcel's drop-off is the counter of the walk-in shop on the right, so the objective teaches the
 // player that shops open
 const dropShop = world.shops.find((s) => s.side > 0) || world.shops[0] || null;
+// ---------------- the second job ----------------
+// once the parcel is handed over the deli gives you another run: a crate from the deli counter down to
+// the barber. The crate rides in the player's arms while he carries it, and sits on the barber's
+// counter after he hands it over, so the job leaves something behind in the room.
+const deliShop = world.shops.find((s) => s.name === 'DELI') || null;
+const barberShop = world.shops.find((s) => s.name === 'BARBER') || null;
+const carried = new THREE.Group();
+{
+  const cardboard = new THREE.MeshStandardMaterial({ color: 0x9c7a4a, roughness: 0.88, metalness: 0.02 });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.3), cardboard);
+  const strap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.375, 0.05, 0.075),
+    new THREE.MeshStandardMaterial({ color: 0xd9c68e, roughness: 0.8, metalness: 0.02 }),
+  );
+  box.castShadow = true;
+  carried.add(box, strap);
+  carried.position.set(0, 1.0, 0.31);
+  carried.visible = false;
+  player.group.add(carried);
+}
+let crateOnCounter = null;
+function handOverCrate() {
+  carried.visible = false;
+  if (crateOnCounter || !barberShop) return;
+  const g = carried.clone(true);
+  g.visible = true;
+  g.position.set(barberShop.counter.x, 1.42, barberShop.counter.z + 1.0);
+  g.rotation.y = 0.34;
+  scene.add(g);
+  crateOnCounter = g;
+}
 const objective = createObjective(scene, document.getElementById('hud') || document.body, {
   dropAt: dropShop ? dropShop.counter : null,
   dropLabel: 'Deliver it to the shop counter',
+  job2: deliShop && barberShop ? {
+    pickup: deliShop.counter,
+    drop: barberShop.counter,
+    pickupLabel: 'Pick up the crate at the deli',
+    dropLabel: 'Carry the crate to the barber',
+  } : null,
+  onStage: (key) => {
+    if (key === 'crateDrop') carried.visible = true;
+    else if (key === 'done') handOverCrate();
+    else carried.visible = false;
+  },
 });
 const traffic = spawnTraffic(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 4 : 7) });
 const shadowPlayer = makeContactShadow(1.5, 1.5, 0.45);
@@ -1145,6 +1187,9 @@ window.__greeters = () => keepers.map((k) => ({
   elbowX: k.lower ? +k.lower.getWorldPosition(new THREE.Vector3()).x.toFixed(3) : null,
 }));
 window.__objective = () => objective.debug();
+window.__crate = () => ({ carried: carried.visible, onCounter: !!crateOnCounter,
+  at: crateOnCounter ? [+crateOnCounter.position.x.toFixed(2), +crateOnCounter.position.y.toFixed(2), +crateOnCounter.position.z.toFixed(2)] : null,
+  shops: { deli: deliShop ? deliShop.counter : null, barber: barberShop ? barberShop.counter : null } });
 window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : player.pos);
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
 window.__peds = () => ({ count: peds.count(), list: peds.debug() });
