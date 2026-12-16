@@ -145,7 +145,7 @@ export function buildShop(opts) {
     const body = new THREE.Mesh(
       new THREE.CylinderGeometry(0.085, 0.085, 1.0, 14, 1, true),
       new THREE.MeshStandardMaterial({
-        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.30,
+        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.62,
         roughness: 0.55, metalness: 0.05,
       }),
     );
