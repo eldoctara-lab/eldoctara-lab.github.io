@@ -138,6 +138,48 @@ export class Sound {
       crowdSrc.start();
       this.crowd = { gain: crowdGain, filter: crowdFilter };
 
+      // the delivery scooter: a thin electric whine with a fast wobble and a tyre hiss, so it is heard
+      // coming before it is seen. Silent unless one is close.
+      const whineA = ctx.createOscillator();
+      whineA.type = 'sawtooth';
+      whineA.frequency.value = 620;
+      const whineB = ctx.createOscillator();
+      whineB.type = 'triangle';
+      whineB.frequency.value = 935;
+      const whineFilter = ctx.createBiquadFilter();
+      whineFilter.type = 'bandpass';
+      whineFilter.frequency.value = 900;
+      whineFilter.Q.value = 5;
+      const whineGain = ctx.createGain();
+      whineGain.gain.value = 0;
+      whineA.connect(whineFilter);
+      whineB.connect(whineFilter);
+      whineFilter.connect(whineGain);
+      whineGain.connect(master);
+      whineA.start();
+      whineB.start();
+      const whineWobble = ctx.createOscillator();
+      whineWobble.type = 'sine';
+      whineWobble.frequency.value = 5.5;
+      const whineWobbleGain = ctx.createGain();
+      whineWobbleGain.gain.value = 12;
+      whineWobble.connect(whineWobbleGain);
+      whineWobbleGain.connect(whineA.frequency);
+      whineWobble.start();
+      const hissSrc = ctx.createBufferSource();
+      hissSrc.buffer = noiseBuf;
+      hissSrc.loop = true;
+      const hissFilter = ctx.createBiquadFilter();
+      hissFilter.type = 'highpass';
+      hissFilter.frequency.value = 2200;
+      const hissGain = ctx.createGain();
+      hissGain.gain.value = 0;
+      hissSrc.connect(hissFilter);
+      hissFilter.connect(hissGain);
+      hissGain.connect(master);
+      hissSrc.start();
+      this.scooter = { whine: whineGain, hiss: hissGain, filter: whineFilter };
+
       this.ready = true;
       if (ctx.state === 'suspended') ctx.resume();
     } catch (err) {
@@ -145,7 +187,7 @@ export class Sound {
     }
   }
 
-  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0 }) {
+  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0 }) {
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -167,6 +209,12 @@ export class Sound {
     if (this.crowd) {
       const np = nearPed < 0 ? 0 : nearPed > 1 ? 1 : nearPed;
       this.crowd.gain.gain.setTargetAtTime(inside ? 0 : np * 0.12, now, 0.3);
+    }
+    if (this.scooter) {
+      const ns = nearScooter < 0 ? 0 : nearScooter > 1 ? 1 : nearScooter;
+      this.scooter.whine.gain.setTargetAtTime(ns * 0.07, now, 0.16);
+      this.scooter.hiss.gain.setTargetAtTime(ns * ns * 0.032, now, 0.2);
+      this.scooter.filter.frequency.setTargetAtTime(700 + ns * 900, now, 0.25);
     }
 
     if (mode === 'car') {

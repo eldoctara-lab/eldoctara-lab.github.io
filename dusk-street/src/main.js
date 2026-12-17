@@ -738,6 +738,14 @@ function simulate(dt, c) {
   // the mix follows the street: the nearest car gives the passing roar, the nearest body the murmur
   const carProx = clamp(1 - traffic.nearestDist(focus.x, focus.z) / 26, 0, 1);
   const pedProx = clamp(1 - peds.nearestDist(focus.x, focus.z) / 7, 0, 1);
+  // the scooter has its own whine, and it comes up only as one closes on you
+  let scootD = Infinity;
+  for (const t of traffic.list()) {
+    if (!t.scooter) continue;
+    const d = Math.hypot(t.x - focus.x, t.z - focus.z);
+    if (d < scootD) scootD = d;
+  }
+  const scootProx = clamp(1 - scootD / 24, 0, 1);
   sound.update(dt, {
     mode,
     speed: mode === 'car' ? car.speed : player.speed,
@@ -749,6 +757,7 @@ function simulate(dt, c) {
     inside,
     nearCar: carProx,
     nearPed: pedProx,
+    nearScooter: scootProx,
   });
   updateHud(dt);
 }
@@ -1327,13 +1336,15 @@ window.__mix = () => (sound.ready ? {
   ambience: +sound.ambience.gain.gain.value.toFixed(3),
   passing: +sound.passing.gain.gain.value.toFixed(3),
   crowd: +sound.crowd.gain.gain.value.toFixed(3),
+  scooter: +(sound.scooter ? sound.scooter.whine.gain.value : 0).toFixed(3),
   engine: +sound.engine.gain.gain.value.toFixed(3),
   wind: +sound.wind.gain.gain.value.toFixed(3),
 } : false);
 window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
   if (!sound.ready) return resolve(false);
   const STATES = {
-    idle: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0 },
+    idle: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0 },
+    scooter: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 1 },
     still: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },
     walk: { mode: 'foot', speed: 3.2, throttle: 0, brake: 0, handbrake: false, walking: true, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },
     inside: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.2, nearPed: 0 },
