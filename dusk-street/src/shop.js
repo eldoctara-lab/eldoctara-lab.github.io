@@ -460,6 +460,80 @@ export function buildShop(opts) {
       });
       colliders.push({ minX: cabX - 0.32, maxX: cabX + 0.32, minZ: cabZ - 0.35, maxZ: cabZ + 0.35 });
     }
+  } else if (/deli/i.test(name || '')) {
+    // A deli needs a display case, not two grey boxes: a wooden counter with a glass top, two shelves
+    // of cheese and cold cuts with a lit strip under each, a scale on the top slab and sausages on a
+    // rail above. Fixed offsets and no rng, so the goods never move between loads. It sits toward the
+    // back corner so the walk from the door to the serving counter stays clear.
+    const cw = 0.95;
+    const cd = 2.6;
+    const caseX = faceX + side * 0.95;
+    const caseZ = zc - 0.9 - cd / 2;
+    const woodCase = new THREE.MeshStandardMaterial({ color: 0x8a6440, roughness: 0.85 });
+    const cbase = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.4, cd), woodCase);
+    cbase.position.set(caseX, floorY + 0.2, caseZ);
+    cbase.castShadow = true; cbase.receiveShadow = true;
+    group.add(cbase);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.08, 0.07, cd + 0.08), woodCase);
+    slab.position.set(caseX, floorY + 0.435, caseZ);
+    slab.receiveShadow = true;
+    group.add(slab);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.06, 0.56, cd - 0.06),
+      new THREE.MeshStandardMaterial({ color: 0x9ec6d6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.08 }));
+    glass.material.depthWrite = false;
+    glass.position.set(caseX, floorY + 0.75, caseZ);
+    group.add(glass);
+    // four thin posts at the corners, so the glass has a frame and does not read as a white slab
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.45, metalness: 0.5 });
+    for (const pz of [-cd / 2 + 0.04, cd / 2 - 0.04]) {
+      for (const px of [-cw / 2 + 0.04, cw / 2 - 0.04]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.6, 0.05), postMat);
+        post.position.set(caseX + px, floorY + 0.76, caseZ + pz);
+        group.add(post);
+      }
+    }
+    const ctop = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.04, 0.05, cd + 0.04), woodCase);
+    ctop.position.set(caseX, floorY + 1.04, caseZ);
+    group.add(ctop);
+    const deliColors = [0xe0c060, 0xb04a3a, 0xd08a7a, 0x9c8a4a];
+    for (let lvl = 0; lvl < 2; lvl++) {
+      const sy = floorY + 0.6 + lvl * 0.3;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.12, 0.03, cd - 0.14),
+        new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 0.4, metalness: 0.3 }));
+      shelf.position.set(caseX, sy, caseZ);
+      group.add(shelf);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, cd - 0.2),
+        new THREE.MeshBasicMaterial({ color: 0xffe9c0, toneMapped: false }));
+      strip.position.set(caseX + side * (cw / 2 - 0.06), sy + 0.05, caseZ);
+      group.add(strip);
+      for (let g = 0; g < 4; g++) {
+        const col = deliColors[(lvl * 4 + g) % deliColors.length];
+        const item = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.3),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.75, emissive: new THREE.Color(col).multiplyScalar(0.22) }));
+        item.position.set(caseX + (g % 2 ? 0.16 : -0.16), sy + 0.1, caseZ - cd / 2 + 0.35 + g * ((cd - 0.7) / 3));
+        group.add(item);
+      }
+    }
+    // the scale on the top slab, with a small lit dial facing the aisle
+    const scaleBody = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.3),
+      new THREE.MeshStandardMaterial({ color: 0x2f353b, roughness: 0.5, metalness: 0.4 }));
+    scaleBody.position.set(caseX, floorY + 1.155, caseZ - cd * 0.28);
+    group.add(scaleBody);
+    const dial = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.12),
+      new THREE.MeshBasicMaterial({ color: 0xd8f0ff, toneMapped: false }));
+    dial.position.set(caseX + side * 0.16, floorY + 1.18, caseZ - cd * 0.28);
+    group.add(dial);
+    // sausages on a rail above the case
+    const railParts = [];
+    put(railParts, 0.03, 0.03, cd * 0.8, caseX, floorY + 2.25, caseZ);
+    group.add(new THREE.Mesh(mergeGeoms(railParts), new THREE.MeshStandardMaterial({ color: 0x8a929a, roughness: 0.4, metalness: 0.6 })));
+    for (let k = 0; k < 4; k++) {
+      const sau = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.44, 8),
+        new THREE.MeshStandardMaterial({ color: 0x8d3f2f, roughness: 0.8 }));
+      sau.position.set(caseX, floorY + 2.0, caseZ - cd * 0.3 + k * (cd * 0.6 / 3));
+      group.add(sau);
+    }
+    colliders.push({ minX: caseX - cw / 2 - 0.08, maxX: caseX + cw / 2 + 0.08, minZ: caseZ - cd / 2 - 0.08, maxZ: caseZ + cd / 2 + 0.08 });
   } else {
     put(fitParts, 0.9, 0.9, 0.6, inX - side * 0.6, floorY + 0.45, roomZ);
     put(fitParts, 0.7, 0.5, 0.5, inX - side * 0.6, floorY + 1.15, roomZ);
