@@ -767,6 +767,42 @@ export function buildWorld(scene, { mobile = false } = {}) {
   cartLamp.position.set(CART.x - 0.4, 2.3, CART.z);
   root.add(cartLamp);
 
+  // steam off the cart: five soft billboards that rise from the counter to the canopy and fade out, so
+  // the cart reads as cooking rather than as a parked box. Plain pale quads, not additive: on a bright
+  // daytime street an additive puff washes out to nothing.
+  function makeSteamTex() {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(255,252,246,0.92)');
+    grad.addColorStop(0.45, 'rgba(250,248,244,0.42)');
+    grad.addColorStop(0.78, 'rgba(246,244,240,0.12)');
+    grad.addColorStop(1, 'rgba(246,244,240,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+  // three.js sprites do not survive this render path, so the puffs are plain quads turned to face the
+  // road. The cart is on the east pavement, so the quads look at -x.
+  const steamTex = makeSteamTex();
+  const steam = [];
+  for (let i = 0; i < 5; i++) {
+    const quad = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        map: steamTex, transparent: true, opacity: 0, depthWrite: false,
+        side: THREE.DoubleSide, color: 0xf4f6f7, toneMapped: false,
+      }),
+    );
+    quad.rotation.y = -Math.PI / 2;
+    quad.position.set(CART.x + (i % 2 ? 0.18 : -0.14), 1.5, CART.z - 0.4 + i * 0.2);
+    quad.scale.setScalar(0.5);
+    root.add(quad);
+    steam.push({ sp: quad, phase: i / 5, off: (i - 2) * 0.16 });
+  }
+
   // ---------------- runtime ----------------
   // The junction light actually cycles: cars get the green, then the red, and the people crossing at
   // that corner walk on the red. Fixed timings, no rng, so the layout sequence is untouched.
@@ -811,6 +847,17 @@ export function buildWorld(scene, { mobile = false } = {}) {
   function update(dt, focus) {
     sanitizeLights();
     updateSignal(dt);
+    // the cart's steam: each billboard rises, swells and fades on its own phase
+    for (const s of steam) {
+      s.phase = (s.phase + dt * 0.3) % 1;
+      const k = s.phase;
+      s.sp.position.y = 1.45 + k * 1.15;
+      s.sp.position.x = CART.x - 0.1 - k * 0.5;
+      s.sp.position.z = CART.z - 0.4 + s.off + k * 0.35;
+      const w = 0.62 + k * 1.5;
+      s.sp.scale.set(w, w, w);
+      s.sp.material.opacity = Math.sin(Math.PI * Math.min(1, k * 1.12)) * 0.46;
+    }
     // move the sun's shadow frustum with the action
     sun.target.position.set(focus.x, 0, focus.z);
     sun.position.copy(SUN_DIR).multiplyScalar(120).add(new THREE.Vector3(focus.x, 0, focus.z));
