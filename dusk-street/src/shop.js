@@ -391,6 +391,35 @@ export function buildShop(opts) {
     put(fitParts, 0.12, 0.6, 0.12, chairX, floorY + 0.3, chairZ);
     put(fitParts, 0.5, 0.06, 0.5, chairX, floorY + 0.03, chairZ);
     put(litParts, 0.06, 1.15, 0.9, inX - side * 0.08, floorY + 1.55, chairZ);
+    // under the mirror: a shelf with the bottles on it, and a stack of towels on the chair arm. The
+    // room had a chair and a lit panel; the bits a barber actually works with were missing.
+    const shelf = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, 0.05, 1.1),
+      new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.85 }),
+    );
+    shelf.position.set(inX - side * 0.2, floorY + 0.98, chairZ);
+    group.add(shelf);
+    const bottleCols = [0x7fb2c8, 0xe8dcc0, 0xb85c3a, 0x3f6b52, 0xd9c48a];
+    for (let b = 0; b < 5; b++) {
+      const bh = 0.16 + (b % 3) * 0.04;
+      const bottle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.05, bh, 8),
+        new THREE.MeshStandardMaterial({ color: bottleCols[b], roughness: 0.35, metalness: 0.1 }),
+      );
+      bottle.position.set(inX - side * 0.2, floorY + 1.005 + bh / 2, chairZ - 0.42 + b * 0.21);
+      bottle.castShadow = true;
+      group.add(bottle);
+    }
+    const towelCols = [0xf0ece0, 0x9fc0d8, 0xf0ece0];
+    for (let t = 0; t < 3; t++) {
+      const towel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 0.055, 0.22),
+        new THREE.MeshStandardMaterial({ color: towelCols[t], roughness: 0.95 }),
+      );
+      towel.position.set(chairX - side * 0.34, floorY + 0.72 + t * 0.058, chairZ + 0.28);
+      towel.castShadow = true;
+      group.add(towel);
+    }
     // where a customer sits and which way they face (the mirror), so somebody can actually be in it
     chair = { x: chairX, z: chairZ, rot: side > 0 ? Math.PI / 2 : -Math.PI / 2, seatY: floorY + 0.67 };
   } else if (/arcade/i.test(name || '')) {
