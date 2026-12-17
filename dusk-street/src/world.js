@@ -270,6 +270,8 @@ export function buildWorld(scene, { mobile = false } = {}) {
   // ---------------- buildings ----------------
   const awningParts = [[], [], []];
   const acParts = [];
+  // display windows for the shops you cannot walk into, merged into a handful of meshes at the end
+  const winParts = { dark: [], frame: [], goodsA: [], goodsB: [], lit: [], glass: [] };
   const AW_COLORS = [0xb23a3a, 0x2f6f5e, 0x8a5a1e];
   const variants = PALETTES.map((p, i) => makeFacade(900 + i * 37, p));
   const buildingGroup = new THREE.Group();
@@ -401,6 +403,52 @@ export function buildWorld(scene, { mobile = false } = {}) {
             matrix: new THREE.Matrix4().makeTranslation(faceX - side * 0.3, ac.y, ac.z),
           });
         }
+        // A display window: a dark recess with goods on a lit shelf, framed and glazed, so the ground
+        // floor reads as a shop with things in it instead of a flat glowing panel. Geometry comes from
+        // the building's own width and index, never from rng, so the street layout is untouched.
+        const winW = Math.min(w - 3.2, 3.2);
+        if (Math.abs(zc) < 62 && winW > 1.6) {
+          const bx = faceX - side * 0.3;
+          const wy = 1.58;
+          winParts.dark.push({
+            geo: new THREE.BoxGeometry(0.16, 1.42, winW),
+            matrix: new THREE.Matrix4().makeTranslation(bx, wy, zc),
+          });
+          for (const s2 of [-1, 1]) {
+            winParts.frame.push({
+              geo: new THREE.BoxGeometry(0.1, 1.6, 0.09),
+              matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.24, wy, zc + s2 * (winW / 2 + 0.03)),
+            });
+          }
+          for (const sy of [-1, 1]) {
+            winParts.frame.push({
+              geo: new THREE.BoxGeometry(0.1, 0.09, winW + 0.14),
+              matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.24, wy + sy * 0.75, zc),
+            });
+          }
+          // three goods on the shelf, alternating colour so no two shopfronts are the same row
+          for (let g = 0; g < 3; g++) {
+            const gz = zc - winW / 2 + winW * (0.22 + g * 0.28);
+            const tgt = (bi + g) % 2 === 0 ? winParts.goodsA : winParts.goodsB;
+            tgt.push({
+              geo: new THREE.BoxGeometry(0.2, 0.38, Math.min(0.5, winW / 4.0)),
+              matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.14, wy - 0.28, gz),
+            });
+          }
+          winParts.lit.push({
+            geo: new THREE.BoxGeometry(0.2, 0.035, winW - 0.18),
+            matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.14, wy - 0.12, zc),
+          });
+          // strip light along the top of the case, so the window glows from the street
+          winParts.lit.push({
+            geo: new THREE.BoxGeometry(0.16, 0.05, winW - 0.24),
+            matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.13, wy + 0.6, zc),
+          });
+          winParts.glass.push({
+            geo: new THREE.BoxGeometry(0.04, 1.42, winW),
+            matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.2, wy, zc),
+          });
+        }
       }
 
       if (!isShop) {
@@ -430,6 +478,23 @@ export function buildWorld(scene, { mobile = false } = {}) {
     }));
     ac.castShadow = true;
     buildingGroup.add(ac);
+  }
+  // the display windows: one mesh per material, so six shopfronts cost six draw calls, not sixty
+  if (winParts.dark.length) {
+    const add = (parts, mat, shadow) => {
+      if (!parts.length) return;
+      const m = new THREE.Mesh(mergeGeoms(parts), mat);
+      m.castShadow = !!shadow;
+      buildingGroup.add(m);
+    };
+    add(winParts.dark, new THREE.MeshStandardMaterial({ color: 0x3a2e22, roughness: 0.9, metalness: 0.0, emissive: 0x1a120a, emissiveIntensity: 0.7 }));
+    add(winParts.frame, new THREE.MeshStandardMaterial({ color: 0x2b2118, roughness: 0.85, metalness: 0.05 }), true);
+    add(winParts.goodsA, new THREE.MeshStandardMaterial({ color: 0xe8b64a, roughness: 0.75, metalness: 0.05, emissive: 0x6a4a12, emissiveIntensity: 1.0 }));
+    add(winParts.goodsB, new THREE.MeshStandardMaterial({ color: 0xcfd8e0, roughness: 0.7, metalness: 0.05, emissive: 0x4a5a66, emissiveIntensity: 1.0 }));
+    add(winParts.lit, new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }));
+    add(winParts.glass, new THREE.MeshStandardMaterial({
+      color: 0xbfd8e8, transparent: true, opacity: 0.2, roughness: 0.2, metalness: 0.1, depthWrite: false,
+    }));
   }
 
   // skyline silhouette so the street does not end in nothing
