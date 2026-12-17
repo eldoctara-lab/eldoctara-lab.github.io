@@ -1,6 +1,6 @@
 // Traffic that actually drives: CC0 car bodies from fleet.js looping along the road in both directions.
 // Bodies, paints, speeds and spacing all vary, so the street is not the same car passing twice.
-import { loadFleet, makeFleetCar, makeBus } from './fleet.js';
+import { loadFleet, makeFleetCar, makeBus, makeScooter } from './fleet.js';
 import { mulberry32 } from './util.js';
 
 const PAINTS = [0x2f4258, 0x6d2f2f, 0x2f5a45, 0x5a4a2f, 0x3a3a44, 0x8a8f96, 0x1f2a3a, 0x6b6f76,
@@ -30,6 +30,13 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         speed: 7.5 + rng() * 6.5,
       });
     }
+    // a delivery scooter: something smaller and quicker than another car, and it drifts between the
+    // lane centre and the kerb so the lanes are not two fixed rails
+    const scooter = makeScooter();
+    scooter.rotation.y = 0;
+    scooter.position.set(4.0, 0, -150 + 0.28 * 300);
+    scene.add(scooter);
+    cars.push({ body: scooter, dir: -1, lane: 4.0, speed: 11.5, len: 1.4, weave: true, weaveT: 0 });
     // one bus on the road as well, so the traffic is not only cars. Built from boxes, so it costs
     // less than another cloned model.
     const bus = makeBus();
@@ -46,6 +53,11 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
   return {
     // a car that has been stopped by somebody standing in its lane leans on the horn once
     takeHonks: () => honks.splice(0, honks.length),
+    // where every moving body is, for the debug hooks
+    list: () => cars.map((c) => ({
+      x: +c.body.position.x.toFixed(2), z: +c.body.position.z.toFixed(2),
+      scooter: !!(c.body.userData && c.body.userData.isScooter),
+    })),
     // nothing within pad metres of this z, in either lane: used before somebody steps off the kerb
     clearAt(z, pad = 11) {
       for (const c of cars) if (Math.abs(c.body.position.z - z) < pad) return false;
@@ -126,6 +138,11 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         }
         c.current = c.current === undefined ? target : c.current + (target - c.current) * Math.min(1, dt * 2.5);
         c.body.position.z += c.current * dt * c.dir;
+        if (c.weave) {
+          c.weaveT += dt;
+          c.body.position.x = c.lane + Math.sin(c.weaveT * 0.45) * 0.5;
+          c.body.rotation.y = (c.dir === -1 ? 0 : Math.PI) - Math.cos(c.weaveT * 0.45) * 0.12;
+        }
         // brake lights: a car pulling up for a light, a pedestrian or the gap ahead lights its rear
         // lenses brighter, which is the one thing that makes moving traffic read as traffic at night
         const braking = target < c.speed * 0.6 && c.current < c.speed * 0.92;

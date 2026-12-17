@@ -90,6 +90,87 @@ export function makeFleetCar(models, index, color, opts = {}) {
   return g;
 }
 
+// A delivery scooter, built from boxes like the bus: deck, front shield, seat, two wheels and a rider
+// leaning on the bars with a lit box on the back. Cheap, and it gives the lanes something smaller and
+// quicker than another car.
+export function makeScooter(color = 0x2f6f8a) {
+  const g = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.25 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.9 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xb07d55, roughness: 0.8 });
+  const cloth = new THREE.MeshStandardMaterial({ color: 0x2a3a4a, roughness: 0.9 });
+
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.15, 1.06), paint);
+  deck.position.set(0, 0.54, 0.05);
+  g.add(deck);
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.56, 0.15), paint);
+  shield.position.set(0, 0.78, -0.5);
+  shield.rotation.x = -0.18;
+  g.add(shield);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 0.5), dark);
+  seat.position.set(0, 0.7, 0.32);
+  g.add(seat);
+  const bars = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.06), dark);
+  bars.position.set(0, 0.98, -0.54);
+  g.add(bars);
+  // slim wheels with a bright hub so they read as wheels and not black discs
+  const hub = new THREE.MeshStandardMaterial({ color: 0x7c848c, roughness: 0.45, metalness: 0.5 });
+  const wGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.1, 14);
+  const hGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.12, 10);
+  for (const wz of [-0.52, 0.52]) {
+    const w = new THREE.Mesh(wGeo, dark);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(0, 0.21, wz);
+    g.add(w);
+    const h = new THREE.Mesh(hGeo, hub);
+    h.rotation.z = Math.PI / 2;
+    h.position.set(0, 0.21, wz);
+    g.add(h);
+  }
+  // a small headlight, kept dim so it never blooms on the dark road
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.04),
+    new THREE.MeshBasicMaterial({ color: 0xffe6b0, toneMapped: false }));
+  lamp.position.set(0, 0.9, -0.6);
+  g.add(lamp);
+  // the rider
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.27), cloth);
+  torso.position.set(0, 1.05, 0.1);
+  torso.rotation.x = 0.24;
+  g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), skin);
+  head.position.set(0, 1.42, 0.0);
+  g.add(head);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.148, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), dark);
+  helmet.position.set(0, 1.44, 0.0);
+  g.add(helmet);
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.095, 0.56), cloth);
+    arm.position.set(sx * 0.19, 1.08, -0.26);
+    arm.rotation.x = -0.5;
+    g.add(arm);
+    // thigh along the seat, shin down to the deck: two pieces so the rider reads as sitting
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.14, 0.42), dark);
+    thigh.position.set(sx * 0.13, 0.72, 0.02);
+    thigh.rotation.x = -0.05;
+    g.add(thigh);
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.13), dark);
+    shin.position.set(sx * 0.13, 0.5, 0.2);
+    shin.rotation.x = 0.3;
+    g.add(shin);
+  }
+  // the delivery box on the back, with its own little tail light
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.34, 0.34), new THREE.MeshStandardMaterial({ color: 0xc4a06a, roughness: 0.85 }));
+  box.position.set(0, 0.88, 0.62);
+  g.add(box);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: 0xff3b28, toneMapped: false }));
+  tail.position.set(0, 0.76, 0.86);
+  g.add(tail);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.isScooter = true;
+  g.userData.rearMat = tail.material;
+  return g;
+}
+
 // A city bus, built from boxes: a long low-poly body with a lit window band, a destination sign and
 // six wheels. Cheaper than a downloaded model and it keeps the same flat-shaded look as the street.
 export function makeBus(color = 0xb9b3a4) {

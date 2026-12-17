@@ -1386,6 +1386,7 @@ window.__crossers = () => crossers.map((c) => ({ state: c.state, x: +c.body.posi
 window.__shopper = () => (shopperActor.body ? { state: shopperActor.state, t: +shopperActor.t.toFixed(1),
   pos: [+shopperActor.body.position.x.toFixed(2), +shopperActor.body.position.z.toFixed(2)],
   bag: shopperActor.bag.visible, trips: shopperActor.trips } : null);
+window.__vehicles = () => traffic.list();
 window.__openSigns = () => ({ count: openSigns.length,
   swing: openSigns.length ? +openSigns[0].rotation.x.toFixed(3) : null });
 window.__arcade = () => ({ screens: arcadeScreens.length,
