@@ -25,6 +25,23 @@ const MODELS = [
 
 const CROSS_Z = [-44, 16, 44];
 
+// Body-level props: a carrier bag in one hand or a backpack on the back, so the crowd walking toward you
+// is not the same silhouette three times over. Picked by index, never by rng, so the draw sequence, and
+// with it every body, colour, lane and speed, stays exactly as it shipped.
+const BAG_GEO = new THREE.BoxGeometry(0.23, 0.27, 0.13);
+const BAG_MATS = [0xe8dfc6, 0xc9d3dc, 0xd8c0b0].map((c) => new THREE.MeshStandardMaterial({
+  color: c, roughness: 0.95, metalness: 0.0,
+}));
+// The backpack is a rounded capsule, not a box: a flat quad on the back reads as a hole in the body,
+// not as a bag. Dark grey rather than black, flattened front to back, with a pocket, a top flap and two
+// straps over the shoulders, so it reads as something hanging on the back from a few metres away.
+const PACK_GEO = new THREE.CapsuleGeometry(0.14, 0.16, 4, 10);
+const PACK_MAT = new THREE.MeshStandardMaterial({ color: 0x3d4550, roughness: 0.9, metalness: 0.03 });
+const POCKET_GEO = new THREE.BoxGeometry(0.16, 0.12, 0.055);
+const POCKET_MAT = new THREE.MeshStandardMaterial({ color: 0x4c5561, roughness: 0.92, metalness: 0.02 });
+const STRAP_GEO = new THREE.BoxGeometry(0.05, 0.17, 0.042);
+const STRAP_MAT = new THREE.MeshStandardMaterial({ color: 0x20262d, roughness: 0.92, metalness: 0.02 });
+
 const LANES = [
   { x: -9.0, dir: 1 },
   { x: -7.6, dir: -1 },
@@ -242,6 +259,39 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
         speed, dir: crossing ? crossDir : lane.dir, lane, crossing,
         baseX: group.position.x, side: 0,
       });
+      // the prop rides the group, not a hand bone: bone-attached props have failed to show on this
+      // render path before, a child of the root always shows. One in three people carries something.
+      const n = peds.length - 1;
+      if (n % 3 === 1) {
+        const bag = new THREE.Mesh(BAG_GEO, BAG_MATS[Math.floor(n / 3) % BAG_MATS.length]);
+        bag.name = 'propBag';
+        bag.position.set(0.3, 0.62, 0.06);
+        bag.castShadow = true;
+        group.add(bag);
+      } else if (n % 3 === 2) {
+        // a rig scaled by the body's own height, so the pack sits on the shoulders of a short ped and a
+        // tall one alike instead of floating at one fixed height
+        const rig = new THREE.Group();
+        rig.name = 'propPack';
+        rig.scale.setScalar(height);
+        group.add(rig);
+        const pack = new THREE.Mesh(PACK_GEO, PACK_MAT);
+        pack.position.set(0, 1.19, -0.36);
+        pack.scale.set(1, 1, 1);
+        pack.castShadow = true;
+        rig.add(pack);
+        const pocket = new THREE.Mesh(POCKET_GEO, POCKET_MAT);
+        pocket.position.set(0, 1.12, -0.49);
+        pocket.castShadow = true;
+        rig.add(pocket);
+        for (const sx of [-1, 1]) {
+          const strap = new THREE.Mesh(STRAP_GEO, STRAP_MAT);
+          strap.position.set(sx * 0.105, 1.4, -0.14);
+          strap.rotation.x = 0.5;
+          strap.castShadow = true;
+          rig.add(strap);
+        }
+      }
     }
     for (const fn of readyFns) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } }
   }
