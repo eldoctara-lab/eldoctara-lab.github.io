@@ -39,6 +39,12 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     cars.push({ body: scooter, dir: -1, lane: 4.0, speed: 11.5, len: 1.4, weave: true, weaveT: 0 });
     // one bus on the road as well, so the traffic is not only cars. Built from boxes, so it costs
     // less than another cloned model.
+    // a second scooter coming the other way, so the delivery traffic is not one rider alone in one lane
+    const scooter2 = makeScooter(0x8a3f2f);
+    scooter2.rotation.y = Math.PI;
+    scooter2.position.set(-4.0, 0, -150 + 0.5 * 300);
+    scene.add(scooter2);
+    cars.push({ body: scooter2, dir: 1, lane: -4.0, speed: 10.5, len: 1.4, weave: true, weaveT: 1.7 });
     const bus = makeBus();
     bus.rotation.y = 0;
     bus.position.set(3.2, 0, -150 + 0.62 * 300);
