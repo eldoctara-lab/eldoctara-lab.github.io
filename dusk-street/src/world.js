@@ -1034,6 +1034,53 @@ export function buildWorld(scene, { mobile = false } = {}) {
     lidMesh.castShadow = true;
     root.add(lidMesh);
   }
+  // ---------------- a vending machine against the wall ----------------
+  // The pavement had things at knee height and things over the doors, and nothing at chest height that a
+  // person would walk up to and use. A drinks machine stands against the wall past the deli, its front a
+  // lit grid of cans: the one bright vertical thing on that stretch of pavement at night. Fixed spot, no
+  // rng draws, one mesh plus a lit face.
+  {
+    const VX = -11.28;          // against the wall, front facing the street
+    const VZ = -22.6;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x7d1b22, roughness: 0.55, metalness: 0.25 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.86, 1.02), bodyMat);
+    body.position.set(VX, 0.93, VZ);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    root.add(body);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.09, 1.06),
+      new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.8, metalness: 0.2 }));
+    plinth.position.set(VX, 0.045, VZ);
+    root.add(plinth);
+    // the lit face: a drawn grid of cans under a glowing header, unlit so it reads at night
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 160;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0d1014'; g.fillRect(0, 0, 128, 160);
+    g.fillStyle = '#e8f4ff'; g.fillRect(0, 0, 128, 22);
+    g.fillStyle = '#0d1014';
+    for (let i = 0; i < 4; i++) g.fillRect(8 + i * 30, 7, 22, 8);
+    const cans = ['#e8552f', '#3fa9e0', '#f2c53d', '#7ed07a', '#d9d9d9', '#b46bd6'];
+    for (let r = 0; r < 3; r++) {
+      for (let k = 0; k < 3; k++) {
+        g.fillStyle = cans[(r * 3 + k) % cans.length];
+        g.fillRect(10 + k * 39, 32 + r * 34, 28, 26);
+        g.fillStyle = 'rgba(255,255,255,0.35)';
+        g.fillRect(10 + k * 39, 32 + r * 34, 28, 5);
+      }
+    }
+    g.fillStyle = '#1b1f26'; g.fillRect(0, 138, 128, 22);
+    g.fillStyle = '#6fd0ff'; g.fillRect(96, 142, 22, 14);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.36),
+      new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    face.position.set(VX + 0.395, 1.12, VZ);
+    face.rotation.y = Math.PI / 2;
+    root.add(face);
+    colliders.push({ minX: VX - 0.42, maxX: VX + 0.45, minZ: VZ - 0.55, maxZ: VZ + 0.55 });
+  }
+
   // a warm little light under the canopy so the cart is a bright spot on the pavement
   const cartLamp = new THREE.PointLight(0xffc07a, 9, 8, 2);
   cartLamp.position.set(CART.x - 0.4, 2.3, CART.z);
