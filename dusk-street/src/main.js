@@ -247,6 +247,17 @@ peds.onReady(() => {
     scene.add(looker);
   }
 
+  // the street food vendor, behind his cart: world.js already builds the cart and its umbrella at
+  // (10.55, 8.0), but nobody was standing at it. He faces the cart, back to the road, where a vendor
+  // would stand.
+  const vendor = peds.stand(krng);
+  if (vendor) {
+    vendor.position.set(9.45, 0, 8.0);
+    vendor.rotation.y = Math.PI / 2;
+    scene.add(vendor);
+    peds.waitAt(vendor);
+  }
+
   // people standing in pairs facing each other, talking: two bodies turned toward each other read as a
   // conversation, which is what a pavement has and a row of walkers does not. Placed after every other
   // body so the generator's draws above stay exactly where they were.
