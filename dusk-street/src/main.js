@@ -247,35 +247,77 @@ peds.onReady(() => {
     scene.add(looker);
   }
 
-  // a busker on the east pavement with an open case in front of him: the street had people walking and
-  // people waiting, but nobody doing anything. Fixed spot, no rng() calls of its own beyond the body.
+  // a busker on the east pavement: the street had people walking and people waiting, but nobody doing
+  // anything. The guitar is built from a few boxes so the silhouette has a waist, an angled neck and a
+  // headstock - a single rectangle read as a plank from six metres. His arm is lifted onto the neck with
+  // a bone rotation, because a guitar floating in front of a body with both arms down reads as pasted on.
   const busker = peds.stand(krng);
   if (busker) {
     busker.position.set(9.55, 0, -4.0);
     busker.rotation.y = -Math.PI / 2;
     scene.add(busker);
     peds.waitAt(busker);
-    // the guitar rides the body group rather than a hand bone: bone-attached props do not show on these
-    // rigs, and a body-level prop at chest height reads the same from the pavement
+
+    const bone = (re) => { let found = null; busker.traverse((o) => { if (!found && o.isBone && re.test(o.name || '')) found = o; }); return found; };
+    const upper = bone(/upperarm.*r$/i) || bone(/upperarm/i);
+    const lower = bone(/lowerarm.*r$/i) || bone(/lowerarm/i);
+    const hand = bone(/fist.*r$/i) || bone(/fist/i);
+    const qU = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.95);
+    const qL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -1.15);
+    if (upper) upper.quaternion.multiply(qU);
+    if (lower) lower.quaternion.multiply(qL);
+    // the mixer rewrites these bones every frame, so the pose is re-applied after peds.update() below
+    buskerArm = { upper, lower, qU, qL };
+    busker.updateMatrixWorld(true);
+
     const guitar = new THREE.Group();
-    const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.54, 0.12), new THREE.MeshStandardMaterial({ color: 0xd09a52, roughness: 0.55, emissive: 0x6a4218, emissiveIntensity: 0.45 }));
-    guitar.add(gBody);
-    const gNeck = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.58, 0.07), new THREE.MeshStandardMaterial({ color: 0x6a4a28, roughness: 0.7, emissive: 0x33200e, emissiveIntensity: 0.4 }));
-    gNeck.position.set(0, 0.5, 0.02);
-    guitar.add(gNeck);
-    guitar.position.set(0.18, 1.1, 0.32);
-    guitar.rotation.set(0.3, 0, -0.25);
+    const woodMatG = new THREE.MeshStandardMaterial({ color: 0xe0a860, roughness: 0.45, emissive: 0x8a5a20, emissiveIntensity: 1.0 });
+    const darkWood = new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.7, emissive: 0x241408, emissiveIntensity: 0.5 });
+    // lower bout, waist and upper bout: three boxes, so the outline is an hourglass and not a plank
+    const low = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.13), woodMatG);
+    low.position.y = -0.12;
+    const waist = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.12), woodMatG);
+    waist.position.y = 0.1;
+    const up = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.12), woodMatG);
+    up.position.y = 0.27;
+    guitar.add(low, waist, up);
+    // the neck leans away from the body, with a headstock and three pegs at the end
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.06), darkWood);
+    neck.position.set(0.12, 0.64, 0.005);
+    neck.rotation.z = -0.32;
+    guitar.add(neck);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.13, 0.04), darkWood);
+    head.position.set(0.22, 0.93, 0.005);
+    head.rotation.z = -0.32;
+    guitar.add(head);
+    for (let i = 0; i < 3; i++) {
+      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6), new THREE.MeshStandardMaterial({ color: 0xcfd6dd, roughness: 0.3, metalness: 0.8 }));
+      peg.rotation.x = Math.PI / 2;
+      peg.position.set(0.19 + i * 0.03, 0.9 + i * 0.03, 0.005);
+      guitar.add(peg);
+    }
+    // where the hand ended up after the arm rotation decides where the neck goes
+    const handPos = new THREE.Vector3();
+    if (hand) hand.getWorldPosition(handPos); else handPos.set(0, 1.05, 0.3);
+    const local = busker.worldToLocal(handPos.clone());
+    guitar.position.set(local.x - 0.12, local.y - 0.4, local.z - 0.06);
+    guitar.rotation.set(0.15, 0, 0.18);
     busker.add(guitar);
-    // an open case on the ground with a few coins in it
-    const caseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.72), new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.85 }));
-    caseMesh.position.set(0.55, 0.06, 0.1);
+
+    // the case on the ground, bigger and with coins that catch the light
+    const caseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.92), new THREE.MeshStandardMaterial({ color: 0x33363e, roughness: 0.8 }));
+    caseMesh.position.set(0.62, 0.07, 0.05);
     busker.add(caseMesh);
-    const coinMat = new THREE.MeshStandardMaterial({ color: 0xd8b24a, roughness: 0.35, metalness: 0.7, emissive: 0x5a4412, emissiveIntensity: 0.6 });
-    for (let i = 0; i < 4; i++) {
-      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.008, 8), coinMat);
-      coin.position.set(0.45 + (i % 2) * 0.14, 0.11, -0.12 + i * 0.13);
+    const caseLining = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.02, 0.8), new THREE.MeshStandardMaterial({ color: 0x7a1f1f, roughness: 0.9 }));
+    caseLining.position.set(0.62, 0.135, 0.05);
+    busker.add(caseLining);
+    const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd97a, roughness: 0.25, metalness: 0.8, emissive: 0xffb347, emissiveIntensity: 0.8 });
+    for (let i = 0; i < 5; i++) {
+      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.01, 8), coinMat);
+      coin.position.set(0.5 + (i % 3) * 0.1, 0.15, -0.2 + i * 0.12);
       busker.add(coin);
     }
+    window.__buskerHand = { hand: handPos.toArray().map((v) => +v.toFixed(2)), local: local.toArray().map((v) => +v.toFixed(2)) };
   }
 
   // the street food vendor, behind his cart: world.js already builds the cart and its umbrella at
@@ -964,6 +1006,7 @@ function resetSim() {
 // then goes back to facing the door. The arm is driven on top of the idle clip: peds.update() runs the
 // mixers first, this runs after it and adds the wave to whatever pose the clip wrote this frame.
 const keepers = [];
+let buskerArm = null;
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function registerKeeper(shop, body, opts = {}) {
@@ -1005,6 +1048,11 @@ function registerKeeper(shop, body, opts = {}) {
 const _kq = new THREE.Quaternion();
 function updateKeepers(dt) {
   const step = Math.max(0, Math.min(dt, 0.1));
+  // the busker's arm, on top of his idle clip, so the hand stays on the guitar neck
+  if (buskerArm) {
+    if (buskerArm.upper) buskerArm.upper.quaternion.multiply(buskerArm.qU);
+    if (buskerArm.lower) buskerArm.lower.quaternion.multiply(buskerArm.qL);
+  }
   for (const k of keepers) {
     const s = k.shop.inside;
     const px = player.pos.x;
