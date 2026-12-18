@@ -1034,6 +1034,71 @@ export function buildWorld(scene, { mobile = false } = {}) {
     lidMesh.castShadow = true;
     root.add(lidMesh);
   }
+  // ---------------- roadworks at the kerb ----------------
+  // The road was only ever traffic: nothing on it said anybody had ever worked on it. Three cones, a
+  // striped barrier board and an amber lamp that flashes slowly stand against the kerb at x 5.9, z 34-37,
+  // outside every driving lane (the outermost is the scooter's at 4.5). Fixed spots, no rng draws, one
+  // collider, and the flash is emissive only so it costs no light.
+  let rwAmberMat = null;
+  let rwAmberT = 0;
+  const ROADWORKS = { x: 5.9, z: 35.4 };
+  {
+    const coneParts = [], bandParts = [], baseParts = [];
+    const coneSpots = [[5.95, 33.6], [5.55, 34.9], [6.05, 36.2]];
+    for (const [cx, cz] of coneSpots) {
+      coneParts.push({
+        geo: new THREE.ConeGeometry(0.15, 0.5, 8),
+        matrix: new THREE.Matrix4().makeTranslation(cx, 0.31, cz),
+      });
+      bandParts.push({
+        geo: new THREE.CylinderGeometry(0.095, 0.115, 0.09, 8),
+        matrix: new THREE.Matrix4().makeTranslation(cx, 0.34, cz),
+      });
+      baseParts.push({
+        geo: new THREE.BoxGeometry(0.34, 0.06, 0.34),
+        matrix: new THREE.Matrix4().makeTranslation(cx, 0.03, cz),
+      });
+    }
+    // the barrier board on two legs, red and white, facing the traffic
+    for (let i = 0; i < 6; i++) {
+      const seg = new THREE.BoxGeometry(0.2, 0.26, 0.05);
+      const m = new THREE.Matrix4().makeTranslation(5.9 - 0.5 + 0.2 * i, 0.62, 37.1);
+      (i % 2 ? bandParts : coneParts).push({ geo: seg, matrix: m });
+    }
+    for (const lx of [-0.42, 0.42]) {
+      baseParts.push({
+        geo: new THREE.BoxGeometry(0.05, 0.62, 0.05),
+        matrix: new THREE.Matrix4().makeTranslation(5.9 + lx, 0.31, 37.1),
+      });
+    }
+    const coneMesh = new THREE.Mesh(mergeGeoms(coneParts), new THREE.MeshStandardMaterial({
+      color: 0xd9541f, roughness: 0.72, metalness: 0.0, emissive: 0x521a06, emissiveIntensity: 0.85,
+    }));
+    coneMesh.castShadow = true;
+    root.add(coneMesh);
+    const bandMesh = new THREE.Mesh(mergeGeoms(bandParts), new THREE.MeshStandardMaterial({
+      color: 0xe8e6df, roughness: 0.6, metalness: 0.0, emissive: 0x3a3934, emissiveIntensity: 0.7,
+    }));
+    bandMesh.castShadow = true;
+    root.add(bandMesh);
+    const baseMesh = new THREE.Mesh(mergeGeoms(baseParts), new THREE.MeshStandardMaterial({
+      color: 0x1d1f22, roughness: 0.85, metalness: 0.1,
+    }));
+    baseMesh.castShadow = true;
+    root.add(baseMesh);
+    // the lamp: a short post with a dome on top that flashes
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.72, 6), baseMesh.material);
+    post.position.set(5.9, 0.36, 35.6);
+    root.add(post);
+    rwAmberMat = new THREE.MeshStandardMaterial({
+      color: 0xffa41e, emissive: 0xff8a00, emissiveIntensity: 0.4, roughness: 0.4,
+    });
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), rwAmberMat);
+    lamp.position.set(5.9, 0.78, 35.6);
+    root.add(lamp);
+    colliders.push({ minX: 5.3, maxX: 6.4, minZ: 33.3, maxZ: 37.3 });
+  }
+
   // ---------------- a cat by the bins ----------------
   // The pavement had props on it but nothing alive that was not a person. A grey cat sits on the flags by
   // the bin outside the bus stop, facing the road, its tail swinging slowly. Fixed spot, no rng draws, no
@@ -1535,6 +1600,12 @@ export function buildWorld(scene, { mobile = false } = {}) {
       const op = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 0.3;
       for (const q of v.quads) q.material.opacity = op;
     }
+    // the roadworks lamp: a slow amber flash, the way a barrier lamp sits and blinks all night
+    if (rwAmberMat) {
+      rwAmberT = (rwAmberT + dt) % 2.4;
+      const k = rwAmberT < 0.55 ? Math.sin((rwAmberT / 0.55) * Math.PI) : 0;
+      rwAmberMat.emissiveIntensity = 0.18 + 2.4 * k * k;
+    }
     // the cat's tail swings slow enough that it reads as a cat rather than a metronome
     if (catTail) {
       catT += dt;
@@ -1564,6 +1635,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
     root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv,
     signal: () => signal.state, signalZ: -44, cart: CART,
     cat: () => ({ x: CAT.x, z: CAT.z, yaw: CAT.yaw, tail: catTail ? +catTail.rotation.y.toFixed(3) : null }),
+    roadworks: () => ({ x: ROADWORKS.x, z: ROADWORKS.z, flash: rwAmberMat ? +rwAmberMat.emissiveIntensity.toFixed(2) : null }),
     flicker: () => ({ z: flickerSign ? flickerSign.z : null, side: flickerSign ? flickerSign.side : null, v: +flickerValue(flickerT).toFixed(2) }),
     flickerSet: (t) => { flickerT = t; },
   };
