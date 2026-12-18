@@ -270,6 +270,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
   // ---------------- buildings ----------------
   const awningParts = [[], [], []];
   const acParts = [];
+  const escapeParts = [];
   // display windows for the shops you cannot walk into, merged into a handful of meshes at the end
   const winParts = { dark: [], frame: [], goodsA: [], goodsB: [], lit: [], glass: [] };
   const AW_COLORS = [0xb23a3a, 0x2f6f5e, 0x8a5a1e];
@@ -403,6 +404,29 @@ export function buildWorld(scene, { mobile = false } = {}) {
             matrix: new THREE.Matrix4().makeTranslation(faceX - side * 0.3, ac.y, ac.z),
           });
         }
+        // Fire escape: an iron landing on each of two floors with a railing, and a run of steps between
+        // them. It fills the empty wall above the shopfronts and makes the block read as a city street
+        // rather than a flat wall of windows. Placement comes from the building's own index and width,
+        // never from rng, so the street layout is untouched.
+        if (bi % 2 === 0 && Math.abs(zc) < 62 && h > 16) {
+          const escX = faceX - side * 0.62;
+          const escZ = zc + (bi % 4 === 0 ? -w * 0.18 : w * 0.16);
+          for (let lv = 0; lv < 2; lv++) {
+            const ly = 5.6 + lv * 3.4;
+            escapeParts.push({ geo: new THREE.BoxGeometry(1.35, 0.09, 3.4), matrix: new THREE.Matrix4().makeTranslation(escX, ly, escZ) });
+            for (const s2 of [-1, 1]) {
+              escapeParts.push({ geo: new THREE.BoxGeometry(0.08, 0.98, 0.08), matrix: new THREE.Matrix4().makeTranslation(escX - side * 0.6, ly + 0.5, escZ + s2 * 1.62) });
+            }
+            escapeParts.push({ geo: new THREE.BoxGeometry(0.08, 0.08, 3.4), matrix: new THREE.Matrix4().makeTranslation(escX - side * 0.6, ly + 0.99, escZ) });
+            escapeParts.push({ geo: new THREE.BoxGeometry(0.06, 0.06, 3.4), matrix: new THREE.Matrix4().makeTranslation(escX - side * 0.6, ly + 0.54, escZ) });
+            if (lv === 0) {
+              for (let s3 = 0; s3 < 7; s3++) {
+                escapeParts.push({ geo: new THREE.BoxGeometry(0.85, 0.05, 0.42), matrix: new THREE.Matrix4().makeTranslation(escX, ly + 0.42 + s3 * 0.44, escZ + 1.3 - s3 * 0.4) });
+              }
+            }
+          }
+        }
+
         // A display window: a dark recess with goods on a lit shelf, framed and glazed, so the ground
         // floor reads as a shop with things in it instead of a flat glowing panel. Geometry comes from
         // the building's own width and index, never from rng, so the street layout is untouched.
@@ -478,6 +502,11 @@ export function buildWorld(scene, { mobile = false } = {}) {
     }));
     ac.castShadow = true;
     buildingGroup.add(ac);
+  }
+  if (escapeParts.length) {
+    const esc = new THREE.Mesh(mergeGeoms(escapeParts), new THREE.MeshStandardMaterial({ color: 0xa9b0b8, roughness: 0.55, metalness: 0.15, emissive: 0x2b3138, emissiveIntensity: 1.1 }));
+    esc.castShadow = true;
+    buildingGroup.add(esc);
   }
   // the display windows: one mesh per material, so six shopfronts cost six draw calls, not sixty
   if (winParts.dark.length) {
