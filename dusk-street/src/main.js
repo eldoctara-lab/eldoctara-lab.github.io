@@ -1613,6 +1613,8 @@ window.__sitters = () => peds.seated();
 window.__headYaw = (i = 0) => peds.headYaw(i);
 window.__aside = (i = 0) => peds.aside(i);
 window.__signal = () => ({ state: world.signal(), z: world.signalZ });
+window.__flicker = () => world.flicker();
+window.__flickerSet = (t) => world.flickerSet(t);
 window.__bus = () => traffic.bus();
 window.__busStop = () => {
   const b = traffic.bus();

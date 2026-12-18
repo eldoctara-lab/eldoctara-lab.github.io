@@ -304,6 +304,8 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const escapeParts = [];
   // display windows for the shops you cannot walk into, merged into a handful of meshes at the end
   const winParts = { dark: [], frame: [], goodsA: [], goodsB: [], goodsC: [], goodsD: [], lit: [], glass: [] };
+  // one of these signs is going to fail like a tired neon tube, so they are kept by z
+  const signMeshes = [];
   const AW_COLORS = [0xb23a3a, 0x2f6f5e, 0x8a5a1e];
   const variants = PALETTES.map((p, i) => makeFacade(900 + i * 37, p));
   const buildingGroup = new THREE.Group();
@@ -418,6 +420,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
         sign.name = 'shopSign';
         sign.rotation.y = -side * Math.PI / 2;
         buildingGroup.add(sign);
+        signMeshes.push({ mesh: sign, z: zc, side });
         const awW = Math.min(w - 2.2, 7.5);
         if (awW > 1.6) {
           awningParts[bi % 3].push({
@@ -1027,6 +1030,35 @@ export function buildWorld(scene, { mobile = false } = {}) {
     steam.push({ sp: quad, phase: i / 5, off: (i - 2) * 0.16 });
   }
 
+  // ---------------- a sign with a dying tube ----------------
+  // Every sign on the street burned steady, which made the row read as a texture instead of electrics.
+  // One fixed sign - the one nearest z 30, picked by index arithmetic, no rng - stutters on a 9 s
+  // cycle. A tube on its way out does not dim politely: it blacks out in three short stabs, comes
+  // back, then drops out for half a second. The material colour is scaled, so the whole board goes.
+  let flickerSign = null;
+  {
+    let best = Infinity;
+    for (const sm of signMeshes) {
+      const d = Math.abs(sm.z - 30);
+      if (d < best) { best = d; flickerSign = sm; }
+    }
+  }
+  let flickerT = 0;
+  const flickerValue = (t) => {
+    const c = t % 9;
+    if (c < 5.4) return 1;
+    if (c < 5.55) return 0.04;
+    if (c < 5.67) return 1;
+    if (c < 5.82) return 0.04;
+    if (c < 5.94) return 1;
+    if (c < 6.09) return 0.04;
+    if (c < 6.21) return 0.85;
+    if (c < 6.7) return 0.03;
+    if (c < 6.82) return 0.5;
+    if (c < 6.95) return 0.03;
+    return 1;
+  };
+
   // ---------------- runtime ----------------
   // The junction light actually cycles: cars get the green, then the red, and the people crossing at
   // that corner walk on the red. Fixed timings, no rng, so the layout sequence is untouched.
@@ -1071,6 +1103,9 @@ export function buildWorld(scene, { mobile = false } = {}) {
   function update(dt, focus) {
     sanitizeLights();
     updateSignal(dt);
+    // the failing sign: three stabs and a dropout every nine seconds
+    flickerT += dt;
+    if (flickerSign) flickerSign.mesh.material.color.setScalar(flickerValue(flickerT));
     // the cart's steam: each billboard rises, swells and fades on its own phase
     for (const s of steam) {
       s.phase = (s.phase + dt * 0.3) % 1;
@@ -1104,6 +1139,8 @@ export function buildWorld(scene, { mobile = false } = {}) {
   return {
     root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv,
     signal: () => signal.state, signalZ: -44, cart: CART,
+    flicker: () => ({ z: flickerSign ? flickerSign.z : null, side: flickerSign ? flickerSign.side : null, v: +flickerValue(flickerT).toFixed(2) }),
+    flickerSet: (t) => { flickerT = t; },
   };
 }
 
