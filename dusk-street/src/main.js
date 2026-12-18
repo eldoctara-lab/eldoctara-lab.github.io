@@ -880,6 +880,10 @@ function simulate(dt, c) {
   // the busker is a fixed spot on the pavement, so his guitar comes up as you walk toward the corner
   const buskerProx = clamp(1 - Math.hypot(focus.x - BUSKER_POS.x, focus.z - BUSKER_POS.z) / 22, 0, 1);
   buskerLevel = buskerProx;
+  // the zebra crossing beeps while the light holds the cars and the player is near it
+  const crossProx = world.signal() === 'red'
+    ? clamp(1 - Math.hypot(focus.x - 0, focus.z - world.signalZ) / 16, 0, 1)
+    : 0;
   // which shop the player is in, or standing right outside: each room has its own sound
   let shopKind = '';
   let shopNear = 0;
@@ -902,6 +906,7 @@ function simulate(dt, c) {
     nearPed: pedProx,
     nearScooter: scootProx,
     nearBusker: buskerProx,
+    nearCrossing: crossProx,
     shopKind,
     shopNear,
   });
@@ -1493,6 +1498,7 @@ window.__mix = () => (sound.ready ? {
   crowd: +sound.crowd.gain.gain.value.toFixed(3),
   scooter: +(sound.scooter ? sound.scooter.whine.gain.value : 0).toFixed(3),
   busker: +(sound.busker ? sound.busker.gain.gain.value : 0).toFixed(3),
+  ticker: +(sound.ticker ? sound.ticker.gain.gain.value : 0).toFixed(3),
   arcade: +(sound.shop ? sound.shop.arcade.gain.value : 0).toFixed(3),
   fridge: +(sound.shop ? sound.shop.fridge.gain.value : 0).toFixed(3),
   radio: +(sound.shop ? sound.shop.radio.gain.value : 0).toFixed(3),
@@ -1504,6 +1510,7 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
   const STATES = {
     idle: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0 },
     scooter: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 1 },
+    crossing: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0, nearCrossing: 1 },
     busker: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0, nearBusker: 1 },
     still: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },
     walk: { mode: 'foot', speed: 3.2, throttle: 0, brake: 0, handbrake: false, walking: true, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },

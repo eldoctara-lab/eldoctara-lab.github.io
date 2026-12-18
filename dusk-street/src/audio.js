@@ -198,6 +198,35 @@ export class Sound {
         shifts: [1, 1.1225, 1.2599, 1.1225],
       };
 
+      // the pedestrian crossing ticker: the beeper at the zebra that tells you the cars are held.
+      // A 2100 Hz square through a bandpass, chopped by a 1.6 Hz square LFO so it ticks instead of
+      // humming, and silent unless the player is near the crossing while the light is red.
+      const tickOsc = ctx.createOscillator();
+      tickOsc.type = 'square';
+      tickOsc.frequency.value = 2100;
+      const tickFilter = ctx.createBiquadFilter();
+      tickFilter.type = 'bandpass';
+      tickFilter.frequency.value = 2100;
+      tickFilter.Q.value = 3;
+      const tickGate = ctx.createGain();
+      tickGate.gain.value = 0.5;
+      const tickLfo = ctx.createOscillator();
+      tickLfo.type = 'square';
+      tickLfo.frequency.value = 1.6;
+      const tickDepth = ctx.createGain();
+      tickDepth.gain.value = 0.5;
+      tickLfo.connect(tickDepth);
+      tickDepth.connect(tickGate.gain);
+      const tickGain = ctx.createGain();
+      tickGain.gain.value = 0;
+      tickOsc.connect(tickFilter);
+      tickFilter.connect(tickGate);
+      tickGate.connect(tickGain);
+      tickGain.connect(master);
+      tickOsc.start();
+      tickLfo.start();
+      this.ticker = { gain: tickGain };
+
       // Inside a shop the street drops away and the room takes over: the arcade blips, the deli fridge
       // hums, the barber has a radio on. One layer each, all silent unless the player is in that shop.
       const arcadeOsc = ctx.createOscillator();
@@ -319,7 +348,7 @@ export class Sound {
     o.stop(t + decay + 0.05); o2.stop(t + decay + 0.05);
   }
 
-  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, shopKind = '', shopNear = 0 }) {
+  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, nearCrossing = 0, shopKind = '', shopNear = 0 }) {
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -353,6 +382,10 @@ export class Sound {
       this.busker.gain.gain.setTargetAtTime(nb, now, 0.25);
       if (nb > 0.02) this.strum(now);
       else this.busker.next = 0;
+    }
+    if (this.ticker) {
+      const nc = nearCrossing < 0 ? 0 : nearCrossing > 1 ? 1 : nearCrossing;
+      this.ticker.gain.gain.setTargetAtTime(nc * 0.022, now, 0.2);
     }
     if (this.shop) {
       const on = shopKind ? (shopNear < 0 ? 0 : shopNear > 1 ? 1 : shopNear) : 0;
