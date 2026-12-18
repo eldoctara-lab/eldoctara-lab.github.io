@@ -846,13 +846,64 @@ export function buildWorld(scene, { mobile = false } = {}) {
     strip.position.set(stopX - 0.42, 2.3, stopZ);
     root.add(strip);
 
-    // the lit ad panel on the building side: the one thing that makes the shelter read at night
+    // the lit ad panel on the building side: the one thing that makes the shelter read at night.
+    // It used to be a bare pale box, which read as a blank white slab from any distance. It is now a
+    // dark frame carrying a poster: a drawn canvas with a warm sky, a bottle and lettering, lit from
+    // inside so it still glows at dusk.
     const ad = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 1.35, 1.05),
-      new THREE.MeshStandardMaterial({ color: 0xcfc6b4, emissive: 0xffd9a0, emissiveIntensity: 0.62, roughness: 0.6 }),
+      new THREE.BoxGeometry(0.08, 1.42, 1.12),
+      new THREE.MeshStandardMaterial({ color: 0x2a2f36, emissive: 0x4a3a22, emissiveIntensity: 0.5, roughness: 0.65, metalness: 0.2 }),
     );
     ad.position.set(stopX + 0.9, 1.45, stopZ + 2.15);
     root.add(ad);
+    {
+      const pc = document.createElement('canvas');
+      pc.width = 192;
+      pc.height = 256;
+      const px = pc.getContext('2d');
+      // sky
+      const sky = px.createLinearGradient(0, 0, 0, 256);
+      sky.addColorStop(0, '#1b2b3a');
+      sky.addColorStop(0.55, '#c4623a');
+      sky.addColorStop(1, '#f0b06a');
+      px.fillStyle = sky;
+      px.fillRect(0, 0, 192, 256);
+      // sun disc
+      px.fillStyle = '#ffd9a0';
+      px.beginPath();
+      px.arc(140, 96, 34, 0, Math.PI * 2);
+      px.fill();
+      // a bottle silhouette on the left
+      px.fillStyle = '#12202a';
+      px.fillRect(40, 118, 34, 96);
+      px.fillRect(48, 92, 18, 28);
+      px.fillRect(52, 78, 10, 16);
+      px.fillStyle = '#7cf0a8';
+      px.fillRect(44, 150, 26, 40);
+      // lettering bars
+      px.fillStyle = '#f4efe4';
+      px.fillRect(96, 168, 74, 12);
+      px.fillRect(96, 188, 52, 8);
+      px.fillStyle = '#ffcf8a';
+      px.fillRect(96, 204, 34, 8);
+      // frame line
+      px.strokeStyle = '#0b0d12';
+      px.lineWidth = 8;
+      px.strokeRect(4, 4, 184, 248);
+      const posterTex = new THREE.CanvasTexture(pc);
+      posterTex.anisotropy = 4;
+      const poster = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.96, 1.26),
+        new THREE.MeshStandardMaterial({
+          map: posterTex, emissive: 0xffffff, emissiveMap: posterTex, emissiveIntensity: 0.62,
+          roughness: 0.72, metalness: 0.0,
+        }),
+      );
+      // the shelter sits on the east pavement, so the street is the -x side of the panel
+      poster.position.set(stopX + 0.9 - 0.045, 1.45, stopZ + 2.15);
+      poster.rotation.y = -Math.PI / 2;
+      root.add(poster);
+    }
 
     // a faint glass back panel and a warm roof edge: at night the posts and the dark roof alone do
     // not read as a shelter from the pavement, these two give it a shape without a real light
