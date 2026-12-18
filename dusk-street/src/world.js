@@ -53,6 +53,22 @@ export function buildWorld(scene, { mobile = false } = {}) {
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
+  // a moon over the end of the street, with a soft halo: the sky was a clean gradient and the wide
+  // shots had nothing to look at above the buildings. Fixed position, no rng.
+  const moon = new THREE.Mesh(
+    new THREE.SphereGeometry(13, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0xf4ecd8, toneMapped: false, fog: false }),
+  );
+  moon.position.set(-150, 132, -430);
+  moon.frustumCulled = false;
+  root.add(moon);
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(30, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0xf4e6c8, transparent: true, opacity: 0.1, toneMapped: false, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  halo.position.copy(moon.position);
+  halo.frustumCulled = false;
+  root.add(halo);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 20), skyMat);
   sky.frustumCulled = false;
   root.add(sky);
