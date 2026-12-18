@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>مش موجود — New Mode</title><meta name="description" content="الصفحة مش موجودة.">
+<title>الصفحة مش موجودة — New Mode</title><meta name="description" content="الصفحة اللي بتدور عليها مش موجودة.">
+<meta name="keywords" content="صفحة مش موجودة, 404">
 <meta name="theme-color" content="#0b0a12">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/newmode/style.css">
 </head><body>
 <header><div class="wrap hd">
-  <a class="logo" href="/"><span class="mark">NM</span> New <b>Mode</b></a>
-  <input id="q" type="search" placeholder="دوّر على لعبة…" aria-label="بحث" autocomplete="off">
+  <a class="logo" href="/newmode/"><span class="mark">NM</span> New <b>Mode</b></a>
+  <form class="sform" action="/newmode/search.html" method="get"><input id="q" name="q" type="search" placeholder="دوّر على لعبة…" aria-label="بحث" autocomplete="off"></form>
 </div></header>
-<main class="wrap page"><h1>الصفحة مش موجودة</h1><p class="muted">ارجع للرئيسية.</p><a class="btn" href="/">الرئيسية</a></main>
-<footer><div class="wrap">New Mode — ألعاب مجانية تتلعب في المتصفح، وألعاب أندرويد للتحميل. كل لعبة ليها صفحة ومصدر رسمي.</div></footer>
-<nav class="tabbar"><a class="" href="/"><i>◆</i><b>الرئيسية</b></a><a class="" href="/#cats"><i>▤</i><b>الأقسام</b></a><a href="/#search"><i>⌕</i><b>بحث</b></a><a href="/#latest"><i>↓</i><b>الجديد</b></a></nav>
-<script src="/app.js"></script>
+<main class="wrap page"><div class="head"><div><h1>الصفحة مش موجودة</h1><p class="sub">يمكن اللينك قديم أو اللعبة اتشالت.</p></div></div><div class="actions"><a class="btn" href="/newmode/">رجوع للرئيسية</a><a class="btn ghost" href="/newmode/search.html">دوّر على لعبة</a></div><div class="ad"><script>
+  atOptions = {'key' : 'f76d17e9f5fc99bc30f2f26e45ca286f', 'format' : 'iframe', 'height' : 250, 'width' : 300, 'params' : {}};
+</script>
+<script data-cfasync="false" src="https://bauval.org/22/f76d17e9f5fc99bc30f2f26e45ca286f"></script></div></main><footer><div class="wrap">New Mode — ألعاب وبرامج مجانية للتحميل. كل حاجة ليها صفحة بتفاصيلها.</div></footer>
+<nav class="tabbar"><a href="/newmode/"><i>◆</i><b>الرئيسية</b></a><a href="/newmode/cats.html"><i>▤</i><b>الأقسام</b></a><a href="/newmode/search.html"><i>⌕</i><b>بحث</b></a><a href="/newmode/new.html"><i>↓</i><b>الجديد</b></a></nav>
+<script src="/newmode/app.js"></script>
 </body></html>
