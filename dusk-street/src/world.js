@@ -409,19 +409,26 @@ export function buildWorld(scene, { mobile = false } = {}) {
         // rather than a flat wall of windows. Placement comes from the building's own index and width,
         // never from rng, so the street layout is untouched.
         if (bi % 2 === 0 && Math.abs(zc) < 62 && h > 16) {
-          const escX = faceX - side * 0.62;
+          const escX = faceX - side * 0.5;
           const escZ = zc + (bi % 4 === 0 ? -w * 0.18 : w * 0.16);
           for (let lv = 0; lv < 2; lv++) {
             const ly = 5.6 + lv * 3.4;
-            escapeParts.push({ geo: new THREE.BoxGeometry(1.35, 0.09, 3.4), matrix: new THREE.Matrix4().makeTranslation(escX, ly, escZ) });
+            escapeParts.push({ geo: new THREE.BoxGeometry(1.05, 0.09, 3.4), matrix: new THREE.Matrix4().makeTranslation(escX, ly, escZ) });
             for (const s2 of [-1, 1]) {
-              escapeParts.push({ geo: new THREE.BoxGeometry(0.08, 0.98, 0.08), matrix: new THREE.Matrix4().makeTranslation(escX - side * 0.6, ly + 0.5, escZ + s2 * 1.62) });
+              escapeParts.push({ geo: new THREE.BoxGeometry(0.08, 0.98, 0.08), matrix: new THREE.Matrix4().makeTranslation(escX - side * 0.47, ly + 0.5, escZ + s2 * 1.62) });
             }
-            escapeParts.push({ geo: new THREE.BoxGeometry(0.08, 0.08, 3.4), matrix: new THREE.Matrix4().makeTranslation(escX - side * 0.6, ly + 0.99, escZ) });
-            escapeParts.push({ geo: new THREE.BoxGeometry(0.06, 0.06, 3.4), matrix: new THREE.Matrix4().makeTranslation(escX - side * 0.6, ly + 0.54, escZ) });
+            escapeParts.push({ geo: new THREE.BoxGeometry(0.08, 0.08, 3.4), matrix: new THREE.Matrix4().makeTranslation(escX - side * 0.47, ly + 0.99, escZ) });
+            escapeParts.push({ geo: new THREE.BoxGeometry(0.06, 0.06, 3.4), matrix: new THREE.Matrix4().makeTranslation(escX - side * 0.47, ly + 0.54, escZ) });
             if (lv === 0) {
               for (let s3 = 0; s3 < 7; s3++) {
                 escapeParts.push({ geo: new THREE.BoxGeometry(0.85, 0.05, 0.42), matrix: new THREE.Matrix4().makeTranslation(escX, ly + 0.42 + s3 * 0.44, escZ + 1.3 - s3 * 0.4) });
+              }
+              // two stringers under the steps, so the flight rests on something instead of floating
+              for (const sx2 of [-0.44, 0.44]) {
+                escapeParts.push({
+                  geo: new THREE.BoxGeometry(0.06, 0.14, 3.6),
+                  matrix: new THREE.Matrix4().makeRotationX(0.833).setPosition(escX + sx2, ly + 1.74, escZ + 0.1),
+                });
               }
             }
           }
