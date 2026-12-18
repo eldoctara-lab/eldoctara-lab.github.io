@@ -261,7 +261,7 @@ export function buildShop(opts) {
   top.castShadow = true;
   group.add(top);
 
-  const goodsColors = [0xd9a24a, 0x9c3b3b, 0x3b6f8c, 0x5e8c4a, 0xc4c1b4, 0x8a5fa0];
+  const goodsColors = [0xb8863c, 0x7f3232, 0x335f78, 0x4f7540, 0xa8a496, 0x74507f];
   // what is on the counter: a till with its screen turned to the customer, and a few things for sale,
   // so the shop reads as a shop and not as a lit room with a desk in it
   const counterY = floorY + 1.10;
@@ -275,53 +275,144 @@ export function buildShop(opts) {
   );
   tillScreen.position.set(counterX - side * 0.075, counterY + 0.16, zc - 0.95);
   group.add(tillScreen);
-  for (let i = 0; i < 4; i++) {
-    const gw = 0.14 + rng() * 0.12;
-    const gh = 0.1 + rng() * 0.13;
-    const item = new THREE.Mesh(
-      new THREE.BoxGeometry(gw, gh, gw * (0.8 + rng() * 0.5)),
-      new THREE.MeshStandardMaterial({ color: goodsColors[(i * 2 + 1) % goodsColors.length], roughness: 0.7, metalness: 0.05 }),
+  // what is on the counter depends on the shop: stock in the deli, tools in the barber, a cup of
+  // tokens in the arcade. Four coloured grocery boxes in every room made the three shops look alike.
+  if (/deli/i.test(name || '')) {
+    for (let i = 0; i < 4; i++) {
+      const gw = 0.14 + rng() * 0.12;
+      const gh = 0.1 + rng() * 0.13;
+      const item = new THREE.Mesh(
+        new THREE.BoxGeometry(gw, gh, gw * (0.8 + rng() * 0.5)),
+        new THREE.MeshStandardMaterial({ color: goodsColors[(i * 2 + 1) % goodsColors.length], roughness: 0.7, metalness: 0.05 }),
+      );
+      item.position.set(counterX + side * (0.02 + rng() * 0.22), counterY + gh / 2, zc + 0.3 + i * 0.42 + (rng() - 0.5) * 0.12);
+      item.castShadow = true;
+      group.add(item);
+    }
+  } else if (/barber/i.test(name || '')) {
+    const scissorMat = new THREE.MeshStandardMaterial({ color: 0xc8ced6, roughness: 0.3, metalness: 0.85 });
+    for (const dz of [0.2, 0.42]) {
+      for (const sgn of [-1, 1]) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.26), scissorMat);
+        blade.position.set(counterX + side * 0.05 + sgn * 0.03, counterY + 0.01, zc + dz);
+        blade.rotation.y = sgn * 0.12;
+        group.add(blade);
+      }
+    }
+    const comb = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.22), new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.7 }));
+    comb.position.set(counterX + side * 0.22, counterY + 0.01, zc + 0.62);
+    group.add(comb);
+  } else {
+    const cup = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.07, 0.16, 10),
+      new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.85 }),
     );
-    item.position.set(counterX + side * (0.02 + rng() * 0.22), counterY + gh / 2, zc + 0.3 + i * 0.42 + (rng() - 0.5) * 0.12);
-    item.castShadow = true;
-    group.add(item);
+    cup.position.set(counterX + side * 0.1, counterY + 0.08, zc + 0.5);
+    cup.castShadow = true;
+    group.add(cup);
+    for (let i = 0; i < 3; i++) {
+      const tok = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, 0.012, 8),
+        new THREE.MeshStandardMaterial({ color: 0xc8a24a, roughness: 0.4, metalness: 0.6 }),
+      );
+      tok.position.set(counterX + side * 0.02 + i * 0.06, counterY + 0.01, zc + 0.34 + i * 0.05);
+      group.add(tok);
+    }
   }
   colliders.push({
     minX: Math.min(counterX - 0.6, counterX + 0.6), maxX: Math.max(counterX - 0.6, counterX + 0.6),
     minZ: zc - 1.6, maxZ: zc + 1.6,
   });
 
-  // shelving on the back wall, filled with coloured goods
-  const shelfParts = [];
-  const goodsParts = [];
-  for (let level = 0; level < 3; level++) {
-    const y = floorY + 0.9 + level * 0.85;
-    shelfParts.push({
-      geo: new THREE.BoxGeometry(0.5, 0.07, halfW * 1.5),
-      matrix: new THREE.Matrix4().makeTranslation(inX - side * 0.3, y, zc),
-    });
-    for (let k = 0; k < 9; k++) {
-      const gz = zc - halfW * 0.7 + (k / 8) * halfW * 1.4 + (rng() - 0.5) * 0.12;
-      const gw = 0.12 + rng() * 0.16;
-      const gh = 0.16 + rng() * 0.22;
-      goodsParts.push({
-        geo: new THREE.BoxGeometry(0.22 + rng() * 0.1, gh, gw),
-        matrix: new THREE.Matrix4().makeTranslation(inX - side * 0.3, y + gh / 2 + 0.04, gz),
-        color: goodsColors[Math.floor(rng() * goodsColors.length)],
+  // ---------- the back wall: each shop gets its own, so the three rooms are not the same room ----------
+  if (/deli/i.test(name || '')) {
+    // the deli keeps the shelving: three tiers of stock on the back wall
+    // shelving on the back wall, filled with coloured goods
+    const shelfParts = [];
+    const goodsParts = [];
+    for (let level = 0; level < 3; level++) {
+      const y = floorY + 0.9 + level * 0.85;
+      shelfParts.push({
+        geo: new THREE.BoxGeometry(0.5, 0.07, halfW * 1.5),
+        matrix: new THREE.Matrix4().makeTranslation(inX - side * 0.3, y, zc),
       });
+      for (let k = 0; k < 9; k++) {
+        const gz = zc - halfW * 0.7 + (k / 8) * halfW * 1.4 + (rng() - 0.5) * 0.12;
+        const gw = 0.12 + rng() * 0.16;
+        const gh = 0.16 + rng() * 0.22;
+        goodsParts.push({
+          geo: new THREE.BoxGeometry(0.22 + rng() * 0.1, gh, gw),
+          matrix: new THREE.Matrix4().makeTranslation(inX - side * 0.3, y + gh / 2 + 0.04, gz),
+          color: goodsColors[Math.floor(rng() * goodsColors.length)],
+        });
+      }
+    }
+    group.add(new THREE.Mesh(mergeGeoms(shelfParts), new THREE.MeshStandardMaterial({ color: 0x46301f, roughness: 0.9, metalness: 0.03 })));
+    const goodsGroup = new THREE.Group();
+    const byColor = new Map();
+    for (const g of goodsParts) {
+      if (!byColor.has(g.color)) byColor.set(g.color, []);
+      byColor.get(g.color).push({ geo: g.geo, matrix: g.matrix });
+    }
+    for (const [color, parts] of byColor) {
+      goodsGroup.add(new THREE.Mesh(mergeGeoms(parts), new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05 })));
+    }
+    group.add(goodsGroup);
+  } else if (/barber/i.test(name || '')) {
+    // the barber gets a long mirror over a wooden shelf, and framed pictures instead of stock
+    const mirror = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 1.5, halfW * 1.3),
+      new THREE.MeshStandardMaterial({ color: 0xa8b4c0, roughness: 0.12, metalness: 0.85, envMapIntensity: 1.2 }),
+    );
+    mirror.position.set(inX - side * 0.1, floorY + 1.85, zc);
+    group.add(mirror);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.66, halfW * 1.42), woodMat);
+    frame.position.set(inX - side * 0.04, floorY + 1.85, zc);
+    group.add(frame);
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, halfW * 1.3), woodMat);
+    shelf.position.set(inX - side * 0.24, floorY + 1.0, zc);
+    shelf.castShadow = true;
+    group.add(shelf);
+    for (let i = 0; i < 3; i++) {
+      const posterCol = [0x6a3f2a, 0x2f4a6a, 0x5a2f3f][i % 3];
+      const poster = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.62, 0.86),
+        new THREE.MeshStandardMaterial({ color: posterCol, roughness: 0.9, emissive: posterCol, emissiveIntensity: 0.25 }),
+      );
+      poster.position.set(inX - side * 0.08, floorY + 2.2, zc - halfW * 0.62 + i * (halfW * 0.62));
+      poster.rotation.y = -side * Math.PI / 2;
+      group.add(poster);
+      const posterFrame = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.98, 0.74), woodMat);
+      posterFrame.position.set(inX - side * 0.05, floorY + 2.2, zc - halfW * 0.62 + i * (halfW * 0.62));
+      group.add(posterFrame);
+    }
+  } else {
+    // the arcade: a dark back wall with a lit marquee over the cabinets, no shelves at all
+    const backPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 2.4, halfW * 1.7),
+      new THREE.MeshStandardMaterial({ color: 0x15171d, roughness: 0.85, metalness: 0.1 }),
+    );
+    backPanel.position.set(inX - side * 0.08, floorY + 1.3, zc);
+    group.add(backPanel);
+    const marqueeCols = [0xff5f7e, 0x4fc3ff, 0x7cf0a8, 0xffd166];
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.07, 0.12, halfW * 0.36),
+        new THREE.MeshBasicMaterial({ color: marqueeCols[i], toneMapped: false }),
+      );
+      bar.position.set(inX - side * 0.14, floorY + 2.5, zc - halfW * 0.6 + i * (halfW * 0.4));
+      group.add(bar);
+    }
+    for (let i = 0; i < 3; i++) {
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.7, 1.0),
+        new THREE.MeshStandardMaterial({ color: 0x1f2a44, roughness: 0.8, emissive: 0x2a3f66, emissiveIntensity: 0.5 }),
+      );
+      panel.position.set(inX - side * 0.12, floorY + 1.6, zc - halfW * 0.55 + i * (halfW * 0.55));
+      panel.rotation.y = -side * Math.PI / 2;
+      group.add(panel);
     }
   }
-  group.add(new THREE.Mesh(mergeGeoms(shelfParts), woodMat));
-  const goodsGroup = new THREE.Group();
-  const byColor = new Map();
-  for (const g of goodsParts) {
-    if (!byColor.has(g.color)) byColor.set(g.color, []);
-    byColor.get(g.color).push({ geo: g.geo, matrix: g.matrix });
-  }
-  for (const [color, parts] of byColor) {
-    goodsGroup.add(new THREE.Mesh(mergeGeoms(parts), new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05 })));
-  }
-  group.add(goodsGroup);
 
   // hanging lamps: emissive shades, and one real light so the room reads as lit
   const lampParts = [];
@@ -332,7 +423,7 @@ export function buildShop(opts) {
     });
   }
   group.add(new THREE.Mesh(mergeGeoms(lampParts), new THREE.MeshBasicMaterial({ color: 0xf0c890, toneMapped: false })));
-  const roomLight = new THREE.PointLight(0xffd0a0, 7.5, 12, 2);
+  const roomLight = new THREE.PointLight(0xffd0a0, 6.4, 12, 2);
   roomLight.position.set(counterX - side * 0.4, ceilY - 0.7, zc);
   group.add(roomLight);
   // flat ceiling panels: unlit geometry, so they read as fittings even where no light reaches
@@ -367,9 +458,11 @@ export function buildShop(opts) {
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.9 }));
   pot.position.set(inX - side * 0.9, floorY + 0.21, zc + halfW * 0.72);
   group.add(pot);
-  const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), new THREE.MeshStandardMaterial({ color: 0x3d6b40, roughness: 0.95 }));
-  bush.position.set(inX - side * 0.9, floorY + 0.66, zc + halfW * 0.72);
-  group.add(bush);
+  if (!/arcade/i.test(name || '')) {
+    const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), new THREE.MeshStandardMaterial({ color: 0x3d6b40, roughness: 0.95 }));
+    bush.position.set(inX - side * 0.9, floorY + 0.66, zc + halfW * 0.72);
+    group.add(bush);
+  }
 
   // Fittings, so two shops are not the same room twice: a barber gets a chair and a mirror, an arcade
   // gets lit cabinets. All boxes, merged into one mesh per material.
@@ -429,20 +522,22 @@ export function buildShop(opts) {
     const screenColors = [0x35c8ff, 0xff33c4, 0x63ff45, 0xffc21a];
     const marqueeColors = [0xffc21a, 0x35c8ff, 0xff33c4, 0x63ff45];
     for (let i = 0; i < 4; i++) {
-      const cabX = faceX + side * span * 0.34 + side * i * 0.78;
-      const cabZ = zc + halfW * 0.62;
-      put(fitParts, 0.64, 1.72, 0.58, cabX, floorY + 0.86, cabZ);
+      // along the dark back wall, screens turned into the room: the row of lit cabinets is the first
+      // thing you see walking in
+      const cabX = inX - side * 0.5;
+      const cabZ = zc - halfW * 0.6 + i * (halfW * 0.4);
+      put(fitParts, 0.58, 1.72, 0.64, cabX, floorY + 0.86, cabZ);
       arcadeScreens.push({
-        geo: new THREE.BoxGeometry(0.48, 0.52, 0.05),
-        matrix: new THREE.Matrix4().makeTranslation(cabX, floorY + 1.40, cabZ - 0.31),
+        geo: new THREE.BoxGeometry(0.05, 0.52, 0.48),
+        matrix: new THREE.Matrix4().makeTranslation(cabX - side * 0.31, floorY + 1.40, cabZ),
         color: screenColors[i % 4],
       });
       arcadeScreens.push({
-        geo: new THREE.BoxGeometry(0.52, 0.15, 0.05),
-        matrix: new THREE.Matrix4().makeTranslation(cabX, floorY + 1.98, cabZ - 0.31),
+        geo: new THREE.BoxGeometry(0.05, 0.15, 0.52),
+        matrix: new THREE.Matrix4().makeTranslation(cabX - side * 0.31, floorY + 1.98, cabZ),
         color: marqueeColors[i % 4],
       });
-      colliders.push({ minX: cabX - 0.35, maxX: cabX + 0.35, minZ: cabZ - 0.32, maxZ: cabZ + 0.32 });
+      colliders.push({ minX: cabX - 0.32, maxX: cabX + 0.32, minZ: cabZ - 0.35, maxZ: cabZ + 0.35 });
     }
     for (let j = 0; j < 2; j++) {
       const cabX = counterX + side * 1.5;
