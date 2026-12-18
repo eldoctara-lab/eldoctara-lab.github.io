@@ -66,14 +66,30 @@ export function makeFleetCar(models, index, color, opts = {}) {
   const lampY = box.min.y + size.y * 0.44;
   const frontMat = new THREE.MeshBasicMaterial({ color: 0xfff0cc, toneMapped: false });
   const rearMat = new THREE.MeshBasicMaterial({ color: 0xff3b28, toneMapped: false });
-  const fGeo = new THREE.BoxGeometry(0.3, 0.14, 0.06);
-  const rGeo = new THREE.BoxGeometry(0.26, 0.12, 0.06);
+  // a lens on its own is a bare pale slab: at a metre it filled the frame as a blank white panel
+  // (that was the white rectangle at the bus stop). Each lens now sits in a dark housing that is a
+  // little wider and deeper than the glass, so up close it reads as a lamp in a bezel.
+  const bezelMat = new THREE.MeshStandardMaterial({ color: 0x1d2126, roughness: 0.75, metalness: 0.25 });
+  const fGeo = new THREE.BoxGeometry(0.26, 0.11, 0.06);
+  const rGeo = new THREE.BoxGeometry(0.22, 0.09, 0.06);
+  const bfGeo = new THREE.BoxGeometry(0.38, 0.2, 0.05);
+  const brGeo = new THREE.BoxGeometry(0.34, 0.18, 0.05);
   for (const sx of [-1, 1]) {
+    const bf = new THREE.Mesh(bfGeo, bezelMat);
+    bf.position.set(sx * (halfW - 0.26), lampY, box.min.z + 0.035);
+    g.add(bf);
     const f = new THREE.Mesh(fGeo, frontMat);
-    f.position.set(sx * (halfW - 0.26), lampY, box.min.z + 0.02);
+    f.position.set(sx * (halfW - 0.26), lampY, box.min.z + 0.005);
     g.add(f);
+    // a dark bar across the glass: a lens with one element in it still read as a blank slab up close
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.022, 0.02), bezelMat);
+    bar.position.set(sx * (halfW - 0.26), lampY, box.min.z - 0.012);
+    g.add(bar);
+    const br = new THREE.Mesh(brGeo, bezelMat);
+    br.position.set(sx * (halfW - 0.24), lampY, box.max.z - 0.035);
+    g.add(br);
     const r = new THREE.Mesh(rGeo, rearMat);
-    r.position.set(sx * (halfW - 0.24), lampY, box.max.z - 0.02);
+    r.position.set(sx * (halfW - 0.24), lampY, box.max.z - 0.005);
     g.add(r);
   }
   // a taxi reads as a taxi from the roof sign, not from the paint alone
@@ -225,12 +241,19 @@ export function makeBus(color = 0xb9b3a4) {
   // lamps
   const lampY = 0.95;
   const busRearMat = new THREE.MeshBasicMaterial({ color: 0xff3b28, toneMapped: false });
+  const busBezelMat = new THREE.MeshStandardMaterial({ color: 0x1d2126, roughness: 0.75, metalness: 0.25 });
   for (const sx of [-1, 1]) {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff0cc, toneMapped: false }));
-    f.position.set(sx * (W / 2 - 0.3), lampY, -L / 2 - 0.01);
+    const bf = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.26, 0.05), busBezelMat);
+    bf.position.set(sx * (W / 2 - 0.3), lampY, -L / 2 - 0.02);
+    g.add(bf);
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff0cc, toneMapped: false }));
+    f.position.set(sx * (W / 2 - 0.3), lampY, -L / 2 - 0.05);
     g.add(f);
-    const r = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.06), busRearMat);
-    r.position.set(sx * (W / 2 - 0.28), lampY, L / 2 + 0.01);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.05), busBezelMat);
+    br.position.set(sx * (W / 2 - 0.28), lampY, L / 2 + 0.02);
+    g.add(br);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.06), busRearMat);
+    r.position.set(sx * (W / 2 - 0.28), lampY, L / 2 + 0.05);
     g.add(r);
   }
   // six wheels: front, middle and back axles

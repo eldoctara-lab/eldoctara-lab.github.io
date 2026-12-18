@@ -1655,6 +1655,28 @@ window.__modelInfo = () => {
 };
 window.__menu = () => ({ state, quality: settings.quality, shadows: settings.shadows, look: settings.look });
 window.__scene = scene;
+// name whatever is under a pixel of a given camera: the only reliable way to identify a mesh in this
+// scene, where most geometry is merged and bounding spheres are far too coarse to search by position
+window.__pickFrom = (px, py, p) => {
+  const cam = new THREE.PerspectiveCamera(p.fov || 55, window.innerWidth / window.innerHeight, 0.05, 1200);
+  cam.position.set(p.pos[0], p.pos[1], p.pos[2]);
+  cam.lookAt(new THREE.Vector3(p.target[0], p.target[1], p.target[2]));
+  cam.updateMatrixWorld(true);
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2((px / window.innerWidth) * 2 - 1, -(py / window.innerHeight) * 2 + 1), cam);
+  const all = rc.intersectObjects(scene.children, true);
+  window.__lastHit = all.length ? all[0].object : null;
+  return all.slice(0, 3).map((h) => ({
+    name: h.object.name || h.object.type,
+    parent: (h.object.parent && (h.object.parent.name || h.object.parent.type)) || '',
+    dist: +h.distance.toFixed(2),
+    at: [+h.point.x.toFixed(2), +h.point.y.toFixed(2), +h.point.z.toFixed(2)],
+    mat: (h.object.material && h.object.material.type) || '',
+    color: h.object.material && h.object.material.color ? h.object.material.color.getHexString() : '',
+    map: !!(h.object.material && h.object.material.map),
+    geo: h.object.geometry ? h.object.geometry.type : '',
+  }));
+};
 window.__player = player;
 window.__rig = cameraRig;
 window.__pedsObj = peds;
