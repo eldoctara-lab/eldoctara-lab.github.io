@@ -698,8 +698,17 @@ function simulate(dt, c) {
     if (!mv) continue;
     if (mv.fan) mv.fan.rotation.y += dt * 3.4;
     if (mv.tv) {
-      const f = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(simTime * 13.0)) * (0.65 + 0.35 * Math.sin(simTime * 3.1));
-      mv.tv.material.color.setHex(mv.tv.userData.baseColor).multiplyScalar(0.35 + 0.75 * f);
+      // the screen's content: four blocks that slide and change colour, so the television is showing
+      // something rather than glowing a flat colour
+      const blocks = mv.tv.userData.content || [];
+      const f = 0.55 + 0.45 * Math.sin(simTime * 9.0);
+      mv.tv.material.color.setHex(0x2a4a66).multiplyScalar(0.7 + 0.5 * f);
+      for (let i = 0; i < blocks.length; i++) {
+        const b = blocks[i];
+        b.position.x = mv.tv.position.x - 0.28 + ((i * 0.19 + simTime * 0.16) % 0.76);
+        b.position.y = mv.tv.position.y + Math.sin(simTime * 2.2 + i) * 0.09;
+        b.material.color.setHex([0xd8e8f0, 0xe8c46a, 0x7fd0a0, 0xd88a9a][(i + Math.floor(simTime * 2)) % 4]);
+      }
     }
   }
   shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);

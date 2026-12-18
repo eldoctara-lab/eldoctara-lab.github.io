@@ -331,8 +331,8 @@ export function buildShop(opts) {
       matrix: new THREE.Matrix4().makeTranslation(counterX - side * 0.6, ceilY - 0.5, zc + dz),
     });
   }
-  group.add(new THREE.Mesh(mergeGeoms(lampParts), new THREE.MeshBasicMaterial({ color: 0xffdca8, toneMapped: false })));
-  const roomLight = new THREE.PointLight(0xffd0a0, 13, 15, 2);
+  group.add(new THREE.Mesh(mergeGeoms(lampParts), new THREE.MeshBasicMaterial({ color: 0xf0c890, toneMapped: false })));
+  const roomLight = new THREE.PointLight(0xffd0a0, 7.5, 12, 2);
   roomLight.position.set(counterX - side * 0.4, ceilY - 0.7, zc);
   group.add(roomLight);
   // flat ceiling panels: unlit geometry, so they read as fittings even where no light reaches
@@ -343,7 +343,7 @@ export function buildShop(opts) {
       matrix: new THREE.Matrix4().makeTranslation(counterX - side * 0.5, ceilY - 0.09, zc + dz),
     });
   }
-  group.add(new THREE.Mesh(mergeGeoms(panelParts), new THREE.MeshBasicMaterial({ color: 0xfff0d2, toneMapped: false })));
+  group.add(new THREE.Mesh(mergeGeoms(panelParts), new THREE.MeshBasicMaterial({ color: 0xd8c8a8, toneMapped: false })));
 
   // light spilling out of the doorway onto the pavement, so the shop reads as open from the street
   const spill = new THREE.PointLight(0xffc98a, 7, 10, 2);
@@ -659,7 +659,7 @@ export function buildShop(opts) {
     const fan = new THREE.Group();
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 10), metalMat);
     fan.add(hub);
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ac, roughness: 0.55, metalness: 0.3 });
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x7f858c, roughness: 0.95, metalness: 0.0, flatShading: false });
     for (let b = 0; b < 3; b++) {
       const holder = new THREE.Group();
       holder.rotation.y = (b / 3) * Math.PI * 2;
@@ -678,20 +678,32 @@ export function buildShop(opts) {
     motion.fan = fan;
   }
   if (/barber/i.test(name || '')) {
-    // a television on the side wall, its screen repainted from simTime so the room has a flicker in it
-    const tvBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.72), new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.7, metalness: 0.2 }));
-    tvBody.position.set(inX - side * 0.2, floorY + 1.85, zc - halfW * 0.55);
+    // a television on the side wall, raised above the shelving so nothing cuts across it, with a few
+    // bright blocks on the screen that move from simTime - a flat colour read as a blue panel
+    const tvBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 0.66, 0.16),
+      new THREE.MeshStandardMaterial({ color: 0x1d2126, roughness: 0.75, metalness: 0.15 }),
+    );
+    tvBody.position.set(roomX, floorY + 2.98, zc - halfW + 0.12);
     tvBody.castShadow = true;
     group.add(tvBody);
     const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.58, 0.4),
-      new THREE.MeshBasicMaterial({ color: 0x7fa8c8, toneMapped: false }),
+      new THREE.PlaneGeometry(0.8, 0.54),
+      new THREE.MeshBasicMaterial({ color: 0x2a4a66, toneMapped: false }),
     );
-    screen.position.set(inX - side * 0.28, floorY + 1.85, zc - halfW * 0.55);
-    screen.rotation.y = -side * Math.PI / 2;
-    screen.userData.baseColor = 0x7fa8c8;
-    screen.name = 'barberTV';
+    screen.position.set(roomX, floorY + 2.98, zc - halfW + 0.21);
     group.add(screen);
+    const tvContent = [];
+    for (let i = 0; i < 4; i++) {
+      const blk = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.16, 0.1 + (i % 2) * 0.06),
+        new THREE.MeshBasicMaterial({ color: 0xd8e8f0, toneMapped: false }),
+      );
+      blk.position.set(roomX - 0.28 + i * 0.19, floorY + 2.98, zc - halfW + 0.22);
+      group.add(blk);
+      tvContent.push(blk);
+    }
+    screen.userData.content = tvContent;
     motion.tv = screen;
   }
 
