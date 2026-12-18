@@ -1034,6 +1034,84 @@ export function buildWorld(scene, { mobile = false } = {}) {
     lidMesh.castShadow = true;
     root.add(lidMesh);
   }
+  // ---------------- a cat by the bins ----------------
+  // The pavement had props on it but nothing alive that was not a person. A grey cat sits on the flags by
+  // the bin outside the bus stop, facing the road, its tail swinging slowly. Fixed spot, no rng draws, no
+  // collider, one merged mesh per material, and the eyes carry a faint glow so it still reads where the
+  // shopfront shadow falls.
+  let catTail = null;
+  let catT = 0;
+  const CAT = { x: 7.75, z: 19.1, y: 1.16, yaw: -2.05 };
+  {
+    const CX = CAT.x, CZ = CAT.z, CYAW = CAT.yaw;
+    const cat = new THREE.Group();
+    cat.position.set(CX, CAT.y, CZ);
+    cat.rotation.y = CYAW;
+    const fur = [], pale = [], eyes = [];
+    const blob = (arr, sx, sy, sz, x, y, z) => {
+      const m = new THREE.Matrix4().makeScale(sx, sy, sz);
+      m.setPosition(x, y, z);
+      arr.push({ geo: new THREE.SphereGeometry(1, 10, 7), matrix: m });
+    };
+    // a sitting cat is a wedge: heavy round haunch at the back, chest up at the front, head on top
+    blob(fur, 0.145, 0.135, 0.175, 0, 0.145, -0.055);
+    blob(fur, 0.105, 0.135, 0.105, 0, 0.195, 0.07);
+    blob(fur, 0.086, 0.079, 0.086, 0, 0.30, 0.115);
+    blob(pale, 0.062, 0.072, 0.05, 0, 0.175, 0.135);
+    // front legs down to the flags, and the paws they end in
+    for (const lx of [-0.055, 0.055]) {
+      const leg = new THREE.CylinderGeometry(0.021, 0.024, 0.16, 8);
+      const lm = new THREE.Matrix4().makeTranslation(lx, 0.08, 0.115);
+      fur.push({ geo: leg, matrix: lm });
+      blob(fur, 0.031, 0.018, 0.042, lx, 0.016, 0.135);
+    }
+    // ears
+    for (const ex of [-0.048, 0.048]) {
+      const ear = new THREE.ConeGeometry(0.032, 0.062, 6);
+      const em = new THREE.Matrix4().makeTranslation(ex, 0.368, 0.108);
+      fur.push({ geo: ear, matrix: em });
+    }
+    // eyes: two points of light under the brow, which is what makes it read as looking at you
+    for (const ex of [-0.036, 0.036]) blob(eyes, 0.014, 0.011, 0.008, ex, 0.312, 0.196);
+    const furMesh = new THREE.Mesh(mergeGeoms(fur), new THREE.MeshStandardMaterial({
+      color: 0x8d8b96, roughness: 0.92, metalness: 0.0, emissive: 0x4a4952, emissiveIntensity: 0.85,
+    }));
+    furMesh.castShadow = true;
+    furMesh.receiveShadow = true;
+    cat.add(furMesh);
+    const paleMesh = new THREE.Mesh(mergeGeoms(pale), new THREE.MeshStandardMaterial({
+      color: 0xe6e0d4, roughness: 0.9, metalness: 0.0, emissive: 0x6a655a, emissiveIntensity: 0.8,
+    }));
+    paleMesh.castShadow = true;
+    cat.add(paleMesh);
+    const eyeMesh = new THREE.Mesh(mergeGeoms(eyes), new THREE.MeshStandardMaterial({
+      color: 0xd8f0a2, emissive: 0xc8e878, emissiveIntensity: 1.7, roughness: 0.35,
+    }));
+    cat.add(eyeMesh);
+    // the tail, on its own pivot at the base so it can swing without touching the merged body
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(0, 0.13, -0.20);
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.02, -0.06, -0.10),
+      new THREE.Vector3(0.10, -0.04, -0.16),
+      new THREE.Vector3(0.17, 0.04, -0.15),
+    ]);
+    const tailMesh = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 10, 0.021, 5, false), furMesh.material);
+    tailMesh.castShadow = true;
+    tailGroup.add(tailMesh);
+    cat.add(tailGroup);
+    catTail = tailGroup;
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.42, 0.5),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false }),
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.012;
+    cat.add(shadow);
+    root.add(cat);
+  }
+
   // ---------------- a vending machine against the wall ----------------
   // The pavement had things at knee height and things over the doors, and nothing at chest height that a
   // person would walk up to and use. A drinks machine stands against the wall past the deli, its front a
@@ -1457,6 +1535,12 @@ export function buildWorld(scene, { mobile = false } = {}) {
       const op = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 0.3;
       for (const q of v.quads) q.material.opacity = op;
     }
+    // the cat's tail swings slow enough that it reads as a cat rather than a metronome
+    if (catTail) {
+      catT += dt;
+      catTail.rotation.y = Math.sin(catT * 0.85) * 0.5;
+      catTail.rotation.x = Math.sin(catT * 1.31 + 1.1) * 0.16;
+    }
     // move the sun's shadow frustum with the action
     sun.target.position.set(focus.x, 0, focus.z);
     sun.position.copy(SUN_DIR).multiplyScalar(120).add(new THREE.Vector3(focus.x, 0, focus.z));
@@ -1479,6 +1563,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
   return {
     root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv,
     signal: () => signal.state, signalZ: -44, cart: CART,
+    cat: () => ({ x: CAT.x, z: CAT.z, yaw: CAT.yaw, tail: catTail ? +catTail.rotation.y.toFixed(3) : null }),
     flicker: () => ({ z: flickerSign ? flickerSign.z : null, side: flickerSign ? flickerSign.side : null, v: +flickerValue(flickerT).toFixed(2) }),
     flickerSet: (t) => { flickerT = t; },
   };
