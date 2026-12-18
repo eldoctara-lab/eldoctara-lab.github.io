@@ -1123,6 +1123,46 @@ export function buildWorld(scene, { mobile = false } = {}) {
     if (next === signal.state) return;
     signal.state = next;
     paintSignal(next);
+    paintPed(next);
+  }
+
+  // ---------------- pedestrian signal at the zebra ----------------
+  // The crossing had a ticker you could hear and nothing you could look at: no head telling you when to
+  // step off. A post at each kerb now carries a red man over a green man, lit from the same state the
+  // junction light is in (the people walk on red), so the beeper has a face. Fixed positions, no rng.
+  const pedRedMat = new THREE.MeshStandardMaterial({ color: 0x2a0f0c, emissive: 0x2a0f0c, emissiveIntensity: 1.35, roughness: 0.6 });
+  const pedGreenMat = new THREE.MeshStandardMaterial({ color: 0x0f2a18, emissive: 0x0f2a18, emissiveIntensity: 1.35, roughness: 0.6 });
+  function paintPed(state) {
+    const walk = state === 'red';
+    pedRedMat.color.setHex(walk ? 0x2a0f0c : 0xff3a2e);
+    pedRedMat.emissive.setHex(walk ? 0x2a0f0c : 0xff3a2e);
+    pedGreenMat.color.setHex(walk ? 0x2eff7a : 0x0f2a18);
+    pedGreenMat.emissive.setHex(walk ? 0x2eff7a : 0x0f2a18);
+  }
+  {
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.6 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.6, metalness: 0.3 });
+    for (const s of [-1, 1]) {
+      const px = s * 7.15;
+      const pz = 14.3;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 2.72, 8), postMat);
+      post.position.set(px, 1.36, pz);
+      post.castShadow = true;
+      root.add(post);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.92, 0.24), headMat);
+      head.position.set(px, 2.92, pz);
+      head.castShadow = true;
+      root.add(head);
+      // the lenses run through the head on both faces, so the signal reads from either pavement
+      const red = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), pedRedMat);
+      red.position.set(px, 3.14, pz);
+      root.add(red);
+      const green = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), pedGreenMat);
+      green.position.set(px, 2.7, pz);
+      root.add(green);
+      colliders.push({ minX: px - 0.16, maxX: px + 0.16, minZ: pz - 0.16, maxZ: pz + 0.16 });
+    }
+    paintPed(signal.state);
   }
 
   const tmp = new THREE.Vector3();
