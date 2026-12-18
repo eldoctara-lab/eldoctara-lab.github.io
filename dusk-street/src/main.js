@@ -247,6 +247,26 @@ peds.onReady(() => {
     scene.add(looker);
   }
 
+  // people standing in pairs facing each other, talking: two bodies turned toward each other read as a
+  // conversation, which is what a pavement has and a row of walkers does not. Placed after every other
+  // body so the generator's draws above stay exactly where they were.
+  const TALKS = [
+    { x: 8.8, z: -11.5 },
+    { x: -9.0, z: 12.5 },
+  ];
+  for (const t of TALKS) {
+    const a = peds.stand(krng);
+    const b = peds.stand(krng);
+    if (!a || !b) break;
+    a.position.set(t.x + (krng() - 0.5) * 0.25, 0, t.z - 0.62);
+    a.rotation.y = 0;
+    b.position.set(t.x + (krng() - 0.5) * 0.25, 0, t.z + 0.62);
+    b.rotation.y = Math.PI;
+    scene.add(a, b);
+    peds.waitAt(a);
+    peds.waitAt(b);
+  }
+
   // people waiting at the two bus stops: the pavement needed somebody standing still on it
   const STOPS = [{ x: 6.5 + 2.6, z: 22, yaw: -Math.PI / 2 }, { x: -(6.5 + 2.6), z: -34, yaw: Math.PI / 2 }];
   for (const stop of STOPS) {
