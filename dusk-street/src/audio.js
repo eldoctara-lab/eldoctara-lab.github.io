@@ -180,6 +180,71 @@ export class Sound {
       hissSrc.start();
       this.scooter = { whine: whineGain, hiss: hissGain, filter: whineFilter };
 
+      // Inside a shop the street drops away and the room takes over: the arcade blips, the deli fridge
+      // hums, the barber has a radio on. One layer each, all silent unless the player is in that shop.
+      const arcadeOsc = ctx.createOscillator();
+      arcadeOsc.type = 'square';
+      arcadeOsc.frequency.value = 880;
+      const arcadeOsc2 = ctx.createOscillator();
+      arcadeOsc2.type = 'square';
+      arcadeOsc2.frequency.value = 1318;
+      const arcadeFilter = ctx.createBiquadFilter();
+      arcadeFilter.type = 'bandpass';
+      arcadeFilter.frequency.value = 1400;
+      arcadeFilter.Q.value = 2.2;
+      const arcadeGate = ctx.createGain();
+      arcadeGate.gain.value = 0.5;
+      const arcadeLfo = ctx.createOscillator();
+      arcadeLfo.type = 'square';
+      arcadeLfo.frequency.value = 2.6;
+      const arcadeLfoDepth = ctx.createGain();
+      arcadeLfoDepth.gain.value = 0.5;
+      const arcadeGain = ctx.createGain();
+      arcadeGain.gain.value = 0;
+      arcadeOsc.connect(arcadeFilter);
+      arcadeOsc2.connect(arcadeFilter);
+      arcadeFilter.connect(arcadeGate);
+      arcadeGate.connect(arcadeGain);
+      arcadeGain.connect(master);
+      arcadeLfo.connect(arcadeLfoDepth);
+      arcadeLfoDepth.connect(arcadeGate.gain);
+      arcadeOsc.start();
+      arcadeOsc2.start();
+      arcadeLfo.start();
+
+      const fridgeOsc = ctx.createOscillator();
+      fridgeOsc.type = 'sine';
+      fridgeOsc.frequency.value = 58;
+      const fridgeNoise = ctx.createBufferSource();
+      fridgeNoise.buffer = noiseBuf;
+      fridgeNoise.loop = true;
+      const fridgeFilter = ctx.createBiquadFilter();
+      fridgeFilter.type = 'lowpass';
+      fridgeFilter.frequency.value = 240;
+      const fridgeGain = ctx.createGain();
+      fridgeGain.gain.value = 0;
+      fridgeOsc.connect(fridgeGain);
+      fridgeNoise.connect(fridgeFilter);
+      fridgeFilter.connect(fridgeGain);
+      fridgeGain.connect(master);
+      fridgeOsc.start();
+      fridgeNoise.start();
+
+      const radioSrc = ctx.createBufferSource();
+      radioSrc.buffer = noiseBuf;
+      radioSrc.loop = true;
+      const radioFilter = ctx.createBiquadFilter();
+      radioFilter.type = 'bandpass';
+      radioFilter.frequency.value = 900;
+      radioFilter.Q.value = 1.1;
+      const radioGain = ctx.createGain();
+      radioGain.gain.value = 0;
+      radioSrc.connect(radioFilter);
+      radioFilter.connect(radioGain);
+      radioGain.connect(master);
+      radioSrc.start();
+      this.shop = { arcade: arcadeGain, fridge: fridgeGain, radio: radioGain };
+
       this.ready = true;
       if (ctx.state === 'suspended') ctx.resume();
     } catch (err) {
@@ -187,7 +252,7 @@ export class Sound {
     }
   }
 
-  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0 }) {
+  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, shopKind = '', shopNear = 0 }) {
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -215,6 +280,12 @@ export class Sound {
       this.scooter.whine.gain.setTargetAtTime(ns * 0.07, now, 0.16);
       this.scooter.hiss.gain.setTargetAtTime(ns * ns * 0.032, now, 0.2);
       this.scooter.filter.frequency.setTargetAtTime(700 + ns * 900, now, 0.25);
+    }
+    if (this.shop) {
+      const on = shopKind ? (shopNear < 0 ? 0 : shopNear > 1 ? 1 : shopNear) : 0;
+      this.shop.arcade.gain.setTargetAtTime(shopKind === 'ARCADE' ? on * 0.05 : 0, now, 0.25);
+      this.shop.fridge.gain.setTargetAtTime(shopKind === 'DELI' ? on * 0.05 : 0, now, 0.25);
+      this.shop.radio.gain.setTargetAtTime(shopKind === 'BARBER' ? on * 0.042 : 0, now, 0.25);
     }
 
     if (mode === 'car') {

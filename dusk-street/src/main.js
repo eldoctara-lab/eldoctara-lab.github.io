@@ -746,6 +746,15 @@ function simulate(dt, c) {
     if (d < scootD) scootD = d;
   }
   const scootProx = clamp(1 - scootD / 24, 0, 1);
+  // which shop the player is in, or standing right outside: each room has its own sound
+  let shopKind = '';
+  let shopNear = 0;
+  for (const s of world.shops) {
+    const scx = (s.inside.minX + s.inside.maxX) / 2;
+    const scz = (s.inside.minZ + s.inside.maxZ) / 2;
+    const n = clamp(1 - Math.hypot(focus.x - scx, focus.z - scz) / 9, 0, 1);
+    if (n > shopNear) { shopNear = n; shopKind = s.name; }
+  }
   sound.update(dt, {
     mode,
     speed: mode === 'car' ? car.speed : player.speed,
@@ -758,6 +767,8 @@ function simulate(dt, c) {
     nearCar: carProx,
     nearPed: pedProx,
     nearScooter: scootProx,
+    shopKind,
+    shopNear,
   });
   updateHud(dt);
 }
@@ -1337,6 +1348,9 @@ window.__mix = () => (sound.ready ? {
   passing: +sound.passing.gain.gain.value.toFixed(3),
   crowd: +sound.crowd.gain.gain.value.toFixed(3),
   scooter: +(sound.scooter ? sound.scooter.whine.gain.value : 0).toFixed(3),
+  arcade: +(sound.shop ? sound.shop.arcade.gain.value : 0).toFixed(3),
+  fridge: +(sound.shop ? sound.shop.fridge.gain.value : 0).toFixed(3),
+  radio: +(sound.shop ? sound.shop.radio.gain.value : 0).toFixed(3),
   engine: +sound.engine.gain.gain.value.toFixed(3),
   wind: +sound.wind.gain.gain.value.toFixed(3),
 } : false);
@@ -1349,6 +1363,9 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
     walk: { mode: 'foot', speed: 3.2, throttle: 0, brake: 0, handbrake: false, walking: true, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },
     inside: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.2, nearPed: 0 },
     car: { mode: 'car', speed: 18, throttle: 1, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.5, nearPed: 0 },
+    arcade: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'ARCADE', shopNear: 1 },
+    deli: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'DELI', shopNear: 1 },
+    barber: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'BARBER', shopNear: 1 },
   };
   const st = STATES[what] || STATES.still;
   if (what === 'horn') sound.horn(1);
