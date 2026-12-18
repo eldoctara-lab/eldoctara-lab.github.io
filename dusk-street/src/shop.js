@@ -2,7 +2,7 @@
 // floor, ceiling, shelving with goods, a counter, hanging lamps and a shopkeeper. Everything is built
 // from boxes so it costs almost nothing on a phone, and the interior is lit by one point light.
 import * as THREE from 'three';
-import { mergeGeoms, mulberry32 } from './util.js';
+import { mergeGeoms, mulberry32, makeShopSign } from './util.js';
 
 const T = 0.3;          // wall thickness
 const DOOR_HALF = 1.1;  // 2.2 m opening: the player's collision radius is 0.42, so this is comfortable
@@ -145,6 +145,30 @@ export function buildShop(opts) {
   const header = new THREE.Mesh(new THREE.BoxGeometry(T, ceilY - floorY - doorH, halfW * 2), wallMat);
   header.position.set(faceX, floorY + doorH + (ceilY - floorY - doorH) / 2, zc);
   group.add(header);
+
+  // a sign hanging out over the pavement: the row of shopfronts was flat boards set into the wall, so
+  // from the pavement the shops had nothing standing proud of them. Each shop now carries its own name
+  // on a lit strip that hangs off a bracket, past the awning's front edge (the awning ends 1.5 m out at
+  // 3.38 m, so a sign tucked under it was hidden from the street). The panel sits at 2.95 m, well above
+  // head height, and carries the shop's own accent as its background so it matches its board.
+  {
+    const out = -side;                       // away from the wall, toward the street
+    const accent = '#' + new THREE.Color(tint === undefined ? 0xffcf8a : tint).getHexString();
+    const hangTex = makeShopSign(name || 'shop', accent, 2);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.05, 0.05), metalMat);
+    arm.position.set(faceX + out * 1.25, 3.22, zc);
+    group.add(arm);
+    const panel = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.55, 0.05),
+      new THREE.MeshStandardMaterial({
+        map: hangTex, emissiveMap: hangTex, emissive: 0xffffff, emissiveIntensity: 0.85,
+        color: 0xffffff, roughness: 0.55, metalness: 0.1,
+      }),
+    );
+    panel.position.set(faceX + out * 1.95, 2.95, zc);
+    panel.castShadow = true;
+    group.add(panel);
+  }
 
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0x0b1016, roughness: 0.14, metalness: 0.45, transparent: true, opacity: 0.22,
