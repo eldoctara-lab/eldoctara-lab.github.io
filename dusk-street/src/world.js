@@ -1122,6 +1122,65 @@ export function buildWorld(scene, { mobile = false } = {}) {
     steam.push({ sp: quad, phase: i / 5, off: (i - 2) * 0.16 });
   }
 
+  // ---------------- a produce stand outside the deli ----------------
+  // The deli sold its stock through the window and nothing stood on the pavement in front of it. A
+  // trestle of three crates now sits against the wall past the door - oranges, greens and reds at waist
+  // height, which is the one place on this pavement with fruit colours in it. Fixed spot, no rng draws.
+  {
+    const SX = -10.85;
+    const SZ = -20.9;
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4c2c, roughness: 0.88, metalness: 0.04 });
+    const legs = [];
+    const tops = [];
+    tops.push({ geo: new THREE.BoxGeometry(0.62, 0.06, 1.52), matrix: new THREE.Matrix4().makeTranslation(SX, 0.82, SZ) });
+    for (const dz of [-0.68, 0.68]) {
+      for (const dx of [-0.24, 0.24]) {
+        legs.push({ geo: new THREE.BoxGeometry(0.06, 0.82, 0.06), matrix: new THREE.Matrix4().makeTranslation(SX + dx, 0.41, SZ + dz) });
+      }
+      tops.push({ geo: new THREE.BoxGeometry(0.5, 0.05, 0.05), matrix: new THREE.Matrix4().makeTranslation(SX, 0.3, SZ + dz) });
+    }
+    const frame = new THREE.Mesh(mergeGeoms(legs.concat(tops)), woodMat);
+    frame.castShadow = true;
+    frame.receiveShadow = true;
+    root.add(frame);
+    // three crates, and the fruit heaped in them
+    const crateParts = [];
+    const fruit = { orange: [], green: [], red: [] };
+    const crateZ = [SZ - 0.5, SZ, SZ + 0.5];
+    const kinds = ['orange', 'green', 'red'];
+    const fruitCol = { orange: 0xd4762c, green: 0x6f9a3e, red: 0xa8342a };
+    crateZ.forEach((cz, i) => {
+      crateParts.push({ geo: new THREE.BoxGeometry(0.42, 0.17, 0.42), matrix: new THREE.Matrix4().makeTranslation(SX, 0.93, cz) });
+      const kind = kinds[i % 3];
+      for (let n = 0; n < 6; n++) {
+        const g = new THREE.SphereGeometry(0.052, 6, 5);
+        fruit[kind].push({
+          geo: g,
+          matrix: new THREE.Matrix4().makeTranslation(
+            SX - 0.12 + (n % 3) * 0.12 + (n > 2 ? 0.03 : 0), 1.03, cz - 0.12 + (n % 2) * 0.16 + (n > 3 ? 0.06 : 0),
+          ),
+        });
+      }
+    });
+    const crates = new THREE.Mesh(mergeGeoms(crateParts), new THREE.MeshStandardMaterial({ color: 0x8a6a3c, roughness: 0.9, metalness: 0.03 }));
+    crates.castShadow = true;
+    root.add(crates);
+    for (const kind of Object.keys(fruit)) {
+      const m = new THREE.Mesh(mergeGeoms(fruit[kind]), new THREE.MeshStandardMaterial({
+        color: fruitCol[kind], roughness: 0.72, metalness: 0.02, emissive: fruitCol[kind], emissiveIntensity: 0.12,
+      }));
+      m.castShadow = true;
+      root.add(m);
+    }
+    // a little chalk price card leaning on the middle crate
+    const card = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x2b2f34, roughness: 0.95 }));
+    card.position.set(SX - 0.22, 1.12, SZ);
+    card.rotation.z = 0.12;
+    root.add(card);
+    colliders.push({ minX: SX - 0.35, maxX: SX + 0.35, minZ: SZ - 0.78, maxZ: SZ + 0.78 });
+  }
+
   // ---------------- a news kiosk on the east pavement ----------------
   // The east pavement between the food cart and the bus shelter was a bare walk with nothing to walk up
   // to. A newspaper kiosk stands there now: a dark green booth with a lit window of magazines and a
