@@ -340,6 +340,9 @@ peds.onReady(() => {
       recolor(barber, 0x24405a, 'shirt');
       chairShop.group.add(barber);
       chairShop.barberBody = barber;
+      // the barber works: his arm keeps a small cutting motion on top of the idle clip, and he still
+      // turns and raises a hand when the player walks in, like the shopkeepers behind the counters
+      registerKeeper(chairShop, barber, { cut: true });
     }
   }
 
@@ -901,13 +904,13 @@ function resetSim() {
 const keepers = [];
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-function registerKeeper(shop, body) {
+function registerKeeper(shop, body, opts = {}) {
   // glTF node names lose their dots on the way in (UpperArm.R arrives as UpperArmR), so match loosely
   const pick = (re) => { let found = null; body.traverse((o) => { if (!found && re.test(o.name || '')) found = o; }); return found; };
   const upper = pick(/upperarm.*r$/i) || pick(/upperarm/i);
   const lower = pick(/lowerarm.*r$/i) || pick(/lowerarm/i);
   const rec = {
-    shop, body, baseYaw: body.rotation.y, waveT: 0, amt: 0,
+    shop, body, baseYaw: body.rotation.y, waveT: 0, amt: 0, cut: !!opts.cut,
     upper, lower, axis: new THREE.Vector3(0, 0, 1), sign: 1,
   };
   if (upper) {
@@ -957,10 +960,13 @@ function updateKeepers(dt) {
     k.amt = damp(k.amt, k.waveT > 0 ? 1 : 0, 3.2, step);
     if (k.upper) {
       // arm out to the side, then the forearm flaps: a raised arm on its own reads as a stuck pose
-      _kq.setFromAxisAngle(k.axis, k.sign * 1.12 * k.amt);
+      // a barber keeps cutting while he waits: a small motion that never stops, on top of the wave
+      const idle = k.cut ? 0.26 + 0.07 * Math.sin(simTime * 4.6) : 0;
+      _kq.setFromAxisAngle(k.axis, k.sign * (1.12 * k.amt + idle));
       k.upper.quaternion.multiply(_kq);
       if (k.lower) {
-        _kq.setFromAxisAngle(k.axis, k.sign * k.amt * (0.42 + 0.38 * Math.sin(simTime * 9)));
+        const fore = k.amt * (0.42 + 0.38 * Math.sin(simTime * 9)) + (k.cut ? 0.2 + 0.12 * Math.sin(simTime * 4.6 + 0.7) : 0);
+        _kq.setFromAxisAngle(k.axis, k.sign * fore);
         k.lower.quaternion.multiply(_kq);
       }
     }
