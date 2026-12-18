@@ -56,16 +56,31 @@ export function buildWorld(scene, { mobile = false } = {}) {
   // a moon over the end of the street, with a soft halo: the sky was a clean gradient and the wide
   // shots had nothing to look at above the buildings. Fixed position, no rng.
   const moon = new THREE.Mesh(
-    new THREE.SphereGeometry(13, 20, 14),
-    new THREE.MeshBasicMaterial({ color: 0xf4ecd8, toneMapped: false, fog: false }),
+    new THREE.SphereGeometry(30, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0xf8f2e0, toneMapped: false, fog: false }),
   );
-  moon.position.set(-150, 132, -430);
+  // High over the rooftops on the sunset side of the street, so it sits above the orange horizon glow
+  // with the dark upper sky behind it. Down at the end of the street it was in the narrowest part of the
+  // frame and vanished; the halo is a soft sprite now, because a bigger sphere read as a grey coin with
+  // a hard edge.
+  moon.position.set(12, 430, 24);
   moon.frustumCulled = false;
   root.add(moon);
-  const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(30, 20, 14),
-    new THREE.MeshBasicMaterial({ color: 0xf4e6c8, transparent: true, opacity: 0.1, toneMapped: false, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }),
-  );
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width = 128;
+  haloCanvas.height = 128;
+  const hctx = haloCanvas.getContext('2d');
+  const grad = hctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,244,214,0.55)');
+  grad.addColorStop(0.35, 'rgba(255,236,196,0.16)');
+  grad.addColorStop(1, 'rgba(255,236,196,0)');
+  hctx.fillStyle = grad;
+  hctx.fillRect(0, 0, 128, 128);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(haloCanvas), transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+  }));
+  halo.scale.set(240, 240, 1);
   halo.position.copy(moon.position);
   halo.frustumCulled = false;
   root.add(halo);
