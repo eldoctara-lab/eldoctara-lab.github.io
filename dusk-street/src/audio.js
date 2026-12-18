@@ -228,6 +228,35 @@ export class Sound {
       tickLfo.start();
       this.ticker = { gain: tickGain };
 
+      // the manhole at z -24 vents steam, and a venting manhole hisses: a slow low rush of noise
+      // through a 620 Hz lowpass, with a 0.7 Hz wobble on its level so it breathes instead of
+      // sounding like a hiss loop. Silent unless the player is near that stretch of road.
+      const ventSrc = ctx.createBufferSource();
+      ventSrc.buffer = this.noiseBuf;
+      ventSrc.loop = true;
+      const ventFilter = ctx.createBiquadFilter();
+      ventFilter.type = 'lowpass';
+      ventFilter.frequency.value = 620;
+      ventFilter.Q.value = 0.7;
+      const ventWobble = ctx.createGain();
+      ventWobble.gain.value = 0.6;
+      const ventLfo = ctx.createOscillator();
+      ventLfo.type = 'sine';
+      ventLfo.frequency.value = 0.7;
+      const ventDepth = ctx.createGain();
+      ventDepth.gain.value = 0.4;
+      ventLfo.connect(ventDepth);
+      ventDepth.connect(ventWobble.gain);
+      const ventGain = ctx.createGain();
+      ventGain.gain.value = 0;
+      ventSrc.connect(ventFilter);
+      ventFilter.connect(ventWobble);
+      ventWobble.connect(ventGain);
+      ventGain.connect(master);
+      ventSrc.start();
+      ventLfo.start();
+      this.vent = { gain: ventGain };
+
       // Inside a shop the street drops away and the room takes over: the arcade blips, the deli fridge
       // hums, the barber has a radio on. One layer each, all silent unless the player is in that shop.
       const arcadeOsc = ctx.createOscillator();
@@ -349,7 +378,7 @@ export class Sound {
     o.stop(t + decay + 0.05); o2.stop(t + decay + 0.05);
   }
 
-  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, nearCrossing = 0, shopKind = '', shopNear = 0 }) {
+  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, nearCrossing = 0, nearVent = 0, shopKind = '', shopNear = 0 }) {
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -387,6 +416,10 @@ export class Sound {
     if (this.ticker) {
       const nc = nearCrossing < 0 ? 0 : nearCrossing > 1 ? 1 : nearCrossing;
       this.ticker.gain.gain.setTargetAtTime(nc * 0.022, now, 0.2);
+    }
+    if (this.vent) {
+      const nv = nearVent < 0 ? 0 : nearVent > 1 ? 1 : nearVent;
+      this.vent.gain.gain.setTargetAtTime(nv * 0.32, now, 0.3);
     }
     if (this.shop) {
       const on = shopKind ? (shopNear < 0 ? 0 : shopNear > 1 ? 1 : shopNear) : 0;
