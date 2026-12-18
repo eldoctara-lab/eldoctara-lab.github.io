@@ -180,6 +180,24 @@ export class Sound {
       hissSrc.start();
       this.scooter = { whine: whineGain, hiss: hissGain, filter: whineFilter };
 
+      // the busker on the east pavement actually plays: a nylon-string guitar, notes plucked on a
+      // fixed 16-step phrase in A minor pentatonic with a bass note on the first and ninth step.
+      // Every note is scheduled a step ahead with its own decay envelope, so it reads as somebody
+      // playing a tune and not a drone. Silent until you are within earshot of the corner.
+      const buskerGain = ctx.createGain();
+      buskerGain.gain.value = 0;
+      buskerGain.connect(master);
+      this.busker = {
+        gain: buskerGain,
+        next: 0,
+        step: 0,
+        phrase: [440, 0, 523.25, 329.63, 0, 293.66, 0, 261.63, 220, 0, 329.63, 0, 392, 0, 440, 0],
+        bars: 0,
+        // the phrase moves up a little every time round (0, +2, +4, +2 semitones) so a busker playing
+        // the same four seconds all night does not wear thin, while the bass stays on A underneath
+        shifts: [1, 1.1225, 1.2599, 1.1225],
+      };
+
       // Inside a shop the street drops away and the room takes over: the arcade blips, the deli fridge
       // hums, the barber has a radio on. One layer each, all silent unless the player is in that shop.
       const arcadeOsc = ctx.createOscillator();
@@ -252,7 +270,56 @@ export class Sound {
     }
   }
 
-  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, shopKind = '', shopNear = 0 }) {
+  // one step of the busker's phrase, scheduled slightly ahead of the clock so the timing does not
+  // jitter with the frame rate
+  strum(now) {
+    const b = this.busker;
+    if (!b.next || b.next < now - 0.5) b.next = now + 0.05;
+    let guard = 0;
+    while (b.next < now + 0.35 && guard++ < 6) {
+      const i = b.step % 16;
+      const t = b.next;
+      const f = b.phrase[i];
+      const down = i === 0 || i === 8;
+      const shift = b.shifts[b.bars % 4];
+      if (f) this.pluck(t, f * shift, down ? 0.078 : 0.046, 0.6);
+      if (down) this.pluck(t, 110, 0.07, 1.0);
+      b.next = t + (i % 4 === 3 ? 0.42 : 0.26);
+      b.step = (b.step + 1) % 16;
+      if (b.step === 0) b.bars = (b.bars + 1) % 4;
+    }
+  }
+
+  // a plucked string: a triangle plus a quiet sawtooth an octave up through a lowpass, with a fast
+  // attack and an exponential decay. Short-lived nodes, so nothing is left running in the graph.
+  pluck(t, freq, amp, decay) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = freq;
+    const o2 = ctx.createOscillator();
+    o2.type = 'sawtooth';
+    o2.frequency.value = freq * 2.006;
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.22;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 2400;
+    f.Q.value = 0.7;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(amp, t + 0.01);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(env);
+    o2.connect(g2);
+    g2.connect(env);
+    env.connect(f);
+    f.connect(this.busker.gain);
+    o.start(t); o2.start(t);
+    o.stop(t + decay + 0.05); o2.stop(t + decay + 0.05);
+  }
+
+  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, shopKind = '', shopNear = 0 }) {
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -280,6 +347,12 @@ export class Sound {
       this.scooter.whine.gain.setTargetAtTime(ns * 0.07, now, 0.16);
       this.scooter.hiss.gain.setTargetAtTime(ns * ns * 0.032, now, 0.2);
       this.scooter.filter.frequency.setTargetAtTime(700 + ns * 900, now, 0.25);
+    }
+    if (this.busker) {
+      const nb = nearBusker < 0 ? 0 : nearBusker > 1 ? 1 : nearBusker;
+      this.busker.gain.gain.setTargetAtTime(nb, now, 0.25);
+      if (nb > 0.02) this.strum(now);
+      else this.busker.next = 0;
     }
     if (this.shop) {
       const on = shopKind ? (shopNear < 0 ? 0 : shopNear > 1 ? 1 : shopNear) : 0;

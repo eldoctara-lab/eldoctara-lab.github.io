@@ -142,6 +142,10 @@ const peds = spawnPeds(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBIL
 
 // every shop gets a real person behind the counter, from the same body family as the crowd: the old
 // capsule blob read as a mannequin and was half hidden by the counter anyway
+// where the busker stands on the east pavement, so the mix can find him
+const BUSKER_POS = { x: 9.55, z: -4.0 };
+let buskerLevel = 0;
+
 // state for the deli shopper; declared before the peds-ready callback so the callback can use it
 const shopperActor = {
   body: null, state: 'home', t: 0, home: new THREE.Vector3(), bag: null, deli: null, trips: 0,
@@ -253,7 +257,7 @@ peds.onReady(() => {
   // a bone rotation, because a guitar floating in front of a body with both arms down reads as pasted on.
   const busker = peds.stand(krng);
   if (busker) {
-    busker.position.set(9.55, 0, -4.0);
+    busker.position.set(BUSKER_POS.x, 0, BUSKER_POS.z);
     busker.rotation.y = -Math.PI / 2;
     scene.add(busker);
     peds.waitAt(busker);
@@ -873,6 +877,9 @@ function simulate(dt, c) {
     if (d < scootD) scootD = d;
   }
   const scootProx = clamp(1 - scootD / 24, 0, 1);
+  // the busker is a fixed spot on the pavement, so his guitar comes up as you walk toward the corner
+  const buskerProx = clamp(1 - Math.hypot(focus.x - BUSKER_POS.x, focus.z - BUSKER_POS.z) / 22, 0, 1);
+  buskerLevel = buskerProx;
   // which shop the player is in, or standing right outside: each room has its own sound
   let shopKind = '';
   let shopNear = 0;
@@ -894,6 +901,7 @@ function simulate(dt, c) {
     nearCar: carProx,
     nearPed: pedProx,
     nearScooter: scootProx,
+    nearBusker: buskerProx,
     shopKind,
     shopNear,
   });
@@ -1484,6 +1492,7 @@ window.__mix = () => (sound.ready ? {
   passing: +sound.passing.gain.gain.value.toFixed(3),
   crowd: +sound.crowd.gain.gain.value.toFixed(3),
   scooter: +(sound.scooter ? sound.scooter.whine.gain.value : 0).toFixed(3),
+  busker: +(sound.busker ? sound.busker.gain.gain.value : 0).toFixed(3),
   arcade: +(sound.shop ? sound.shop.arcade.gain.value : 0).toFixed(3),
   fridge: +(sound.shop ? sound.shop.fridge.gain.value : 0).toFixed(3),
   radio: +(sound.shop ? sound.shop.radio.gain.value : 0).toFixed(3),
@@ -1495,6 +1504,7 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
   const STATES = {
     idle: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0 },
     scooter: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 1 },
+    busker: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0, nearBusker: 1 },
     still: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },
     walk: { mode: 'foot', speed: 3.2, throttle: 0, brake: 0, handbrake: false, walking: true, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },
     inside: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.2, nearPed: 0 },
@@ -1545,6 +1555,7 @@ window.__greeters = () => keepers.map((k) => ({
   elbowX: k.lower ? +k.lower.getWorldPosition(new THREE.Vector3()).x.toFixed(3) : null,
 }));
 window.__objective = () => objective.debug();
+window.__buskerLevel = () => +buskerLevel.toFixed(3);
 window.__crossers = () => crossers.map((c) => ({ state: c.state, x: +c.body.position.x.toFixed(2),
   z: +c.body.position.z.toFixed(2), trips: c.trips }));
 window.__shopper = () => (shopperActor.body ? { state: shopperActor.state, t: +shopperActor.t.toFixed(1),
