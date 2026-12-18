@@ -989,6 +989,51 @@ export function buildWorld(scene, { mobile = false } = {}) {
   }
   // the cart is solid: walk into it and you stop, like a car or a wall
   colliders.push({ minX: 10.0, maxX: 11.1, minZ: 7.1, maxZ: 8.9 });
+
+  // ---------------- litter bins ----------------
+  // The pavement had nothing on it at knee height except people: no bins, so the street read as swept
+  // clean. Two street bins, at fixed spots by the bus stop and outside the deli, built from four parts
+  // each and merged into one mesh per bin. No rng draws, no layout change.
+  {
+    const binSpots = [[7.75, 19.1, 0.0], [-7.75, -13.6, 0.6]];
+    const bodies = [];
+    const bands = [];
+    const lids = [];
+    for (const [bx, bz, rot] of binSpots) {
+      bodies.push({
+        geo: new THREE.CylinderGeometry(0.28, 0.24, 0.8, 10),
+        matrix: new THREE.Matrix4().makeTranslation(bx, 0.44, bz),
+      });
+      bands.push({
+        geo: new THREE.CylinderGeometry(0.3, 0.3, 0.07, 10),
+        matrix: new THREE.Matrix4().makeTranslation(bx, 0.86, bz),
+      });
+      const dome = new THREE.SphereGeometry(0.29, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+      dome.rotateY(rot);
+      lids.push({ geo: dome, matrix: new THREE.Matrix4().makeTranslation(bx, 0.89, bz) });
+      bodies.push({
+        geo: new THREE.CylinderGeometry(0.26, 0.29, 0.09, 10),
+        matrix: new THREE.Matrix4().makeTranslation(bx, 0.045, bz),
+      });
+      colliders.push({ minX: bx - 0.34, maxX: bx + 0.34, minZ: bz - 0.34, maxZ: bz + 0.34 });
+    }
+    const bodyMesh = new THREE.Mesh(mergeGeoms(bodies), new THREE.MeshStandardMaterial({
+      color: 0x2f4a3a, roughness: 0.82, metalness: 0.12, emissive: 0x0e1712, emissiveIntensity: 0.9,
+    }));
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    root.add(bodyMesh);
+    const bandMesh = new THREE.Mesh(mergeGeoms(bands), new THREE.MeshStandardMaterial({
+      color: 0x9aa2ab, roughness: 0.42, metalness: 0.55, emissive: 0x232a31, emissiveIntensity: 1.0,
+    }));
+    bandMesh.castShadow = true;
+    root.add(bandMesh);
+    const lidMesh = new THREE.Mesh(mergeGeoms(lids), new THREE.MeshStandardMaterial({
+      color: 0x27362c, roughness: 0.75, metalness: 0.2, emissive: 0x0b120e, emissiveIntensity: 0.9,
+    }));
+    lidMesh.castShadow = true;
+    root.add(lidMesh);
+  }
   // a warm little light under the canopy so the cart is a bright spot on the pavement
   const cartLamp = new THREE.PointLight(0xffc07a, 9, 8, 2);
   cartLamp.position.set(CART.x - 0.4, 2.3, CART.z);
