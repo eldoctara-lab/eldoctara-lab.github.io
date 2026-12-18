@@ -247,6 +247,37 @@ peds.onReady(() => {
     scene.add(looker);
   }
 
+  // a busker on the east pavement with an open case in front of him: the street had people walking and
+  // people waiting, but nobody doing anything. Fixed spot, no rng() calls of its own beyond the body.
+  const busker = peds.stand(krng);
+  if (busker) {
+    busker.position.set(9.55, 0, -4.0);
+    busker.rotation.y = -Math.PI / 2;
+    scene.add(busker);
+    peds.waitAt(busker);
+    // the guitar rides the body group rather than a hand bone: bone-attached props do not show on these
+    // rigs, and a body-level prop at chest height reads the same from the pavement
+    const guitar = new THREE.Group();
+    const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.54, 0.12), new THREE.MeshStandardMaterial({ color: 0xd09a52, roughness: 0.55, emissive: 0x6a4218, emissiveIntensity: 0.45 }));
+    guitar.add(gBody);
+    const gNeck = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.58, 0.07), new THREE.MeshStandardMaterial({ color: 0x6a4a28, roughness: 0.7, emissive: 0x33200e, emissiveIntensity: 0.4 }));
+    gNeck.position.set(0, 0.5, 0.02);
+    guitar.add(gNeck);
+    guitar.position.set(0.18, 1.1, 0.32);
+    guitar.rotation.set(0.3, 0, -0.25);
+    busker.add(guitar);
+    // an open case on the ground with a few coins in it
+    const caseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.72), new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.85 }));
+    caseMesh.position.set(0.55, 0.06, 0.1);
+    busker.add(caseMesh);
+    const coinMat = new THREE.MeshStandardMaterial({ color: 0xd8b24a, roughness: 0.35, metalness: 0.7, emissive: 0x5a4412, emissiveIntensity: 0.6 });
+    for (let i = 0; i < 4; i++) {
+      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.008, 8), coinMat);
+      coin.position.set(0.45 + (i % 2) * 0.14, 0.11, -0.12 + i * 0.13);
+      busker.add(coin);
+    }
+  }
+
   // the street food vendor, behind his cart: world.js already builds the cart and its umbrella at
   // (10.55, 8.0), but nobody was standing at it. He faces the cart, back to the road, where a vendor
   // would stand.
