@@ -112,12 +112,30 @@ export function buildShop(opts) {
   // ---------- front wall with a doorway ----------
   const doorH = 2.55;
   const panelLen = halfW - DOOR_HALF;
+  // Each side of the door is a wall with a tall window opening cut in it - a kick panel below, a narrow
+  // band above and a pillar at each end - with the shop's display sitting in the opening. A recess
+  // buried inside a solid panel is invisible from the pavement, which is what the first attempt did.
+  const winBottom = 0.55;
+  const winTop = 2.45;
   for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(T, doorH, panelLen), wallMat);
-    p.position.set(faceX, floorY + doorH / 2, zc + s * (DOOR_HALF + panelLen / 2));
-    p.castShadow = true;
-    p.receiveShadow = true;
-    group.add(p);
+    const pz = zc + s * (DOOR_HALF + panelLen / 2);
+    const kick = new THREE.Mesh(new THREE.BoxGeometry(T, winBottom, panelLen), wallMat);
+    kick.position.set(faceX, floorY + winBottom / 2, pz);
+    kick.castShadow = true;
+    kick.receiveShadow = true;
+    group.add(kick);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(T, doorH - winTop, panelLen), wallMat);
+    band.position.set(faceX, floorY + winTop + (doorH - winTop) / 2, pz);
+    band.castShadow = true;
+    band.receiveShadow = true;
+    group.add(band);
+    for (const e of [-1, 1]) {
+      const pillarW = 0.16;
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(T, winTop - winBottom, pillarW), wallMat);
+      pillar.position.set(faceX, floorY + (winBottom + winTop) / 2, pz + e * (panelLen / 2 - pillarW / 2));
+      pillar.castShadow = true;
+      group.add(pillar);
+    }
     colliders.push({
       minX: faceX - T / 2 - 0.05, maxX: faceX + T / 2 + 0.05,
       minZ: zc + s * DOOR_HALF, maxZ: zc + s * (DOOR_HALF + panelLen),
@@ -129,13 +147,50 @@ export function buildShop(opts) {
   group.add(header);
 
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x0b1016, roughness: 0.14, metalness: 0.45, transparent: true, opacity: 0.94,
+    color: 0x0b1016, roughness: 0.14, metalness: 0.45, transparent: true, opacity: 0.22,
     envMapIntensity: 1.3, emissive: new THREE.Color(tint).multiplyScalar(0.4), emissiveIntensity: 0.18,
   });
   for (const s of [-1, 1]) {
-    const g = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.62, panelLen * 0.78), glassMat);
-    g.position.set(faceX - side * (T / 2 + 0.02), floorY + 1.78, zc + s * (DOOR_HALF + panelLen / 2));
+    const pz = zc + s * (DOOR_HALF + panelLen / 2);
+    const openW = panelLen - 0.32;
+    const g = new THREE.Mesh(new THREE.BoxGeometry(0.05, winTop - winBottom - 0.1, openW), glassMat);
+    g.position.set(faceX - side * (T / 2 + 0.02), floorY + (winBottom + winTop) / 2, pz);
     group.add(g);
+
+    // the display in the opening: a warm lit back panel so the goods are not dark-on-dark, a shelf at
+    // 1.25 m, and four goods big enough to read from 4-5 m on the pavement
+    const back = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, winTop - winBottom, openW),
+      new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.85, emissive: 0x4a2f18, emissiveIntensity: 0.9 }),
+    );
+    back.position.set(faceX + side * 0.34, floorY + (winBottom + winTop) / 2, pz);
+    group.add(back);
+    const winShelfY = floorY + 1.25;
+    const winShelf = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, openW), woodMat);
+    winShelf.position.set(faceX + side * 0.16, winShelfY, pz);
+    group.add(winShelf);
+    const winLit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.05, openW * 0.94),
+      new THREE.MeshBasicMaterial({ color: 0xffe6bc, toneMapped: false }),
+    );
+    winLit.position.set(faceX + side * 0.2, floorY + winTop - 0.12, pz);
+    group.add(winLit);
+    const palette = /deli/i.test(name || '')
+      ? [0xe8b64a, 0xc4573f, 0x6fae63]
+      : /arcade/i.test(name || '')
+        ? [0x35c8ff, 0xff33c4, 0x63ff45]
+        : [0xcfd8e0, 0xa8b4c0, 0xd8b0c0];
+    for (let i = 0; i < 4; i++) {
+      const gw = openW / 4.6;
+      const col = palette[i % 3];
+      const item = new THREE.Mesh(
+        new THREE.BoxGeometry(0.26, 0.42 + (i % 2) * 0.14, gw),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: 0.05, emissive: col, emissiveIntensity: 0.45 }),
+      );
+      item.position.set(faceX + side * 0.14, winShelfY + 0.24 + (i % 2) * 0.07, pz - openW / 2 + gw * 0.75 + i * gw);
+      item.castShadow = true;
+      group.add(item);
+    }
   }
   // door frame
   for (const s of [-1, 1]) {
