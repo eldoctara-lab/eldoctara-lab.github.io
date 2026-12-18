@@ -1122,6 +1122,70 @@ export function buildWorld(scene, { mobile = false } = {}) {
     steam.push({ sp: quad, phase: i / 5, off: (i - 2) * 0.16 });
   }
 
+  // ---------------- a news kiosk on the east pavement ----------------
+  // The east pavement between the food cart and the bus shelter was a bare walk with nothing to walk up
+  // to. A newspaper kiosk stands there now: a dark green booth with a lit window of magazines and a
+  // lettered fascia over it, so that stretch has a bright thing at chest height. Fixed spot, no rng
+  // draws, no new light, one collider.
+  {
+    const KX = 9.2;
+    const KZ = 12.5;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x27453a, roughness: 0.72, metalness: 0.12 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x151a1e, roughness: 0.6, metalness: 0.35 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.1, 1.9), bodyMat);
+    body.position.set(KX, 1.05, KZ);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    root.add(body);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 2.2), trimMat);
+    roof.position.set(KX, 2.18, KZ);
+    roof.castShadow = true;
+    root.add(roof);
+    // the window: a drawn grid of magazine covers, unlit so it reads at dusk
+    const c = document.createElement('canvas');
+    c.width = 160; c.height = 100;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0b0e12'; g.fillRect(0, 0, 160, 100);
+    const covers = ['#e0503c', '#3f8fd0', '#e8c23c', '#79c07a', '#c07ad0', '#dfe3e8'];
+    for (let r = 0; r < 3; r++) {
+      for (let k = 0; k < 5; k++) {
+        const i = r * 5 + k;
+        g.fillStyle = covers[i % covers.length];
+        g.fillRect(6 + k * 30, 6 + r * 30, 25, 24);
+        g.fillStyle = 'rgba(255,255,255,0.5)';
+        g.fillRect(6 + k * 30, 6 + r * 30, 25, 5);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.95),
+      new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    face.position.set(KX - 0.755, 1.42, KZ);
+    face.rotation.y = -Math.PI / 2;
+    root.add(face);
+    // the ledge you lean on, and the fascia over the window
+    const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 1.66), trimMat);
+    ledge.position.set(KX - 0.85, 0.98, KZ);
+    ledge.castShadow = true;
+    root.add(ledge);
+    const fc = document.createElement('canvas');
+    fc.width = 192; fc.height = 40;
+    const fg = fc.getContext('2d');
+    fg.fillStyle = '#0d1014'; fg.fillRect(0, 0, 192, 40);
+    fg.fillStyle = '#ffd9a0';
+    fg.font = 'bold 26px system-ui, Helvetica, Arial, sans-serif';
+    fg.textAlign = 'center'; fg.textBaseline = 'middle';
+    fg.fillText('NEWS', 96, 22);
+    const ftex = new THREE.CanvasTexture(fc);
+    ftex.colorSpace = THREE.SRGBColorSpace;
+    const fascia = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.36),
+      new THREE.MeshBasicMaterial({ map: ftex, toneMapped: false }));
+    fascia.position.set(KX - 0.76, 2.0, KZ);
+    fascia.rotation.y = -Math.PI / 2;
+    root.add(fascia);
+    colliders.push({ minX: KX - 0.9, maxX: KX + 0.75, minZ: KZ - 0.95, maxZ: KZ + 0.95 });
+  }
+
   // ---------------- a manhole venting in the road ----------------
   // The road was the one surface with nothing on it but the traffic: the covers sat flat and dead. The
   // cover at (1.6, -24) - the cover loop puts one there - now vents a slow plume. Five puffs, each two
