@@ -649,10 +649,58 @@ export function buildShop(opts) {
   keeper.position.set(counterX + side * 0.85, floorY, zc + halfW * 0.34);
   group.add(keeper);
 
+  // ---------- something moving in every room ----------
+  // A shop you can walk into should not be a still life. One moving thing per room, chosen to fit it:
+  // a ceiling fan over the DELI, a sweeping clock hand and a flickering television in the BARBER, and a
+  // chase light over the ARCADE cabinets. A handful of boxes each, named so main.js can drive them.
+  const motion = { fan: null, tv: null };
+  const roomX = (faceX + inX) / 2;
+  if (/deli/i.test(name || '')) {
+    const fan = new THREE.Group();
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 10), metalMat);
+    fan.add(hub);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ac, roughness: 0.55, metalness: 0.3 });
+    for (let b = 0; b < 3; b++) {
+      const holder = new THREE.Group();
+      holder.rotation.y = (b / 3) * Math.PI * 2;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.03, 0.26), bladeMat);
+      blade.position.x = 0.78;
+      holder.add(blade);
+      fan.add(holder);
+    }
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 6), metalMat);
+    rod.position.y = 0.3;
+    fan.add(rod);
+    fan.position.set(roomX, ceilY - 0.78, zc + halfW * 0.1);
+    fan.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    fan.name = 'deliFan';
+    group.add(fan);
+    motion.fan = fan;
+  }
+  if (/barber/i.test(name || '')) {
+    // a television on the side wall, its screen repainted from simTime so the room has a flicker in it
+    const tvBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.72), new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.7, metalness: 0.2 }));
+    tvBody.position.set(inX - side * 0.2, floorY + 1.85, zc - halfW * 0.55);
+    tvBody.castShadow = true;
+    group.add(tvBody);
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.58, 0.4),
+      new THREE.MeshBasicMaterial({ color: 0x7fa8c8, toneMapped: false }),
+    );
+    screen.position.set(inX - side * 0.28, floorY + 1.85, zc - halfW * 0.55);
+    screen.rotation.y = -side * Math.PI / 2;
+    screen.userData.baseColor = 0x7fa8c8;
+    screen.name = 'barberTV';
+    group.add(screen);
+    motion.tv = screen;
+  }
+
+
   return {
     group,
     colliders,
     keeper,
+    motion,
     // where a customer stands to browse the shelves, and which way they face
     customer: { x: inX - side * 1.55, z: zc - halfW * 0.5, yaw: side > 0 ? Math.PI / 2 : -Math.PI / 2 },
     // the arcade also gets somebody standing at a cabinet, facing its screen

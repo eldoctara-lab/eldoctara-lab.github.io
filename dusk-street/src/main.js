@@ -691,6 +691,17 @@ function simulate(dt, c) {
     const b = 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(simTime * 2.4 + ph));
     m.material.color.setHex(m.userData.baseColor).multiplyScalar(b);
   }
+  // one moving thing per room on top of the arcade's own attract-mode screens: the DELI ceiling fan
+  // turns and the BARBER television flickers
+  for (const s of world.shops) {
+    const mv = s.motion;
+    if (!mv) continue;
+    if (mv.fan) mv.fan.rotation.y += dt * 3.4;
+    if (mv.tv) {
+      const f = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(simTime * 13.0)) * (0.65 + 0.35 * Math.sin(simTime * 3.1));
+      mv.tv.material.color.setHex(mv.tv.userData.baseColor).multiplyScalar(0.35 + 0.75 * f);
+    }
+  }
   shadowPlayer.position.set(player.pos.x, 0.02, player.pos.z);
   shadowCar.position.set(car.pos.x, 0.02, car.pos.z);
   shadowCar.rotation.y = car.yaw;
