@@ -156,6 +156,7 @@ const CROSS_Z = 16;
 const CROSS_FROM = -7.8;
 const CROSS_TO = 7.8;
 const crossers = [];
+const kids = [];
 let crossStartAt = -99;
 
 peds.onReady(() => {
@@ -485,6 +486,27 @@ peds.onReady(() => {
     scene.add(body);
     if (body.userData.mixer) { body.userData.mixer.setTime(0); body.userData.mixer.timeScale = 0; }
     crossers.push({ body, fromX: CROSS_FROM, toX: CROSS_TO, state: 'wait', t: 0, pause: 4.5 + i * 2.6, trips: 0 });
+  }
+
+  // three kids in the crowd: every body on the street is between 1.7 and 1.9 m, so a pavement of
+  // adults reads as a scale model. These are ordinary bodies with the whole group scaled down, which
+  // keeps the feet on the ground (the rig's own offset is inside the group) and the idle clip intact.
+  // All three stand still, so no walk cycle is being played at the wrong stride length, and they are
+  // spawned last so every rng draw above stays exactly where it was.
+  const KIDS = [
+    { x: 8.55, z: 20.6, yaw: -Math.PI / 2, scale: 0.66 },   // waiting under the shelter roof
+    { x: 8.35, z: 23.4, yaw: -Math.PI / 2, scale: 0.71 },   // at the kerb by the ad panel
+    { x: -9.75, z: -14.1, yaw: Math.PI / 2, scale: 0.63 },  // reading the deli's chalk board
+  ];
+  for (const k of KIDS) {
+    const kid = peds.stand(krng);
+    if (!kid) break;
+    kid.scale.setScalar(k.scale);
+    kid.position.set(k.x, 0, k.z);
+    kid.rotation.y = k.yaw;
+    scene.add(kid);
+    peds.waitAt(kid);
+    kids.push({ body: kid, scale: k.scale });
   }
 });
 // ---------------- a shopper who actually goes in ----------------
@@ -1563,6 +1585,7 @@ window.__greeters = () => keepers.map((k) => ({
 }));
 window.__objective = () => objective.debug();
 window.__buskerLevel = () => +buskerLevel.toFixed(3);
+window.__kids = () => kids.map((k) => ({ x: +k.body.position.x.toFixed(2), z: +k.body.position.z.toFixed(2), scale: k.scale, h: +(1.78 * k.scale).toFixed(2) }));
 window.__crossers = () => crossers.map((c) => ({ state: c.state, x: +c.body.position.x.toFixed(2),
   z: +c.body.position.z.toFixed(2), trips: c.trips }));
 window.__shopper = () => (shopperActor.body ? { state: shopperActor.state, t: +shopperActor.t.toFixed(1),
