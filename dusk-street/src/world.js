@@ -1245,6 +1245,53 @@ export function buildWorld(scene, { mobile = false } = {}) {
     colliders.push({ minX: KX - 0.9, maxX: KX + 0.75, minZ: KZ - 0.95, maxZ: KZ + 0.95 });
   }
 
+  // ---------------- washing lines across the street ----------------
+  // The band above the shops was cables and lit windows and nothing human: nobody on this street looked
+  // like they lived above it. Five lines of washing hang between the walls below the cables, so the
+  // floors over the shops read as flats. Fixed z list and fixed garments, no rng draws, merged into one
+  // mesh for the lines and one per cloth colour.
+  {
+    const faceX = ROAD_HALF + 5.2;
+    const lines = [-20, 4, 26, 50, -44];
+    const wireParts = [];
+    const clothByCol = [[], [], [], [], []];
+    const clothCols = [0xe8e4dc, 0x9fc4dd, 0xc4595a, 0xe0c56a, 0x8fae86];
+    for (let i = 0; i < lines.length; i++) {
+      const z = lines[i];
+      const yTop = 7.9 + (i % 3) * 0.5;
+      const sag = 0.75;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(faceX, yTop, z),
+        new THREE.Vector3(0, yTop - sag, z + ((i % 2) ? 0.3 : -0.3)),
+        new THREE.Vector3(-faceX, yTop, z),
+      ]);
+      wireParts.push({ geo: new THREE.TubeGeometry(curve, 12, 0.028, 4, false) });
+      for (let k = 0; k < 7; k++) {
+        const x = faceX - (0.10 + k * 0.13) * faceX * 2;
+        const y = yTop - sag * (1 - Math.pow(x / faceX, 2));
+        const w = 0.46 + ((i + k) % 3) * 0.1;
+        const h = 0.68 + ((i * 2 + k) % 3) * 0.16;
+        clothByCol[(i + k) % 5].push({
+          geo: new THREE.PlaneGeometry(w, h),
+          matrix: new THREE.Matrix4().makeTranslation(x, y - h / 2 - 0.03, z + (k % 2 ? 0.05 : -0.05)),
+        });
+      }
+    }
+    const wires = new THREE.Mesh(mergeGeoms(wireParts), new THREE.MeshStandardMaterial({
+      color: 0x1a1c20, roughness: 0.9, metalness: 0.05,
+    }));
+    root.add(wires);
+    for (let c = 0; c < clothByCol.length; c++) {
+      if (!clothByCol[c].length) continue;
+      const m = new THREE.Mesh(mergeGeoms(clothByCol[c]), new THREE.MeshStandardMaterial({
+        color: clothCols[c], roughness: 0.95, metalness: 0.0,
+        side: THREE.DoubleSide, emissive: clothCols[c], emissiveIntensity: 0.14,
+      }));
+      m.castShadow = false;
+      root.add(m);
+    }
+  }
+
   // ---------------- a manhole venting in the road ----------------
   // The road was the one surface with nothing on it but the traffic: the covers sat flat and dead. The
   // cover at (1.6, -24) - the cover loop puts one there - now vents a slow plume. Five puffs, each two
