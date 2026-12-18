@@ -550,6 +550,41 @@ export function buildWorld(scene, { mobile = false } = {}) {
     esc.castShadow = true;
     buildingGroup.add(esc);
   }
+  // ---------------- overhead cables across the street ----------------
+  // The sky over the road was empty between the rooftops, so every wide shot toward the sunset ended
+  // in a clean gradient. A handful of sagging cables strung from the east wall to the west wall fill
+  // that band as silhouettes. Fixed z list and fixed attach heights, no rng draws, all merged into
+  // one mesh: the street layout and the building sequence are untouched.
+  {
+    const faceX = ROAD_HALF + 5.2;
+    const spans = [-150, -122, -96, -70, -30, -8, 14, 38, 60, 86, 112, 140];
+    const cableParts = [];
+    for (let i = 0; i < spans.length; i++) {
+      const z = spans[i];
+      const yA = 9.3 + ((i * 3) % 4) * 0.7;
+      const yB = 9.3 + ((i * 5 + 2) % 4) * 0.7;
+      const sag = 1.0 + ((i * 7) % 5) * 0.22;
+      // three wires per span, the way a real street hangs them: a group of parallel lines reads at
+      // play distance where a single 5 cm tube disappears into the sky
+      for (let k = 0; k < 3; k++) {
+        const dy = k * 0.34;
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(faceX, yA + dy, z + k * 0.18),
+          new THREE.Vector3(0, (yA + yB) / 2 - sag + dy, z + ((i % 3) - 1) * 0.5 + k * 0.18),
+          new THREE.Vector3(-faceX, yB + dy, z + k * 0.18),
+        ]);
+        cableParts.push({ geo: new THREE.TubeGeometry(curve, 10, 0.075, 5, false) });
+      }
+    }
+    const cables = new THREE.Mesh(mergeGeoms(cableParts), new THREE.MeshStandardMaterial({
+      color: 0x14161a, roughness: 0.92, metalness: 0.05,
+    }));
+    cables.castShadow = false;
+    cables.receiveShadow = false;
+    buildingGroup.add(cables);
+    if (typeof window !== 'undefined') window.__cables = cables;
+  }
+
   // the display windows: one mesh per material, so six shopfronts cost six draw calls, not sixty
   if (winParts.dark.length) {
     const add = (parts, mat, shadow) => {
