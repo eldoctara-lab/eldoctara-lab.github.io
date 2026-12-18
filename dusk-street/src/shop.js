@@ -858,6 +858,62 @@ export function buildShop(opts) {
   }
 
 
+  // ---------------- an A-board on the pavement ----------------
+  // The walk-in shops had a doorway and a lit window and nothing on the pavement in front of them.
+  // Each one now stands a chalk A-board beside its door, on the street side, fixed offsets from the
+  // facade so nothing is drawn from rng and no shop moves.
+  {
+    const boardZ = zc + 1.9;
+    const boardX = faceX - side * 1.15;
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.88, metalness: 0.03 });
+    const board = new THREE.Group();
+    // chalk writing, drawn once per shop: pale strokes on a dark slate, so it reads as a sign at 3 m
+    const cc = document.createElement('canvas');
+    cc.width = 64; cc.height = 96;
+    const cx = cc.getContext('2d');
+    cx.fillStyle = '#22262a';
+    cx.fillRect(0, 0, 64, 96);
+    const lines = [
+      [9, 15, 44, 4], [9, 26, 30, 2], [9, 34, 38, 2], [9, 42, 24, 2],
+      [9, 50, 34, 2], [9, 58, 44, 2], [9, 66, 20, 2], [14, 76, 36, 3], [14, 84, 26, 2],
+    ];
+    cx.strokeStyle = '#ece8dc';
+    for (const [x0, y0, len, lw] of lines) {
+      cx.lineWidth = lw;
+      cx.beginPath();
+      cx.moveTo(x0, y0);
+      cx.lineTo(x0 + len, y0 + ((y0 % 5) - 2));
+      cx.stroke();
+    }
+    const chalkTex = new THREE.CanvasTexture(cc);
+    chalkTex.anisotropy = 4;
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: chalkTex, roughness: 0.92, metalness: 0.0, emissive: 0x2a2c2e, emissiveIntensity: 1.0,
+    });
+    for (const s2 of [-1, 1]) {
+      const leaf = new THREE.Group();
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.92, 0.58), frameMat);
+      back.position.y = 0.46;
+      back.castShadow = true;
+      leaf.add(back);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.78), faceMat);
+      face.position.set(s2 * 0.031, 0.47, 0);
+      face.rotation.y = s2 > 0 ? Math.PI / 2 : -Math.PI / 2;
+      leaf.add(face);
+      leaf.position.x = s2 * 0.17;
+      leaf.rotation.z = -s2 * 0.32;
+      board.add(leaf);
+    }
+    board.position.set(boardX, floorY, boardZ);
+    board.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    group.add(board);
+    colliders.push({
+      minX: boardX - 0.34, maxX: boardX + 0.34,
+      minZ: boardZ - 0.38, maxZ: boardZ + 0.38,
+    });
+  }
+
+
   return {
     group,
     colliders,
