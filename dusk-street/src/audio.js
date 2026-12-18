@@ -283,9 +283,9 @@ export class Sound {
     }
     if (this.shop) {
       const on = shopKind ? (shopNear < 0 ? 0 : shopNear > 1 ? 1 : shopNear) : 0;
-      this.shop.arcade.gain.setTargetAtTime(shopKind === 'ARCADE' ? on * 0.05 : 0, now, 0.25);
-      this.shop.fridge.gain.setTargetAtTime(shopKind === 'DELI' ? on * 0.05 : 0, now, 0.25);
-      this.shop.radio.gain.setTargetAtTime(shopKind === 'BARBER' ? on * 0.042 : 0, now, 0.25);
+      this.shop.arcade.gain.setTargetAtTime(shopKind === 'ARCADE' ? on * 0.02 : 0, now, 0.25);
+      this.shop.fridge.gain.setTargetAtTime(shopKind === 'DELI' ? on * 0.013 : 0, now, 0.25);
+      this.shop.radio.gain.setTargetAtTime(shopKind === 'BARBER' ? on * 0.15 : 0, now, 0.25);
     }
 
     if (mode === 'car') {
