@@ -272,7 +272,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const acParts = [];
   const escapeParts = [];
   // display windows for the shops you cannot walk into, merged into a handful of meshes at the end
-  const winParts = { dark: [], frame: [], goodsA: [], goodsB: [], lit: [], glass: [] };
+  const winParts = { dark: [], frame: [], goodsA: [], goodsB: [], goodsC: [], goodsD: [], lit: [], glass: [] };
   const AW_COLORS = [0xb23a3a, 0x2f6f5e, 0x8a5a1e];
   const variants = PALETTES.map((p, i) => makeFacade(900 + i * 37, p));
   const buildingGroup = new THREE.Group();
@@ -460,7 +460,11 @@ export function buildWorld(scene, { mobile = false } = {}) {
           // three goods on the shelf, alternating colour so no two shopfronts are the same row
           for (let g = 0; g < 3; g++) {
             const gz = zc - winW / 2 + winW * (0.22 + g * 0.28);
-            const tgt = (bi + g) % 2 === 0 ? winParts.goodsA : winParts.goodsB;
+            // four goods palettes keyed off the building index, so walking down the street no two
+            // shopfronts in a row show the same window. Index arithmetic only, no rng: the layout is
+            // untouched.
+            const pick = (bi + g) % 4;
+            const tgt = pick === 0 ? winParts.goodsA : pick === 1 ? winParts.goodsB : pick === 2 ? winParts.goodsC : winParts.goodsD;
             tgt.push({
               geo: new THREE.BoxGeometry(0.2, 0.38, Math.min(0.5, winW / 4.0)),
               matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.14, wy - 0.28, gz),
@@ -527,6 +531,8 @@ export function buildWorld(scene, { mobile = false } = {}) {
     add(winParts.frame, new THREE.MeshStandardMaterial({ color: 0x2b2118, roughness: 0.85, metalness: 0.05 }), true);
     add(winParts.goodsA, new THREE.MeshStandardMaterial({ color: 0xe8b64a, roughness: 0.75, metalness: 0.05, emissive: 0x6a4a12, emissiveIntensity: 1.0 }));
     add(winParts.goodsB, new THREE.MeshStandardMaterial({ color: 0xcfd8e0, roughness: 0.7, metalness: 0.05, emissive: 0x4a5a66, emissiveIntensity: 1.0 }));
+    add(winParts.goodsC, new THREE.MeshStandardMaterial({ color: 0xc4573f, roughness: 0.78, metalness: 0.05, emissive: 0x5a1f12, emissiveIntensity: 1.0 }));
+    add(winParts.goodsD, new THREE.MeshStandardMaterial({ color: 0x6fae63, roughness: 0.8, metalness: 0.05, emissive: 0x1e4a1c, emissiveIntensity: 1.0 }));
     add(winParts.lit, new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }));
     add(winParts.glass, new THREE.MeshStandardMaterial({
       color: 0xbfd8e8, transparent: true, opacity: 0.2, roughness: 0.2, metalness: 0.1, depthWrite: false,
