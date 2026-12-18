@@ -157,6 +157,7 @@ const CROSS_FROM = -7.8;
 const CROSS_TO = 7.8;
 const crossers = [];
 const kids = [];
+let vendUser = null;
 let crossStartAt = -99;
 
 peds.onReady(() => {
@@ -507,6 +508,19 @@ peds.onReady(() => {
     scene.add(kid);
     peds.waitAt(kid);
     kids.push({ body: kid, scale: k.scale });
+  }
+
+  // somebody using the drinks machine: it stood against the wall with nobody ever at it, so it read as
+  // decoration. One body from the same crowd stands square in front of the lit face, facing it, spawned
+  // last so every rng draw above stays exactly where it was.
+  {
+    const user = peds.stand(krng);
+    if (user) {
+      user.position.set(-10.02, 0, -22.6);
+      user.rotation.y = -Math.PI / 2;
+      scene.add(user);
+      vendUser = user;
+    }
   }
 });
 // ---------------- a shopper who actually goes in ----------------
@@ -1597,6 +1611,7 @@ window.__greeters = () => keepers.map((k) => ({
 }));
 window.__objective = () => objective.debug();
 window.__buskerLevel = () => +buskerLevel.toFixed(3);
+window.__vendUser = () => (vendUser ? { x: +vendUser.position.x.toFixed(2), z: +vendUser.position.z.toFixed(2), yaw: +vendUser.rotation.y.toFixed(2) } : null);
 window.__kids = () => kids.map((k) => ({ x: +k.body.position.x.toFixed(2), z: +k.body.position.z.toFixed(2), scale: k.scale, h: +(1.78 * k.scale).toFixed(2) }));
 window.__crossers = () => crossers.map((c) => ({ state: c.state, x: +c.body.position.x.toFixed(2),
   z: +c.body.position.z.toFixed(2), trips: c.trips }));
