@@ -1122,6 +1122,34 @@ export function buildWorld(scene, { mobile = false } = {}) {
     steam.push({ sp: quad, phase: i / 5, off: (i - 2) * 0.16 });
   }
 
+  // ---------------- a manhole venting in the road ----------------
+  // The road was the one surface with nothing on it but the traffic: the covers sat flat and dead. The
+  // cover at (1.6, -24) - the cover loop puts one there - now vents a slow plume. Five puffs, each two
+  // crossed quads so it reads from either pavement, unlit pale quads like the cart's steam, rising
+  // 2.5 m and fading out as they go. Fixed position, no rng draws.
+  const vent = [];
+  {
+    const VX = 1.6;
+    const VZ = -24;
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Group();
+      for (const a of [0, Math.PI / 2]) {
+        const quad = new THREE.Mesh(
+          new THREE.PlaneGeometry(1, 1),
+          new THREE.MeshBasicMaterial({
+            map: steamTex, transparent: true, opacity: 0, depthWrite: false,
+            side: THREE.DoubleSide, color: 0xe9eef2, toneMapped: false,
+          }),
+        );
+        quad.rotation.y = a;
+        g.add(quad);
+      }
+      g.position.set(VX, 0.12, VZ);
+      root.add(g);
+      vent.push({ g, phase: i / 5, off: (i - 2) * 0.14, quads: g.children });
+    }
+  }
+
   // ---------------- a sign with a dying tube ----------------
   // Every sign on the street burned steady, which made the row read as a texture instead of electrics.
   // One fixed sign - the one nearest z 30, picked by index arithmetic, no rng - stutters on a 9 s
@@ -1248,6 +1276,16 @@ export function buildWorld(scene, { mobile = false } = {}) {
       const w = 0.62 + k * 1.5;
       s.sp.scale.set(w, w, w);
       s.sp.material.opacity = Math.sin(Math.PI * Math.min(1, k * 1.12)) * 0.46;
+    }
+    // the manhole plume: slow, wide, leaning a little as it rises
+    for (const v of vent) {
+      v.phase = (v.phase + dt * 0.19) % 1;
+      const k = v.phase;
+      v.g.position.set(1.6 - k * 0.38, 0.12 + k * 2.5, -24 + v.off + k * 0.22);
+      const w = 0.5 + k * 1.9;
+      v.g.scale.set(w, w, w);
+      const op = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 0.3;
+      for (const q of v.quads) q.material.opacity = op;
     }
     // move the sun's shadow frustum with the action
     sun.target.position.set(focus.x, 0, focus.z);
