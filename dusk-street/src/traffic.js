@@ -1,8 +1,10 @@
 // Traffic that actually drives: CC0 car bodies from fleet.js looping along the road in both directions.
 // Bodies, paints, speeds and spacing all vary, so the street is not the same car passing twice.
+import * as THREE from 'three';
 import { loadFleet, makeFleetCar, makeBus, makeScooter } from './fleet.js';
 import { mulberry32 } from './util.js';
 
+const PARKED = { x: 5.65, z: -34 };
 const PAINTS = [0x2f4258, 0x6d2f2f, 0x2f5a45, 0x5a4a2f, 0x3a3a44, 0x8a8f96, 0x1f2a3a, 0x6b6f76,
   0xb8942f, 0xc9c6bd, 0x4a6b8a, 0x7a4a6b];
 
@@ -45,6 +47,26 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     scooter2.position.set(-4.0, 0, -150 + 0.5 * 300);
     scene.add(scooter2);
     cars.push({ body: scooter2, dir: 1, lane: -4.0, speed: 10.5, len: 1.4, weave: true, weaveT: 1.7 });
+    // a car left at the kerb with its hazards on: the street had traffic that never stops. Parked in the
+    // outer lane against the kerb, clear of the moving lanes, so nothing drives through it.
+    const parked = makeFleetCar(models, 3, 0x7f8890);
+    if (parked) {
+      parked.rotation.y = 0;
+      parked.position.set(PARKED.x, 0, PARKED.z);
+      scene.add(parked);
+      const hazGeo = new THREE.BoxGeometry(0.2, 0.11, 0.06);
+      const lamps = [];
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const m = new THREE.Mesh(hazGeo, new THREE.MeshBasicMaterial({ color: 0xffb347, toneMapped: false }));
+          m.position.set(sx * 0.72, 0.62, sz * 1.95);
+          parked.add(m);
+          lamps.push(m);
+        }
+      }
+      parkedLamps = lamps;
+      parkedBody = parked;
+    }
     const bus = makeBus();
     bus.rotation.y = 0;
     bus.position.set(3.2, 0, -150 + 0.62 * 300);
@@ -54,11 +76,24 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     cars.push({ body: bus, dir: -1, lane: 3.2, speed: 5.6, len: 9.6, stopZ: 22, dwell: 0, stopped: false });
   });
 
+  let parkedLamps = [];
+  let parkedBody = null;
+  let hazT = 0;
   const WRAP = 155;
   const honks = [];
   return {
     // a car that has been stopped by somebody standing in its lane leans on the horn once
     takeHonks: () => honks.splice(0, honks.length),
+    // world boxes of the moving bodies and of the parked car, for overlap checks
+    boxes: () => cars.map((c) => {
+      const b = new THREE.Box3().setFromObject(c.body);
+      return { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z };
+    }),
+    parkedBox: () => {
+      if (!parkedBody) return null;
+      const b = new THREE.Box3().setFromObject(parkedBody);
+      return { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z };
+    },
     // where every moving body is, for the debug hooks
     list: () => cars.map((c) => ({
       x: +c.body.position.x.toFixed(2), z: +c.body.position.z.toFixed(2),
@@ -72,6 +107,10 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     // playerPos is passed only while the player is on foot: a car brakes for somebody standing in
     // its lane instead of driving through them. opts.blockers adds more people (the crossers).
     update(dt, playerPos, opts = {}) {
+      // the parked car's hazards: on and off together, the way a stopped car flashes them
+      hazT += dt;
+      const blink = (hazT % 1.1) < 0.55;
+      for (const m of parkedLamps) m.visible = blink;
       // keep a gap: a car that catches up to one ahead slows down instead of driving through it
       for (const c of cars) {
         let gap = Infinity;
@@ -148,6 +187,13 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
           c.weaveT += dt;
           c.body.position.x = c.lane + Math.sin(c.weaveT * 0.45) * 0.5;
           c.body.rotation.y = (c.dir === -1 ? 0 : Math.PI) - Math.cos(c.weaveT * 0.45) * 0.12;
+        }
+        // give the parked car a berth: anything in the kerb-side lane eases toward the centre line while it
+        // passes, the way traffic does around a car left at the kerb, then drifts back
+        if (c.lane > 0) {
+          const dz = Math.abs(c.body.position.z - PARKED.z);
+          const push = dz < 12 ? (1 - dz / 12) * 2.2 : 0;
+          c.body.position.x = c.lane + (c.weave ? Math.sin(c.weaveT * 0.45) * 0.5 : 0) - push;
         }
         // brake lights: a car pulling up for a light, a pedestrian or the gap ahead lights its rear
         // lenses brighter, which is the one thing that makes moving traffic read as traffic at night
