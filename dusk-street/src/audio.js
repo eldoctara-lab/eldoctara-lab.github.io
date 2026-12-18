@@ -46,6 +46,7 @@ export class Sound {
       const noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = noiseBuf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.5;
+      this.noiseBuf = noiseBuf;
       const noise = ctx.createBufferSource();
       noise.buffer = noiseBuf;
       noise.loop = true;
@@ -479,6 +480,44 @@ export class Sound {
       o.start(now);
       o.stop(now + 0.52);
     }
+  }
+
+  // the bus's air brakes: a hard hiss of released air with a low thump under it. Fired when the bus
+  // settles at the stop and again when it lets go, scaled by how close the player is.
+  airBrake(level = 1) {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.value = Math.max(0, Math.min(1, level)) * 0.5;
+    g.connect(this.master);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1500;
+    f.Q.value = 0.8;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    src.connect(f);
+    f.connect(env);
+    env.connect(g);
+    src.start(now);
+    src.stop(now + 0.5);
+    const thump = ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(95, now);
+    thump.frequency.exponentialRampToValueAtTime(52, now + 0.18);
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(0.16, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    thump.connect(tg);
+    tg.connect(g);
+    thump.start(now);
+    thump.stop(now + 0.24);
   }
 
   // shop door bell

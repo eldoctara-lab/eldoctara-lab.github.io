@@ -1122,12 +1122,18 @@ function updateKeepers(dt) {
 // The bus already pulls in and holds. Now the doors open while it stands there and the person waiting at
 // the shelter walks to the door and gets on; he is back at the stop a few seconds after it pulls away.
 let stopWaiter = null;
-const boarder = { state: 'wait', t: 0, home: null, boarded: 0 };
+const boarder = { state: 'wait', t: 0, home: null, boarded: 0, wasStopped: false };
 function updateBoarder(dt) {
   if (!stopWaiter) return;
   if (!boarder.home) boarder.home = stopWaiter.position.clone();
   const b = traffic.bus();
   if (!b) return;
+  // air brakes: once when it settles at the stop, once when it lets go, quieter the further you are
+  if (!!b.stopped !== boarder.wasStopped) {
+    boarder.wasStopped = !!b.stopped;
+    const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z);
+    sound.airBrake(clamp(1 - d / 45, 0, 1));
+  }
   if (boarder.state === 'wait') {
     if (b.stopped && b.door > 0.45) boarder.state = 'walk';
   } else if (boarder.state === 'walk') {
@@ -1545,6 +1551,7 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
   const st = STATES[what] || STATES.still;
   if (what === 'horn') sound.horn(1);
   if (what === 'chime') sound.chime();
+  if (what === 'airbrake') sound.airBrake(1);
   const iv = setInterval(() => sound.update(1 / 30, st), 33);
   if (!audioAnalyser) {
     audioAnalyser = sound.ctx.createAnalyser();
