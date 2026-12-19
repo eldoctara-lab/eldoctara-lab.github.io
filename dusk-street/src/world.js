@@ -320,6 +320,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
     { side: -1, z: 16.5, name: 'BARBER' },
     { side: 1, z: 28.0, name: 'ARCADE' },
     { side: -1, z: -17.3, name: 'DELI' },
+    { side: -1, z: 1, name: 'WASH' },
   ];
   const shopTaken = new Set();
   // The two buildings that were already shops keep skipping the facade-decoration draws they always

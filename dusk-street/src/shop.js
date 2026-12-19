@@ -261,7 +261,9 @@ export function buildShop(opts) {
       ? [0xe8b64a, 0xc4573f, 0x6fae63]
       : /arcade/i.test(name || '')
         ? [0x35c8ff, 0xff33c4, 0x63ff45]
-        : [0xcfd8e0, 0xa8b4c0, 0xd8b0c0];
+        : /wash/i.test(name || '')
+          ? [0x4f8fa8, 0xe8f0f4, 0x2f5f7f]
+          : [0xcfd8e0, 0xa8b4c0, 0xd8b0c0];
     for (let i = 0; i < 4; i++) {
       const gw = openW / 4.6;
       const col = palette[i % 3];
@@ -348,7 +350,7 @@ export function buildShop(opts) {
   // The rest of the street already has awnings over its shopfronts; the three shops you can walk into
   // were the bare ones. Canopy in the shop's own tint, a short skirt on its outer edge, and a lit strip
   // along the wall under it. Three boxes per shop, so it stays cheap on a phone.
-  const AW_COLORS = { BARBER: 0x8f2f33, ARCADE: 0x3b3a8f, DELI: 0x2f6f4a };
+  const AW_COLORS = { BARBER: 0x8f2f33, ARCADE: 0x3b3a8f, DELI: 0x2f6f4a, WASH: 0x2f6f7f };
   const awCol = new THREE.Color(AW_COLORS[name] || tint);
   const awW = Math.min(halfW * 2 * 0.92, 7.6);
   const awOut = 1.5;                       // how far it reaches over the pavement
@@ -562,6 +564,45 @@ export function buildShop(opts) {
       posterFrame.position.set(inX - side * 0.05, floorY + 2.2, zc - halfW * 0.62 + i * (halfW * 0.62));
       group.add(posterFrame);
     }
+  } else if (/wash/i.test(name || '')) {
+    // the laundromat: a tiled back wall with a strip light over the machines and a shelf of detergent
+    // boxes, so the fourth room is not the deli with different boxes in it
+    const tilePanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 2.5, halfW * 1.74),
+      new THREE.MeshStandardMaterial({ color: 0xc4d8e2, roughness: 0.5, metalness: 0.06 }),
+    );
+    tilePanel.position.set(inX - side * 0.05, floorY + 1.35, zc);
+    group.add(tilePanel);
+    const groutParts = [];
+    for (let r = 1; r < 7; r++) {
+      groutParts.push({
+        geo: new THREE.BoxGeometry(0.02, 0.02, halfW * 1.74),
+        matrix: new THREE.Matrix4().makeTranslation(inX - side * 0.09, floorY + 0.22 + r * 0.33, zc),
+      });
+    }
+    group.add(new THREE.Mesh(mergeGeoms(groutParts), new THREE.MeshStandardMaterial({ color: 0x93aab6, roughness: 0.85 })));
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.07, halfW * 1.5),
+      new THREE.MeshBasicMaterial({ color: 0xdff0ff, toneMapped: false }),
+    );
+    strip.position.set(inX - side * 0.22, floorY + 2.62, zc);
+    group.add(strip);
+    const shelfParts = [];
+    const soapCols = [0xe8e0c8, 0x5fa8d8, 0xd85f7a, 0x6fbf8a, 0xe8b64a, 0xa88fd8];
+    shelfParts.push({
+      geo: new THREE.BoxGeometry(0.3, 0.05, halfW * 1.2),
+      matrix: new THREE.Matrix4().makeTranslation(inX - side * 0.22, floorY + 1.92, zc),
+    });
+    group.add(new THREE.Mesh(mergeGeoms(shelfParts), new THREE.MeshStandardMaterial({ color: 0x8f9aa4, roughness: 0.6, metalness: 0.3 })));
+    for (let b = 0; b < 6; b++) {
+      const bh = 0.24 + (b % 3) * 0.05;
+      const soap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.17, bh, 0.16 + (b % 2) * 0.05),
+        new THREE.MeshStandardMaterial({ color: soapCols[b % soapCols.length], roughness: 0.82 }),
+      );
+      soap.position.set(inX - side * 0.22, floorY + 1.945 + bh / 2, zc - halfW * 0.5 + b * (halfW * 0.2));
+      group.add(soap);
+    }
   } else {
     // the arcade: a dark back wall with a lit marquee over the cabinets, no shelves at all
     const backPanel = new THREE.Mesh(
@@ -646,6 +687,7 @@ export function buildShop(opts) {
   const chairParts = [];
   const litParts = [];
   const arcadeScreens = [];
+  const drums = [];
   const put = (arr, w, h, d, x, y, z) => arr.push({ geo: new THREE.BoxGeometry(w, h, d), matrix: new THREE.Matrix4().makeTranslation(x, y, z) });
   // the light the arcade's screens throw on the floor. The room had six lit cabinets and a black floor
   // under them, so it read as a dark box with coloured rectangles stuck to the walls. One soft radial
@@ -842,6 +884,69 @@ export function buildShop(opts) {
       group.add(sau);
     }
     colliders.push({ minX: caseX - cw / 2 - 0.08, maxX: caseX + cw / 2 + 0.08, minZ: caseZ - cd / 2 - 0.08, maxZ: caseZ + cd / 2 + 0.08 });
+  } else if (/wash/i.test(name || '')) {
+    // A laundromat needs washing machines, not two grey boxes: five front-loaders along the back wall
+    // with their round doors turned into the room, a bench along the side wall with a basket on it.
+    // Each door is a dark ring with a lit drum behind it and a bundle of washing in front of the drum,
+    // and the drums turn, so the row reads as machines that are running from the pavement.
+    const drumCols = [0xcfe8f4, 0xe8dcc0, 0xd4ecd8];
+    // Along the side wall, not across the back one: the counter stands between the door and the back
+    // wall, so a row there was hidden behind it and the room read as an empty shop with a counter in
+    // it. Down the side wall the row is what you walk past, and every door faces into the room.
+    const mZ = zc + halfW - 0.45;
+    const washBodies = [];
+    for (let i = 0; i < 5; i++) {
+      const mX = faceX + side * 1.15 + side * i * 1.2;
+      // the machine itself is white enamel, not the dark grey of the fittings: merged into fitParts it
+      // came out as a row of black boxes and nothing in the room read as a washing machine
+      washBodies.push({ geo: new THREE.BoxGeometry(0.86, 0.94, 0.78), matrix: new THREE.Matrix4().makeTranslation(mX, floorY + 0.59, mZ) });
+      washBodies.push({ geo: new THREE.BoxGeometry(0.8, 0.12, 0.72), matrix: new THREE.Matrix4().makeTranslation(mX, floorY + 0.06, mZ) });
+      put(fitParts, 0.8, 0.16, 0.06, mX, floorY + 0.97, mZ - 0.4);
+      const ring = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.26, 0.26, 0.07, 18),
+        new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.45, metalness: 0.45 }),
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(mX, floorY + 0.6, mZ - 0.4);
+      group.add(ring);
+      const drumPivot = new THREE.Group();
+      drumPivot.position.set(mX, floorY + 0.6, mZ - 0.42);
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.21, 0.21, 0.04, 16),
+        new THREE.MeshBasicMaterial({ color: drumCols[i % 3], toneMapped: false }),
+      );
+      disc.rotation.x = Math.PI / 2;
+      drumPivot.add(disc);
+      const bundle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.13, 0.09, 0.02),
+        new THREE.MeshStandardMaterial({ color: 0x7d8894, roughness: 0.95 }),
+      );
+      bundle.position.set(0.09, 0.0, -0.035);
+      drumPivot.add(bundle);
+      group.add(drumPivot);
+      drums.push(drumPivot);
+      put(litParts, 0.6, 0.05, 0.12, mX, floorY + 1.12, mZ - 0.36);
+    }
+    const bodies = new THREE.Mesh(mergeGeoms(washBodies), new THREE.MeshStandardMaterial({ color: 0xdfe5e8, roughness: 0.42, metalness: 0.16 }));
+    bodies.castShadow = true;
+    group.add(bodies);
+    colliders.push({
+      minX: Math.min(faceX + side * 0.7, faceX + side * 6.5), maxX: Math.max(faceX + side * 0.7, faceX + side * 6.5),
+      minZ: mZ - 0.5, maxZ: mZ + 0.45,
+    });
+    // a bench against the back wall, with a plastic basket of washing left on it
+    const benchX = inX - side * 0.42;
+    const benchZ = zc - halfW * 0.5;
+    put(fitParts, 0.42, 0.06, 1.5, benchX, floorY + 0.44, benchZ);
+    put(fitParts, 0.36, 0.44, 0.08, benchX, floorY + 0.22, benchZ - 0.66);
+    put(fitParts, 0.36, 0.44, 0.08, benchX, floorY + 0.22, benchZ + 0.66);
+    const basket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.26, 0.44),
+      new THREE.MeshStandardMaterial({ color: 0x3f7f9f, roughness: 0.85 }),
+    );
+    basket.position.set(benchX, floorY + 0.6, benchZ);
+    basket.castShadow = true;
+    group.add(basket);
   } else {
     put(fitParts, 0.9, 0.9, 0.6, inX - side * 0.6, floorY + 0.45, roomZ);
     put(fitParts, 0.7, 0.5, 0.5, inX - side * 0.6, floorY + 1.15, roomZ);
@@ -955,13 +1060,16 @@ export function buildShop(opts) {
   // off to one end of the counter: standing dead centre put the keeper straight behind the player's
   // head in the doorway view, so nobody could see them from the street
   keeper.position.set(counterX + side * 0.85, floorY, zc + halfW * 0.34);
+  // the capsule stand-in is hidden for the laundromat: main.js gives that room a real body, and the
+  // stand-in behind the counter read as a white bottle at arm's length
+  if (/wash/i.test(name || '')) keeper.visible = false;
   group.add(keeper);
 
   // ---------- something moving in every room ----------
   // A shop you can walk into should not be a still life. One moving thing per room, chosen to fit it:
   // a ceiling fan over the DELI, a sweeping clock hand and a flickering television in the BARBER, and a
   // chase light over the ARCADE cabinets. A handful of boxes each, named so main.js can drive them.
-  const motion = { fan: null, tv: null };
+  const motion = { fan: null, tv: null, drums };
   const roomX = (faceX + inX) / 2;
   if (/deli/i.test(name || '')) {
     const fan = new THREE.Group();

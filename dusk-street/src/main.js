@@ -702,6 +702,25 @@ peds.onReady(() => {
     }
   }
 
+  // the laundromat on the west pavement is a fourth walk-in shop: the machines are the room, and
+  // somebody has to be behind the counter when you walk in, like every other shop on the street.
+  {
+    const wash = world.shops.find((sh) => sh.name === 'WASH');
+    if (wash) {
+      const clerk = peds.stand(krng);
+      if (clerk) {
+        clerk.position.set(wash.counter.x - 0.95, 0, wash.counter.z + 0.55);
+        clerk.rotation.y = Math.PI / 2;       // facing the door, the machines at his back
+        recolor(clerk, 0x6f8fa8, 'shirt');
+        scene.add(clerk);
+        peds.waitAt(clerk);
+      }
+    }
+  }
+  // the capsule keeper shop.js stands behind every counter is a stand-in for a body. Every shop on the
+  // street has a real one now, and up close the stand-in reads as a bottle: the stand-ins go.
+  for (const sh of world.shops) if (sh.keeper) sh.keeper.visible = false;
+
   // somebody out on the fire escape over the barber, both hands on the rail, watching the street. Every
   // other body in the scene is at pavement height, so one silhouette four and a half metres up is what
   // makes the building read as lived in instead of just lit. Spawned last: nothing above moves.
@@ -1531,6 +1550,9 @@ function simulate(dt, c) {
     const mv = s.motion;
     if (!mv) continue;
     if (mv.fan) mv.fan.rotation.y += dt * 3.4;
+    // the laundromat's drums turn: the lit disc stays put and the bundle of washing goes round with it,
+    // so a row of machines reads as running rather than as five pale circles on a wall
+    if (mv.drums) for (let i = 0; i < mv.drums.length; i++) mv.drums[i].rotation.z += dt * (1.5 + (i % 3) * 0.35);
     if (mv.tv) {
       // the screen's content: four blocks that slide and change colour, so the television is showing
       // something rather than glowing a flat colour
