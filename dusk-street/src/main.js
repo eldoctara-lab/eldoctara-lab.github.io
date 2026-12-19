@@ -823,8 +823,8 @@ const steamPuffs = [];
   const g2 = c.getContext('2d');
   // an irregular wisp: a few soft blobs stacked up the canvas, each one fading to nothing at its edge
   const blobs = [
-    [64, 100, 50, 0.26], [50, 74, 40, 0.24], [78, 54, 34, 0.2],
-    [58, 32, 26, 0.14], [72, 16, 17, 0.09],
+    [64, 100, 50, 0.55], [50, 74, 40, 0.5], [78, 54, 34, 0.42],
+    [58, 32, 26, 0.3], [72, 16, 17, 0.2],
   ];
   for (const [bx, by, br, ba] of blobs) {
     const rg = g2.createRadialGradient(bx, by, 0, bx, by, br);
@@ -842,8 +842,8 @@ const steamPuffs = [];
   cover.position.set(SX, 0.012, SZ);
   scene.add(cover);
   for (let i = 0; i < 5; i++) {
-    const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0x9fadb8, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xa9b0b5, transparent: true, opacity: 0,
+      depthWrite: false, toneMapped: false });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     q.position.set(SX, 0.1, SZ);
     scene.add(q);
@@ -1553,7 +1553,7 @@ function simulate(dt, c) {
     const w = 1.55 - u * 1.05;
     const h = 1.15 + u * 0.55;
     p.q.scale.set(w, h, 1);
-    p.mat.opacity = Math.sin(Math.PI * u) * 0.26;
+    p.mat.opacity = Math.sin(Math.PI * u) * 0.42;
     p.q.quaternion.copy(camera.quaternion);
     p.q.rotateZ(p.t * 0.22 + i);
   }
