@@ -162,6 +162,15 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       x: +c.body.position.x.toFixed(2), z: +c.body.position.z.toFixed(2),
       scooter: !!(c.body.userData && c.body.userData.isScooter),
     })),
+    // is a traffic car sitting on this spot? used so the player's car cannot drive through one
+    hit(x, z, pad = 1.1) {
+      for (const c of cars) {
+        const halfW = 1.25 + pad;
+        const halfL = (c.len || 4.4) * 0.5 + pad;
+        if (Math.abs(x - c.body.position.x) < halfW && Math.abs(z - c.body.position.z) < halfL) return c;
+      }
+      return null;
+    },
     // nothing within pad metres of this z, in either lane: used before somebody steps off the kerb
     clearAt(z, pad = 11) {
       for (const c of cars) if (Math.abs(c.body.position.z - z) < pad) return false;
@@ -214,6 +223,25 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         } else if (!held) {
           c.held = 0;
           c.honked = false;
+        }
+        // the player's car cutting across in front of this one: it brakes to a stop, sits there for
+        // two seconds and then pulls away. Nobody dies and nothing breaks - the street just reacts.
+        if (opts.playerCar) {
+          const pc = opts.playerCar;
+          const aheadP = (pc.z - c.body.position.z) * c.dir;
+          const acrossP = Math.abs(pc.x - c.body.position.x);
+          if (!(c.cut > 0) && aheadP > 0.8 && aheadP < 13 && acrossP < 3.4 && (c.current || 0) > 1.5) {
+            c.cut = 2.0;
+            if (!c.cutHonked) {
+              c.cutHonked = true;
+              honks.push({ x: c.body.position.x, z: c.body.position.z });
+            }
+          }
+          if (c.cut > 0) {
+            c.cut -= dt;
+            target = 0;
+            if (c.cut <= 0) c.cutHonked = false;
+          }
         }
         // the bus eases into the stop, holds for a moment, then pulls away again
         if (c.stopZ !== undefined) {
@@ -317,7 +345,7 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       }
       return null;
     },
-    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1), braking: c.brakeLit === 0xff5a2e,
+    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1), cur: +(c.current || 0).toFixed(2), cut: +(c.cut || 0).toFixed(2), braking: c.brakeLit === 0xff5a2e,
       hail: !!c.hail, dwell: +((c.dwell || 0)).toFixed(1), haz: c.hazLamps ? c.hazLamps[0].visible : null })),
     // how close the nearest car is, as one number and no allocation: the mix follows it every frame
     nearestDist(x, z) {

@@ -1559,9 +1559,20 @@ function simulate(dt, c) {
   }
 
   if (mode === 'car') {
+    const prevX = car.pos.x;
+    const prevZ = car.pos.z;
+    const prevSpeed = car.speed;
     car.update(dt, {
       throttle: c.throttle, brake: c.brake, steer: c.steer, handbrake: c.handbrake,
     }, colliders);
+    // a traffic car is not scenery: bumping into one stops you dead, with the nose dipping, and the
+    // car you hit keeps going. No damage, no blood, no game over - the street just pushes back.
+    if (traffic.hit(car.pos.x, car.pos.z, 0.9)) {
+      car.pos.set(prevX, 0, prevZ);
+      car.syncTransform();
+      car.speed = Math.abs(prevSpeed) > 2 ? -prevSpeed * 0.12 : 0;
+      if (Math.abs(prevSpeed) > 3) car.bumpV += Math.min(0.8, Math.abs(prevSpeed) * 0.05);
+    }
     player.pos.set(car.pos.x, 0, car.pos.z);
     player.vel.set(0, 0, 0);
     player.speed = 0;
@@ -1586,6 +1597,7 @@ function simulate(dt, c) {
   updateShopWalker(dt);
   traffic.update(dt, mode === 'car' ? null : player.pos, {
     stopLine: world.signalZ, stop: world.signal() === 'red', blockers: crosserBlockers(),
+    playerCar: mode === 'car' ? { x: car.pos.x, z: car.pos.z, speed: car.speed } : null,
   });
   updateBoarder(dt);
   updateShopper(dt);
@@ -2436,6 +2448,7 @@ window.__gfx = () => ({
   passes: composer.passes.length,
 });
 window.__traffic = () => traffic.debug();
+window.__hit = (x, z, pad = 1.1) => !!traffic.hit(x, z, pad);
 window.__honkCount = () => honkCount;
 // what the mix is actually putting out: RMS and peak of the master bus over a short window
 let audioAnalyser = null;
