@@ -2381,6 +2381,18 @@ window.__shotAt = (t) => {
   renderFrame();
   return canvas.toDataURL('image/png');
 };
+// grab real frames from the live input path: the canvas has no preserveDrawingBuffer, so the only
+// way to get a picture of a real touch is to step the sim and render in the same task as toDataURL
+window.__grab = (count = 1, dt = 0.1) => {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    simulate(dt, input.poll(mode));
+    renderFrame();
+    renderFrame();
+    out.push(canvas.toDataURL('image/jpeg', 0.86));
+  }
+  return out;
+};
 window.__advance = (secs) => {
   const t0 = simTime;
   let n = 0;
