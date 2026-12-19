@@ -523,6 +523,39 @@ peds.onReady(() => {
       vendUser = user;
     }
   }
+
+  // a queue at the cash machine. The lit screen stood alone on a dead stretch of wall: a light at eye
+  // height with nobody ever in front of it reads as decoration. One man square to the keypad with his
+  // arm up on it, two waiting behind him along the wall, the last one half turned out to the street.
+  // Fixed spots and the last draws on the generator, so every body placed above stays exactly where it was.
+  {
+    const AX = 11.2;
+    const AZ = 2.0;
+    const atMachine = peds.stand(krng);
+    if (atMachine) {
+      atMachine.position.set(AX - 0.68, 0, AZ);
+      atMachine.rotation.y = Math.PI / 2;
+      scene.add(atMachine);
+      // pose him with the idle clip first: the reach is solved against the pose he actually holds
+      if (atMachine.userData.mixer) atMachine.userData.mixer.update(0.5);
+      atMachine.updateMatrixWorld(true);
+      atmArm = registerAtmArm(atMachine, new THREE.Vector3(AX, 1.22, AZ));
+      atmUser = atMachine;
+    }
+    const behind = peds.stand(krng);
+    if (behind) {
+      behind.position.set(AX - 0.74, 0, AZ + 1.02);
+      behind.rotation.y = Math.PI / 2 - 0.44;
+      scene.add(behind);
+      peds.waitAt(behind);
+    }
+    const back = peds.stand(krng);
+    if (back) {
+      back.position.set(AX - 0.44, 0, AZ + 2.15);
+      back.rotation.y = -0.5;
+      scene.add(back);
+    }
+  }
 });
 // ---------------- a shopper who actually goes in ----------------
 // One body on the pavement outside the deli waits, then walks in through the door, stands at the counter
@@ -1060,7 +1093,70 @@ function resetSim() {
 // mixers first, this runs after it and adds the wave to whatever pose the clip wrote this frame.
 const keepers = [];
 let buskerArm = null;
+let atmArm = null;
+let atmUser = null;
+
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// the man at the cash machine has his arm up on the keypad. Every body in the crowd is a different rig
+// with a different rest pose, so the reach is solved rather than written down: try each arm axis both
+// ways at a few angles, and keep the one that puts the hand nearest the pad. Solved once, on the pose the
+// idle clip is actually holding, then re-applied on top of the clip every frame.
+function registerAtmArm(body, target) {
+  const pickBone = (re) => { let found = null; body.traverse((o) => { if (!found && o.isBone && re.test(o.name || '')) found = o; }); return found; };
+  const upper = pickBone(/upperarm.*r$/i) || pickBone(/upperarm/i);
+  const lower = pickBone(/lowerarm.*r$/i) || pickBone(/lowerarm/i);
+  const hand = pickBone(/hand.*r$/i) || pickBone(/fist.*r$/i) || lower;
+  if (!upper || !hand) return null;
+  const V = hand.position.constructor;
+  const Q = upper.quaternion.constructor;
+  const q0 = upper.quaternion.clone();
+  const q1 = lower ? lower.quaternion.clone() : null;
+  const probe = new V();
+  const reach = () => {
+    body.updateMatrixWorld(true);
+    hand.getWorldPosition(probe);
+    return probe.distanceTo(target);
+  };
+  const AXES = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  let bestU = { d: Infinity, axis: AXES[0], sign: 1, angle: 0 };
+  for (const ax of AXES) {
+    for (const sgn of [1, -1]) {
+      for (const ang of [0.6, 0.9, 1.2, 1.5]) {
+        upper.quaternion.copy(q0).multiply(new Q().setFromAxisAngle(new V(ax[0], ax[1], ax[2]), sgn * ang));
+        const d = reach();
+        if (d < bestU.d) bestU = { d, axis: ax, sign: sgn, angle: ang };
+      }
+    }
+  }
+  const qU = new Q().setFromAxisAngle(new V(bestU.axis[0], bestU.axis[1], bestU.axis[2]), bestU.sign * bestU.angle);
+  upper.quaternion.copy(q0).multiply(qU);
+  let bestL = { d: bestU.d, axis: AXES[0], sign: 1, angle: 0 };
+  if (lower && q1) {
+    for (const ax of AXES) {
+      for (const sgn of [1, -1]) {
+        for (const ang of [0.5, 0.8, 1.1, 1.4]) {
+          lower.quaternion.copy(q1).multiply(new Q().setFromAxisAngle(new V(ax[0], ax[1], ax[2]), sgn * ang));
+          const d = reach();
+          if (d < bestL.d) bestL = { d, axis: ax, sign: sgn, angle: ang };
+        }
+      }
+    }
+    lower.quaternion.copy(q1);
+  }
+  const qL = new Q().setFromAxisAngle(new V(bestL.axis[0], bestL.axis[1], bestL.axis[2]), bestL.sign * bestL.angle);
+  const axisL = new V(bestL.axis[0], bestL.axis[1], bestL.axis[2]);
+  // hold the solved pose instead of adding it to whatever the idle clip is doing this frame: the clip
+  // moves the shoulder, and a delta on a moving shoulder put the hand 80 cm off the pad a second later.
+  const upperFixed = q0.clone().multiply(qU);
+  const lowerFixed = lower && q1 ? q1.clone().multiply(qL) : null;
+  upper.quaternion.copy(q0);
+  body.updateMatrixWorld(true);
+  return {
+    upper, lower, hand, upperFixed, lowerFixed, axisL, signL: bestL.sign, t: 0,
+    reach: +bestL.d.toFixed(2),
+  };
+}
 
 function registerKeeper(shop, body, opts = {}) {
   // glTF node names lose their dots on the way in (UpperArm.R arrives as UpperArmR), so match loosely
@@ -1105,6 +1201,18 @@ function updateKeepers(dt) {
   if (buskerArm) {
     if (buskerArm.upper) buskerArm.upper.quaternion.multiply(buskerArm.qU);
     if (buskerArm.lower) buskerArm.lower.quaternion.multiply(buskerArm.qL);
+  }
+  // the man at the cash machine: arm up on the keypad, and the forearm keeps a small tapping motion so
+  // he is doing something rather than holding a pose
+  if (atmArm) {
+    atmArm.t += step;
+    const tap = Math.sin(atmArm.t * 7.5) * 0.11;
+    if (atmArm.upper) atmArm.upper.quaternion.copy(atmArm.upperFixed);
+    if (atmArm.lower && atmArm.lowerFixed) {
+      atmArm.lower.quaternion.copy(atmArm.lowerFixed);
+      _kq.setFromAxisAngle(atmArm.axisL, atmArm.signL * tap);
+      atmArm.lower.quaternion.multiply(_kq);
+    }
   }
   for (const k of keepers) {
     const s = k.shop.inside;
@@ -1615,6 +1723,13 @@ window.__buskerLevel = () => +buskerLevel.toFixed(3);
 window.__tvs = () => (world && world.tvs ? world.tvs() : null);
 window.__roadworks = () => (world && world.roadworks ? world.roadworks() : null);
 window.__cat = () => (world && world.cat ? world.cat() : null);
+window.__atm = () => (atmUser ? {
+  x: +atmUser.position.x.toFixed(2), z: +atmUser.position.z.toFixed(2), yaw: +atmUser.rotation.y.toFixed(2),
+  arm: !!atmArm,
+  hand: atmArm && atmArm.hand ? atmArm.hand.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) : null,
+  solved: atmArm ? atmArm.reach : null,
+  t: atmArm ? +atmArm.t.toFixed(2) : null,
+} : null);
 window.__vendUser = () => (vendUser ? { x: +vendUser.position.x.toFixed(2), z: +vendUser.position.z.toFixed(2), yaw: +vendUser.rotation.y.toFixed(2) } : null);
 window.__kids = () => kids.map((k) => ({ x: +k.body.position.x.toFixed(2), z: +k.body.position.z.toFixed(2), scale: k.scale, h: +(1.78 * k.scale).toFixed(2) }));
 window.__crossers = () => crossers.map((c) => ({ state: c.state, x: +c.body.position.x.toFixed(2),
