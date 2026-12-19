@@ -1611,6 +1611,7 @@ window.__greeters = () => keepers.map((k) => ({
 }));
 window.__objective = () => objective.debug();
 window.__buskerLevel = () => +buskerLevel.toFixed(3);
+window.__tvs = () => (world && world.tvs ? world.tvs() : null);
 window.__roadworks = () => (world && world.roadworks ? world.roadworks() : null);
 window.__cat = () => (world && world.cat ? world.cat() : null);
 window.__vendUser = () => (vendUser ? { x: +vendUser.position.x.toFixed(2), z: +vendUser.position.z.toFixed(2), yaw: +vendUser.rotation.y.toFixed(2) } : null);

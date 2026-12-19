@@ -1034,6 +1034,54 @@ export function buildWorld(scene, { mobile = false } = {}) {
     lidMesh.castShadow = true;
     root.add(lidMesh);
   }
+  // ---------------- televisions on in the flats ----------------
+  // Above the shops the facade was lit windows and nothing happening in them. Two flats now have the
+  // television on: a blue pane behind a curtain that flickers the way a screen does from the street. It
+  // costs two materials and no light, and it is the one thing at that height that says somebody lives up
+  // there. Fixed spots, no rng draws.
+  const tvWindows = [];
+  {
+    const spots = [
+      { x: 11.7, side: -1, y: 5.7, z: -3.0, phase: 0.0 },
+      { x: -11.7, side: 1, y: 6.4, z: 17.5, phase: 2.3 },
+    ];
+    for (const sp of spots) {
+      const face = sp.x + sp.side * 0.04;   // just proud of the wall, on the street side
+      const yaw = sp.side < 0 ? -Math.PI / 2 : Math.PI / 2;
+      const paneMat = new THREE.MeshStandardMaterial({
+        color: 0x0d1728, emissive: 0x3b7ce8, emissiveIntensity: 1.25, roughness: 0.55,
+      });
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.2), paneMat);
+      pane.rotation.y = yaw;
+      pane.position.set(face, sp.y, sp.z);
+      root.add(pane);
+      // the curtain pulled across one side, warm and dark against the blue
+      const curtain = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 1.2), new THREE.MeshStandardMaterial({
+        color: 0x4a3730, roughness: 0.95, emissive: 0x1d1512, emissiveIntensity: 0.9,
+      }));
+      curtain.rotation.y = yaw;
+      curtain.position.set(face + sp.side * 0.012, sp.y, sp.z + 0.26);
+      root.add(curtain);
+      // frame and sill, so it is a window and not a glowing rectangle
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x565c63, roughness: 0.7, metalness: 0.2, emissive: 0x1c2024, emissiveIntensity: 0.8 });
+      const bars = [];
+      for (const dz of [-0.5, 0.5]) {
+        const m = new THREE.Matrix4().makeTranslation(face + sp.side * 0.03, sp.y, sp.z + dz);
+        bars.push({ geo: new THREE.BoxGeometry(0.08, 1.34, 0.07), matrix: m });
+      }
+      for (const dy of [-0.63, 0.63]) {
+        const m = new THREE.Matrix4().makeTranslation(face + sp.side * 0.03, sp.y + dy, sp.z);
+        bars.push({ geo: new THREE.BoxGeometry(0.08, 0.07, 1.07), matrix: m });
+      }
+      const sillM = new THREE.Matrix4().makeTranslation(face + sp.side * 0.06, sp.y - 0.7, sp.z);
+      bars.push({ geo: new THREE.BoxGeometry(0.16, 0.07, 1.12), matrix: sillM });
+      const frame = new THREE.Mesh(mergeGeoms(bars), frameMat);
+      frame.castShadow = false;
+      root.add(frame);
+      tvWindows.push({ mat: paneMat, phase: sp.phase });
+    }
+  }
+
   // ---------------- a cash machine in the wall ----------------
   // The east wall between the arcade and the cart was dead flat and unlit at eye height. A cash machine
   // is set into it at (11.5, 2.0): a steel box, a lit screen with a menu on it, a keypad and a card slot.
@@ -1657,6 +1705,16 @@ export function buildWorld(scene, { mobile = false } = {}) {
       const op = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 0.3;
       for (const q of v.quads) q.material.opacity = op;
     }
+    // the televisions: a bright cut, a dim cut, and the flicker of the picture between them
+    if (tvWindows.length) {
+      const t = catT;
+      for (const w of tvWindows) {
+        const a = Math.sin(t * 6.1 + w.phase);
+        const b = Math.sin(t * 2.3 + w.phase * 1.7);
+        const c = Math.sin(t * 13.7 + w.phase * 0.6);
+        w.mat.emissiveIntensity = 1.05 + 0.5 * (0.5 + 0.5 * a) * (0.6 + 0.4 * b) + 0.16 * c;
+      }
+    }
     // the roadworks lamp: a slow amber flash, the way a barrier lamp sits and blinks all night
     if (rwAmberMat) {
       rwAmberT = (rwAmberT + dt) % 2.4;
@@ -1692,6 +1750,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
     root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv,
     signal: () => signal.state, signalZ: -44, cart: CART,
     cat: () => ({ x: CAT.x, z: CAT.z, yaw: CAT.yaw, tail: catTail ? +catTail.rotation.y.toFixed(3) : null }),
+    tvs: () => tvWindows.map((w) => ({ e: +w.mat.emissiveIntensity.toFixed(2) })),
     roadworks: () => ({ x: ROADWORKS.x, z: ROADWORKS.z, flash: rwAmberMat ? +rwAmberMat.emissiveIntensity.toFixed(2) : null }),
     flicker: () => ({ z: flickerSign ? flickerSign.z : null, side: flickerSign ? flickerSign.side : null, v: +flickerValue(flickerT).toFixed(2) }),
     flickerSet: (t) => { flickerT = t; },
