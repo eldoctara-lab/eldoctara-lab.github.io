@@ -1625,12 +1625,16 @@ function simulate(dt, c) {
     const prevX = car.pos.x;
     const prevZ = car.pos.z;
     const prevSpeed = car.speed;
+    // if a traffic car already overlaps us where we stand, we are not bumping into it - we are
+    // parked on it. Only a move that takes us INTO a traffic car counts as a hit, otherwise the
+    // parked car could never pull away from a lane that traffic keeps passing through.
+    const wasHit = traffic.hit(prevX, prevZ);
     car.update(dt, {
       throttle: c.throttle, brake: c.brake, steer: c.steer, handbrake: c.handbrake,
     }, colliders);
     // a traffic car is not scenery: bumping into one stops you dead, with the nose dipping, and the
     // car you hit keeps going. No damage, no blood, no game over - the street just pushes back.
-    if (traffic.hit(car.pos.x, car.pos.z)) {
+    if (!wasHit && traffic.hit(car.pos.x, car.pos.z)) {
       car.pos.set(prevX, 0, prevZ);
       car.syncTransform();
       car.speed = Math.abs(prevSpeed) > 2 ? -prevSpeed * 0.12 : 0;
