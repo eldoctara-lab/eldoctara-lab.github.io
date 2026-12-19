@@ -1373,18 +1373,24 @@ export function buildWorld(scene, { mobile = false } = {}) {
   // steam off the cart: five soft billboards that rise from the counter to the canopy and fade out, so
   // the cart reads as cooking rather than as a parked box. Plain pale quads, not additive: on a bright
   // daytime street an additive puff washes out to nothing.
+  // one radial disc stacked into a column read as a lit panel rather than smoke, so the puff texture is
+  // now a wisp: five soft blobs of falling alpha stacked up the canvas, every edge fading to nothing.
   function makeSteamTex() {
     const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
+    c.width = c.height = 128;
     const g = c.getContext('2d');
-    const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(255,252,246,0.92)');
-    grad.addColorStop(0.45, 'rgba(250,248,244,0.42)');
-    grad.addColorStop(0.78, 'rgba(246,244,240,0.12)');
-    grad.addColorStop(1, 'rgba(246,244,240,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 64, 64);
+    const blobs = [
+      [64, 100, 50, 0.26], [50, 74, 40, 0.24], [78, 54, 34, 0.2],
+      [58, 32, 26, 0.14], [72, 16, 17, 0.09],
+    ];
+    for (const [bx, by, br, ba] of blobs) {
+      const grad = g.createRadialGradient(bx, by, 0, bx, by, br);
+      grad.addColorStop(0, 'rgba(255,252,246,' + ba + ')');
+      grad.addColorStop(0.45, 'rgba(250,248,244,' + (ba * 0.4).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(246,244,240,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+    }
     return new THREE.CanvasTexture(c);
   }
   // three.js sprites do not survive this render path, so the puffs are plain quads turned to face the
@@ -1735,10 +1741,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
     for (const v of vent) {
       v.phase = (v.phase + dt * 0.19) % 1;
       const k = v.phase;
-      v.g.position.set(1.6 - k * 0.38, 0.12 + k * 2.5, -24 + v.off + k * 0.22);
-      const w = 0.5 + k * 1.9;
+      v.g.position.set(1.6 - k * 0.5, 0.12 + k * 2.5, -24 + v.off + k * 0.26);
+      const w = 1.75 - k * 1.05;
       v.g.scale.set(w, w, w);
-      const op = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 0.3;
+      const op = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 0.22;
       for (const q of v.quads) q.material.opacity = op;
     }
     // the televisions: a bright cut, a dim cut, and the flicker of the picture between them
