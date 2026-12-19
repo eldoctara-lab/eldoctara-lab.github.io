@@ -10,7 +10,7 @@ import { Sound } from './audio.js';
 import { spawnPeds, makeContactShadow } from './peds.js';
 import { spawnTraffic } from './traffic.js';
 import { createObjective } from './objective.js';
-import { clamp, damp, mulberry32 } from './util.js';
+import { clamp, damp, mulberry32, mergeGeoms } from './util.js';
 import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
@@ -898,6 +898,64 @@ window.__booth = () => ({ at: [-10.05, -8.0] });
     new THREE.MeshStandardMaterial({ color: 0x35383a, roughness: 0.6, metalness: 0.5 }));
   vent.position.set(-11.9, 1.35, WZ + 0.2);
   scene.add(vent);
+}
+
+// ---------------- the fire escape over the barber ----------------
+// The shopfronts are lit and the floors above them are a flat brick wall with windows punched in it.
+// A steel fire escape on the barber's building gives the eye something to climb: two decks, a run of
+// stairs between them, railings, and a bulb in a wire cage over the lower deck. All boxes merged into
+// one mesh, so it is one draw call, and nothing here touches the seeded layout.
+{
+  const WALLX = -10.6, Z0 = 14.4, Z1 = 18.4, ZC = (Z0 + Z1) / 2, OUT = WALLX + 0.95;
+  const parts = [];
+  const put = (w, h, d, x, y, z) => parts.push({
+    geo: new THREE.BoxGeometry(w, h, d),
+    matrix: new THREE.Matrix4().makeTranslation(x, y, z),
+  });
+  for (const py of [4.45, 7.15]) {
+    put(0.95, 0.07, Z1 - Z0, WALLX + 0.475, py, ZC);                       // deck
+    put(0.06, 0.05, Z1 - Z0, OUT, py + 1.02, ZC);                          // top rail, outer edge
+    put(0.05, 0.05, Z1 - Z0, OUT, py + 0.52, ZC);                          // mid rail
+    for (let i = 0; i <= 6; i++) put(0.05, 1.02, 0.05, OUT, py + 0.51, Z0 + i * (Z1 - Z0) / 6);
+    for (const ez of [Z0, Z1]) {                                            // the two ends
+      put(0.95, 0.05, 0.05, WALLX + 0.475, py + 1.02, ez);
+      put(0.05, 1.02, 0.05, WALLX + 0.9, py + 0.51, ez);
+    }
+    for (const bz of [Z0 + 0.6, ZC, Z1 - 0.6]) {                            // brackets under the deck
+      put(0.88, 0.07, 0.07, WALLX + 0.44, py - 0.1, bz);
+      put(0.62, 0.06, 0.06, WALLX + 0.3, py - 0.42, bz);
+    }
+  }
+  // the stair from the lower deck up to the upper one, on the near end
+  for (let st = 0; st < 13; st++) {
+    const t = st / 12;
+    put(0.62, 0.05, 0.3, WALLX + 0.42, 4.62 + t * 2.5, Z0 + 0.35 + t * 1.75);
+  }
+  put(0.06, 0.06, 2.0, WALLX + 0.13, 5.35, Z0 + 1.15);                      // stair handrail at the wall
+  put(0.06, 0.06, 2.0, WALLX + 0.72, 5.95, Z0 + 1.15);
+  const steel = new THREE.MeshStandardMaterial({ color: 0x3c4046, roughness: 0.72, metalness: 0.45 });
+  const escape = new THREE.Mesh(mergeGeoms(parts), steel);
+  escape.castShadow = true;
+  scene.add(escape);
+  // a bulb in a wire cage over the lower deck: without it the whole thing is a dark shape on a dark
+  // wall at night, which is the one thing it cannot be
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }));
+  bulb.position.set(WALLX + 0.7, 6.05, ZC);
+  scene.add(bulb);
+  const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 6, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.8, metalness: 0.4, side: THREE.DoubleSide }));
+  cage.position.set(WALLX + 0.7, 6.02, ZC);
+  scene.add(cage);
+  const glow = new THREE.PointLight(0xffcf96, 2.4, 5.5, 2);
+  glow.position.set(WALLX + 0.72, 5.95, ZC);
+  scene.add(glow);
+  // and a lit window behind the upper deck, so the steel reads against something
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3),
+    new THREE.MeshBasicMaterial({ color: 0xf3c98a, toneMapped: false }));
+  win.position.set(WALLX + 0.02, 6.6, ZC + 1.4);
+  win.rotation.y = Math.PI / 2;
+  scene.add(win);
 }
 
 // ---------------- a dog tied up outside the deli ----------------
