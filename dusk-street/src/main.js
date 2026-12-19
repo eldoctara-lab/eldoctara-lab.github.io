@@ -1343,7 +1343,7 @@ const objective = createObjective(scene, document.getElementById('hud') || docum
     dropLabel: 'وصّل الشنطة قبل ما الدنيا تضلم',
     reward: 60,
     seconds: 90,
-    introLine: 'وصلت يا معلم، خد الشنطة دي قبل ما الدنيا تضلم',
+    introLine: 'خد الشنطة يا معلم قبل ما الدنيا تضلم',
     doneLine: 'تسلم إيدك يا معلم، الشارع كله شاهد عليك',
   } : null,
   onStage: (key) => {

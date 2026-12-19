@@ -71,22 +71,33 @@ export function createObjective(scene, hudRoot, opts = {}) {
 
   const toast = document.createElement('div');
   toast.id = 'jobDone';
+  // a line of speech is a subtitle, not a panel: one small row at the bottom of the screen. As a big
+  // card in the middle it covered the road while the player was driving, which is the one place it
+  // must never be.
   toast.style.cssText = [
-    'position:absolute', 'left:50%', 'top:42%', 'transform:translate(-50%,-8px)',
-    'padding:10px 18px', 'border-radius:12px', 'background:rgba(10,26,16,0.82)',
-    'border:1px solid rgba(120,240,150,0.65)', 'color:#e8ffe4',
-    'font:700 16px/1.3 system-ui,sans-serif', 'text-shadow:0 1px 3px rgba(0,0,0,.9)',
-    'pointer-events:none', 'z-index:6', 'opacity:0', 'transition:opacity .35s, transform .35s',
-    'direction:rtl', 'white-space:nowrap',
+    'position:absolute', 'left:50%', 'bottom:max(11%,58px)', 'transform:translate(-50%,8px)',
+    'padding:6px 13px', 'border-radius:10px', 'background:rgba(8,10,16,0.66)',
+    'border:1px solid rgba(255,255,255,0.16)', 'color:#f4ecda',
+    'font:600 12.5px/1.3 system-ui,sans-serif', 'text-shadow:0 1px 2px rgba(0,0,0,.85)',
+    'pointer-events:none', 'z-index:6', 'opacity:0', 'transition:transform .2s',
+    'direction:rtl', 'white-space:nowrap', 'max-width:88vw', 'overflow:hidden', 'text-overflow:ellipsis',
   ].join(';');
   hudRoot.appendChild(toast);
   let toastTimer = 0;
-  function say(text, secs = 4) {
+  let curPos = null;
+  let sayFrom = null;
+  let sayPending = false;
+  let sayGrace = 0;
+  function say(text, secs = 3) {
     if (!text) return;
     toast.textContent = text;
     toast.style.opacity = '1';
     toast.style.transform = 'translate(-50%,0)';
     toastTimer = secs;
+    // the anchor is taken on the next update, not now: right after a teleport the cached position is
+    // a frame behind and the line would vanish the moment it appeared
+    sayPending = true;
+    sayGrace = 0.4;
   }
   function payOut() {
     money += reward;
@@ -182,6 +193,16 @@ export function createObjective(scene, hudRoot, opts = {}) {
   return {
     update(dt, playerPos, time = 0, inCar = false) {
       panel.style.opacity = '1';
+      curPos = playerPos;
+      if (sayPending) { sayFrom = { x: playerPos.x, z: playerPos.z }; sayPending = false; }
+      // a line of speech goes away the moment you move: nothing sits over the road while you drive
+      if (sayGrace > 0) sayGrace = Math.max(0, sayGrace - dt);
+      if (sayGrace === 0 && sayFrom && toastTimer > 0 && Math.hypot(playerPos.x - sayFrom.x, playerPos.z - sayFrom.z) > 0.6) {
+        toastTimer = 0;
+        toast.style.opacity = '0';
+        toast.style.transform = 'translate(-50%,8px)';
+        sayFrom = null;
+      }
       // the counter climbs to the new total instead of snapping, so the payout is something you see
       if (shown !== money) {
         shown = Math.abs(money - shown) < 1 ? money : shown + (money - shown) * Math.min(1, dt * 4);
@@ -200,7 +221,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
       }
       if (toastTimer > 0) {
         toastTimer = Math.max(0, toastTimer - dt);
-        if (toastTimer === 0) { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%,-8px)'; }
+        if (toastTimer === 0) { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%,8px)'; }
       }
       const t = target();
       marker.position.set(t.x, 0, t.z);
