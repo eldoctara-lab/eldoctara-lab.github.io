@@ -1040,6 +1040,31 @@ export function buildWorld(scene, { mobile = false } = {}) {
   // costs two materials and no light, and it is the one thing at that height that says somebody lives up
   // there. Fixed spots, no rng draws.
   const tvWindows = [];
+  // the shape of somebody standing in front of a lit pane: head and shoulders, cut out of the glass. One
+  // texture, drawn once, shared by every window that has a body in it.
+  let tvSilTex = null;
+  const tvSilTexture = () => {
+    if (tvSilTex) return tvSilTex;
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 84;
+    const g = c.getContext('2d');
+    g.fillStyle = '#04060a';
+    g.beginPath();
+    g.arc(32, 24, 12.5, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(25, 34);
+    g.quadraticCurveTo(32, 29, 39, 34);
+    g.lineTo(47, 42);
+    g.quadraticCurveTo(59, 55, 59, 84);
+    g.lineTo(5, 84);
+    g.quadraticCurveTo(5, 55, 17, 42);
+    g.closePath();
+    g.fill();
+    tvSilTex = new THREE.CanvasTexture(c);
+    return tvSilTex;
+  };
   {
     const spots = [
       { x: 11.7, side: -1, y: 5.7, z: -3.0, phase: 0.0 },
@@ -1078,7 +1103,18 @@ export function buildWorld(scene, { mobile = false } = {}) {
       const frame = new THREE.Mesh(mergeGeoms(bars), frameMat);
       frame.castShadow = false;
       root.add(frame);
-      tvWindows.push({ mat: paneMat, phase: sp.phase });
+      // the pane flickers but nothing ever crosses it, so the flats read as glowing rectangles rather
+      // than rooms with somebody in them. A body cut out of the glass 3 cm in front of it drifts across
+      // the pane now and then, and the screen dims where it stands. Two meshes, no light.
+      const silMat = new THREE.MeshBasicMaterial({
+        map: tvSilTexture(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
+      });
+      const sil = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.74), silMat);
+      sil.rotation.y = yaw;
+      sil.position.set(face + sp.side * 0.03, sp.y - 0.2, sp.z);
+      sil.visible = false;
+      root.add(sil);
+      tvWindows.push({ mat: paneMat, phase: sp.phase, sil, silMat, homeZ: sp.z, force: null });
     }
   }
 
@@ -1713,6 +1749,23 @@ export function buildWorld(scene, { mobile = false } = {}) {
         const b = Math.sin(t * 2.3 + w.phase * 1.7);
         const c = Math.sin(t * 13.7 + w.phase * 0.6);
         w.mat.emissiveIntensity = 1.05 + 0.5 * (0.5 + 0.5 * a) * (0.6 + 0.4 * b) + 0.16 * c;
+        // somebody moving about behind the glass: a slow drift across the pane, then the room is empty
+        // again. Faded in and out at the frame edges so a body never shows up on the wall beside the
+        // window, and the pane dims where it stands.
+        if (w.sil) {
+          const period = 18 + w.phase * 2;
+          const walk = 5.2 / period;
+          const k = w.force != null ? w.force * walk : (((t + w.phase * 6.1) % period) / period);
+          if (k < walk) {
+            const u = Math.max(0, Math.min(1, k / walk));
+            w.sil.visible = true;
+            w.sil.position.z = w.homeZ + 0.3 - u * 0.6;
+            w.silMat.opacity = Math.min(1, Math.min(u, 1 - u) / 0.22);
+            w.mat.emissiveIntensity *= 1 - 0.5 * Math.sin(Math.PI * u);
+          } else {
+            w.sil.visible = false;
+          }
+        }
       }
     }
     // the roadworks lamp: a slow amber flash, the way a barrier lamp sits and blinks all night
@@ -1750,7 +1803,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
     root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv,
     signal: () => signal.state, signalZ: -44, cart: CART,
     cat: () => ({ x: CAT.x, z: CAT.z, yaw: CAT.yaw, tail: catTail ? +catTail.rotation.y.toFixed(3) : null }),
-    tvs: () => tvWindows.map((w) => ({ e: +w.mat.emissiveIntensity.toFixed(2) })),
+    tvs: () => tvWindows.map((w) => ({ e: +w.mat.emissiveIntensity.toFixed(2),
+      sil: w.sil && w.sil.visible ? +w.sil.position.z.toFixed(2) : null,
+      op: w.sil ? +w.silMat.opacity.toFixed(2) : null })),
+    tvSilSet: (i, u) => { const w = tvWindows[i]; if (w) w.force = (u === null || u === undefined) ? null : u; },
     roadworks: () => ({ x: ROADWORKS.x, z: ROADWORKS.z, flash: rwAmberMat ? +rwAmberMat.emissiveIntensity.toFixed(2) : null }),
     flicker: () => ({ z: flickerSign ? flickerSign.z : null, side: flickerSign ? flickerSign.side : null, v: +flickerValue(flickerT).toFixed(2) }),
     flickerSet: (t) => { flickerT = t; },
