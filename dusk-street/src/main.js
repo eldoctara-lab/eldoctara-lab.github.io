@@ -668,6 +668,33 @@ peds.onReady(() => {
   }
 });
 
+// ---------------- a security light over the deli door ----------------
+// The pavement was lit by whatever the shops happened to spill and nothing ever reacted to you. A
+// downlight over the deli door snaps on when somebody walks under it and clicks off again a few
+// seconds after they have gone: one point light, on a fraction of the time, with a lens that lights
+// up with it so the fitting itself reads.
+const PIRX = -10.32;
+const PIRY = 2.72;
+const PIRZ = -17.3;
+let pirLight = null;
+let pirLens = null;
+let pirT = 0;
+{
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.13, 0.28),
+    new THREE.MeshStandardMaterial({ color: 0x24272b, roughness: 0.72, metalness: 0.3 }));
+  housing.position.set(PIRX + 0.12, PIRY, PIRZ);
+  housing.castShadow = true;
+  scene.add(housing);
+  pirLens = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.1, 0.2),
+    new THREE.MeshBasicMaterial({ color: 0xfff1d4, toneMapped: false }));
+  pirLens.position.set(PIRX - 0.02, PIRY - 0.03, PIRZ);
+  pirLens.visible = false;
+  scene.add(pirLens);
+  pirLight = new THREE.PointLight(0xffe2b4, 0, 6.6, 2);
+  pirLight.position.set(PIRX - 0.16, PIRY - 0.08, PIRZ);
+  scene.add(pirLight);
+}
+
 // ---------------- a dog tied up outside the deli ----------------
 // The pavement had people, a cat by the bins and nothing that was waiting for anybody. A dog sits
 // outside the deli with its leash on the wall, tail going, head turning to follow whoever walks past.
@@ -1062,6 +1089,15 @@ function simulate(dt, c) {
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
   updateSigns(simTime);
   for (let i = 0; i < barberPoles.length; i++) barberPoles[i].rotation.y += dt * 1.9;
+  // the deli's security light: on while somebody is under it, then off again
+  if (pirLight) {
+    const pd = Math.hypot(player.pos.x - PIRX, player.pos.z - PIRZ);
+    if (pd < 4.6) pirT = 6.5;
+    else pirT = Math.max(0, pirT - dt);
+    const want = pirT > 0 ? 26 : 0;
+    pirLight.intensity = clamp(damp(pirLight.intensity, want, pirT > 0 ? 24 : 4.5, Math.min(dt, 0.1)), 0, 40);
+    if (pirLens) pirLens.visible = pirLight.intensity > 1.4;
+  }
   // the dog outside the deli: tail going, head turning to follow the pavement
   if (dogTail) {
     dogTail.rotation.y = Math.sin(simTime * 7.4) * 0.45;
@@ -1925,6 +1961,7 @@ window.__greeters = () => keepers.map((k) => ({
 window.__objective = () => objective.debug();
 window.__buskerLevel = () => +buskerLevel.toFixed(3);
 window.__tvs = () => (world && world.tvs ? world.tvs() : null);
+window.__pir = () => ({ on: +(pirLight ? pirLight.intensity : -1).toFixed(2), t: +pirT.toFixed(2), d: +(Math.hypot(player.pos.x - PIRX, player.pos.z - PIRZ)).toFixed(2) });
 window.__tvSilSet = (i, u) => { if (world && world.tvSilSet) world.tvSilSet(i, u); return world.tvs(); };
 window.__roadworks = () => (world && world.roadworks ? world.roadworks() : null);
 window.__cat = () => (world && world.cat ? world.cat() : null);
