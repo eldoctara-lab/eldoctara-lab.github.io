@@ -616,7 +616,75 @@ peds.onReady(() => {
     bag.castShadow = true;
     scene.add(bag);
   }
+
+  // somebody standing with his back to the shop wall, lit from below by his phone. Every other body on
+  // this pavement is looking at the street or at nothing; a face with a cold screen under it is the one
+  // thing a pavement at night always has. His right arm is posed onto the phone by the same reach solver
+  // the cash machine queue uses, and the screen, the glow on his chest and the pool at his feet are
+  // three additive quads off one small canvas. Spawned last: every body above stays exactly where it was.
+  {
+    const PX = 10.12;
+    const PZ = 25.6;
+    const phone = peds.stand(krng);
+    if (phone) {
+      phone.position.set(PX, 0, PZ);
+      phone.rotation.y = -Math.PI / 2;           // back to the wall, facing the street
+      scene.add(phone);
+      peds.waitAt(phone);
+      // the phone sits in his right hand at waist height, where a hand actually is on this rig, so the
+      // cold light comes up his shirt from below and there is no floating screen to explain
+      const target = new THREE.Vector3(PX - 0.13, 0.98, PZ - 0.15);
+      const tex = phoneGlowTex();
+      const screen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.02, 0.14, 0.075),
+        new THREE.MeshBasicMaterial({ color: 0xeaf6ff, toneMapped: false }),
+      );
+      screen.position.copy(target);
+      scene.add(screen);
+      const halo = (w, h, x, y, z, color, opacity) => {
+        const q = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({
+            map: tex, color, transparent: true, opacity,
+            blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+          }),
+        );
+        q.position.set(x, y, z);
+        scene.add(q);
+        return q;
+      };
+      // the screen is the only cold light on this street, so it is a real light: one short-range point
+      // light at the phone throws the blue up his shirt and into his face, which is what reads at 5 m,
+      // and one quad puts the same light on the paving under him.
+      const phoneLight = new THREE.PointLight(0xa9d3ff, 1.5, 2.6, 2);
+      phoneLight.position.set(target.x - 0.02, target.y + 0.04, target.z);
+      scene.add(phoneLight);
+      // a tight halo on the screen itself, so the phone reads as a light and not a white sticker
+      const glow = halo(0.46, 0.46, target.x - 0.04, target.y + 0.02, target.z, 0xbfe0ff, 0.75);
+      glow.rotation.y = -Math.PI / 2;
+      const pool = halo(1.4, 1.4, PX - 0.45, 0.2, PZ + 0.04, 0x8fc2ff, 0.2);
+      pool.rotation.x = -Math.PI / 2;
+    }
+  }
 });
+
+// one soft radial falloff for the phone's light, drawn once
+let phoneGlowTexCache = null;
+function phoneGlowTex() {
+  if (phoneGlowTexCache) return phoneGlowTexCache;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g2 = c.getContext('2d');
+  const grad = g2.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.32)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g2.fillStyle = grad;
+  g2.fillRect(0, 0, 64, 64);
+  phoneGlowTexCache = new THREE.CanvasTexture(c);
+  phoneGlowTexCache.colorSpace = THREE.SRGBColorSpace;
+  return phoneGlowTexCache;
+}
 // ---------------- a shopper who actually goes in ----------------
 // One body on the pavement outside the deli waits, then walks in through the door, stands at the counter
 // like a customer for a few seconds, and comes back out with a bag. Waypoints and a walk clip, the same
