@@ -1625,7 +1625,7 @@ function simulate(dt, c) {
     }, colliders);
     // a traffic car is not scenery: bumping into one stops you dead, with the nose dipping, and the
     // car you hit keeps going. No damage, no blood, no game over - the street just pushes back.
-    if (traffic.hit(car.pos.x, car.pos.z, 0.9)) {
+    if (traffic.hit(car.pos.x, car.pos.z)) {
       car.pos.set(prevX, 0, prevZ);
       car.syncTransform();
       car.speed = Math.abs(prevSpeed) > 2 ? -prevSpeed * 0.12 : 0;

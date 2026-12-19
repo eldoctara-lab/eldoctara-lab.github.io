@@ -162,11 +162,13 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       x: +c.body.position.x.toFixed(2), z: +c.body.position.z.toFixed(2),
       scooter: !!(c.body.userData && c.body.userData.isScooter),
     })),
-    // is a traffic car sitting on this spot? used so the player's car cannot drive through one
-    hit(x, z, pad = 1.1) {
+    // is a traffic car sitting on this spot? used so the player's car cannot drive through one.
+    // padZ/padX are the player's own half length and half width plus a hair, so the two bodies stop
+    // bumper to bumper instead of one sliding a third of its length inside the other.
+    hit(x, z, padZ = 2.32, padX = 1.02) {
       for (const c of cars) {
-        const halfW = 1.25 + pad;
-        const halfL = (c.len || 4.4) * 0.5 + pad;
+        const halfW = 1.22 + padX;
+        const halfL = (c.len || 4.4) * 0.5 + padZ;
         if (Math.abs(x - c.body.position.x) < halfW && Math.abs(z - c.body.position.z) < halfL) return c;
       }
       return null;
@@ -241,6 +243,13 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
             c.cut -= dt;
             target = 0;
             if (c.cut <= 0) c.cutHonked = false;
+          }
+          // hard stop: the player's car is a solid object, not a lane marker. Inside bumper range this
+          // car holds whatever the cut timer says, so it can never creep into the player's body.
+          const nearGap = (c.len || 4.4) * 0.5 + 2.45;
+          if (aheadP > -0.4 && aheadP < nearGap && acrossP < 2.3) {
+            target = 0;
+            c.cut = Math.max(c.cut || 0, 0.35);
           }
         }
         // the bus eases into the stop, holds for a moment, then pulls away again
