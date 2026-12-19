@@ -1231,6 +1231,64 @@ const openSigns = [];
 world.root.traverse((o) => { if (o.name === 'openSign') openSigns.push(o); });
 const arcadeScreens = [];
 world.root.traverse((o) => { if (o.isMesh && o.name === 'arcadeScreen') arcadeScreens.push(o); });
+
+// The arcade screens were flat rectangles of colour: from the doorway they read as lit panels, and at
+// arm's length in the room they read as nothing at all. Each screen colour now carries a small pixel
+// scene drawn once into a canvas - invaders, a maze, a road, a wall of bricks - and the brightness
+// breathing main.js already does multiplies through it, so the machines look like they are running.
+function arcadeGameTex(kind) {
+  const c = document.createElement('canvas');
+  c.width = 96; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = '#07070c'; g.fillRect(0, 0, 96, 96);
+  const px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  if (kind === 0) {                       // invaders: three rows, a ship, a score line
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < 6; i++) {
+        const on = (r * 7 + i * 3) % 5 !== 0;
+        if (on) px(10 + i * 13, 16 + r * 15, 9, 8, r === 0 ? '#9dff7a' : '#4ce07a');
+      }
+    }
+    px(40, 76, 16, 5, '#c8ffd8'); px(44, 71, 8, 5, '#c8ffd8');
+    for (let i = 0; i < 5; i++) px(12 + i * 16, 8, 6, 3, '#2f7f4a');
+    for (let i = 0; i < 3; i++) px(62 + i * 8, 88, 5, 3, '#2f7f4a');
+  } else if (kind === 1) {                // a maze with dots and one blob
+    for (let r = 0; r < 6; r++) {
+      for (let i = 0; i < 6; i++) {
+        if ((r * 5 + i * 7) % 4 < 2) px(8 + i * 14, 14 + r * 13, 12, 3, '#2b6bd8');
+      }
+    }
+    for (let i = 0; i < 14; i++) px(12 + (i * 23) % 70, 20 + (i * 37) % 58, 3, 3, '#ffe08a');
+    px(44, 52, 10, 10, '#ffe08a'); px(40, 56, 4, 4, '#ffe08a'); px(54, 56, 4, 4, '#ffe08a');
+  } else if (kind === 2) {                // a road running away from you
+    g.fillStyle = '#141420'; g.beginPath();
+    g.moveTo(20, 96); g.lineTo(76, 96); g.lineTo(56, 16); g.lineTo(40, 16); g.closePath(); g.fill();
+    for (let i = 0; i < 6; i++) px(47, 88 - i * 12, 2 + i, 6, '#e8e8f0');
+    px(34, 62, 12, 16, '#c8342f'); px(37, 66, 6, 5, '#f0d0c0');
+    px(50, 34, 9, 12, '#c8c8d8');
+  } else {                                // a wall of bricks and a paddle
+    const cols = ['#ff5a7a', '#ffb03a', '#ffe94a', '#57e06a'];
+    for (let r = 0; r < 4; r++) {
+      for (let i = 0; i < 5; i++) px(8 + i * 17, 12 + r * 11, 15, 8, cols[(r + i) % 4]);
+    }
+    px(34, 82, 28, 5, '#dfe8ff'); px(47, 60, 5, 5, '#ffffff');
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  return tex;
+}
+{
+  const games = new Map();
+  let gi = 0;
+  for (const m of arcadeScreens) {
+    const key = m.material.color.getHex();
+    if (!games.has(key)) games.set(key, arcadeGameTex(gi++ % 4));
+    m.material.map = games.get(key);
+    m.material.needsUpdate = true;
+  }
+}
 const barberPoles = [];
 world.root.traverse((o) => { if (o.isMesh && o.name === 'barberPole') barberPoles.push(o); });
 const flickerSigns = [];
