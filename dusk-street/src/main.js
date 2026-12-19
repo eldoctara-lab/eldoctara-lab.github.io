@@ -910,6 +910,9 @@ const DOG_X = -9.98;
 const DOG_Z = -19.3;
 let barkCool = 0;
 let barks = 0;
+let ringCool = 26;
+let rings = 0;
+const BOOTH_AT = { x: -10.05, z: -8.0 };
 {
   const DOGX = DOG_X;
   const DOGZ = DOG_Z;
@@ -1336,6 +1339,15 @@ function simulate(dt, c) {
       barks++;
       sound.bark(clamp(1 - dd / 4.5, 0.35, 1));
     }
+  }
+  // the payphone rings on its own clock and nobody picks it up: the booth is the only thing on that
+  // stretch of pavement, so a bell going off now and then is what makes it read as a phone and not a box
+  if (ringCool > 0) ringCool -= dt;
+  if (ringCool <= 0) {
+    const rd = Math.hypot(player.pos.x - BOOTH_AT.x, player.pos.z - BOOTH_AT.z);
+    rings++;
+    ringCool = 22 + (rings % 3) * 6;
+    if (rd < 18) sound.ring(clamp(1 - rd / 21, 0.18, 1));
   }
   // the OPEN signs hang on a cord and swing a little in the draught from the doorway
   for (let i = 0; i < openSigns.length; i++) openSigns[i].rotation.x = 0.10 * Math.sin(simTime * 1.6 + i * 2.1);
@@ -2155,6 +2167,7 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
   if (what === 'chime') sound.chime();
   if (what === 'airbrake') sound.airBrake(1);
   if (what === 'bark') sound.bark(1);
+  if (what === 'ring') sound.ring(1);
   const iv = setInterval(() => sound.update(1 / 30, st), 33);
   if (!audioAnalyser) {
     audioAnalyser = sound.ctx.createAnalyser();
@@ -2198,6 +2211,8 @@ window.__buskerLevel = () => +buskerLevel.toFixed(3);
 window.__tvs = () => (world && world.tvs ? world.tvs() : null);
 window.__bark = () => sound.bark(1);
 window.__barks = () => barks;
+window.__ring = () => { sound.ring(1); rings++; };
+window.__rings = () => rings;
 window.__pir = () => ({ on: +(pirLight ? pirLight.intensity : -1).toFixed(2), t: +pirT.toFixed(2), d: +(Math.hypot(player.pos.x - PIRX, player.pos.z - PIRZ)).toFixed(2) });
 window.__tvSilSet = (i, u) => { if (world && world.tvSilSet) world.tvSilSet(i, u); return world.tvs(); };
 window.__roadworks = () => (world && world.roadworks ? world.roadworks() : null);

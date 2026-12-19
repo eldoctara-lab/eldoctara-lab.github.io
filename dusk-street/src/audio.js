@@ -529,6 +529,42 @@ export class Sound {
     }
   }
 
+  // a payphone ringing in its booth: the double bell, two strikes, a short gap, two more, with a
+  // tremolo on top so it reads as a mechanical bell rather than a tone. Nothing answers it.
+  ring(level = 1) {
+    if (!this.ready || level <= 0.03) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    for (let k = 0; k < 2; k++) {
+      const t0 = now + k * 0.62;
+      for (const [freq, amp] of [[1046, 0.55], [1568, 0.3]]) {
+        const o = ctx.createOscillator();
+        o.type = 'triangle';
+        o.frequency.value = freq;
+        const trem = ctx.createGain();
+        trem.gain.value = 0.5;
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 21;
+        const depth = ctx.createGain();
+        depth.gain.value = 0.5;
+        lfo.connect(depth);
+        depth.connect(trem.gain);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(amp * 0.16 * level, t0 + 0.02);
+        g.gain.setValueAtTime(amp * 0.16 * level, t0 + 0.38);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.46);
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = 3400;
+        o.connect(trem); trem.connect(g); g.connect(f); f.connect(this.master);
+        o.start(t0); o.stop(t0 + 0.48);
+        lfo.start(t0); lfo.stop(t0 + 0.48);
+      }
+    }
+  }
+
   // a car horn somewhere down the street: level falls off with distance
   horn(level = 1) {
     if (!this.ready || level <= 0.03) return;
