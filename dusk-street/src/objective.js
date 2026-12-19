@@ -48,6 +48,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
   hudRoot.appendChild(panel);
 
   const drop = opts.dropAt ? new THREE.Vector3(opts.dropAt.x, 0, opts.dropAt.z) : DROP;
+  const needCar = opts.needCar === true;
   // the job chain: collect the parcel, hand it over at the counter, and then the shop gives you a
   // second run - a crate from the deli counter down to the barber. Each step is the same reach test,
   // so the whole chain reads the same way as the first parcel did.
@@ -107,7 +108,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
   announce(steps[0].key);
 
   return {
-    update(dt, playerPos, time = 0) {
+    update(dt, playerPos, time = 0, inCar = false) {
       panel.style.opacity = '1';
       const t = target();
       marker.position.set(t.x, 0, t.z);
@@ -118,7 +119,16 @@ export function createObjective(scene, hudRoot, opts = {}) {
       marker.userData.core.position.y = 1.05 + Math.sin(time * 2.1) * 0.12;
       if (state.done) return;
       state.dist = Math.hypot(playerPos.x - t.x, playerPos.z - t.z);
-      if (state.dist < REACH) { advance(); return; }
+      if (state.dist < REACH) {
+        // the drop is across the street: you have to be in the car with it, not walk it over
+        if (needCar && !inCar && step().key !== 'pickup') {
+          setText(step().title, 'اركب العربية ووصّله', '');
+          panel.querySelector('#objDist').textContent = '';
+          return;
+        }
+        advance();
+        return;
+      }
       panel.querySelector('#objDist').textContent = ar(Math.round(state.dist)) + ' متر';
     },
     // test hooks: warp the marker to the player so a screenshot can show the pickup happening

@@ -1322,19 +1322,17 @@ function handOverCrate() {
   scene.add(g);
   crateOnCounter = g;
 }
+// one run you can finish in a minute: the parcel is on the pavement by the crossing, the drop is a
+// hundred metres down the street at the last shop, and you have to take it there in the car. Walking
+// it would take longer than the job is worth, which is the point of a car.
 const objective = createObjective(scene, document.getElementById('hud') || document.body, {
-  dropAt: dropShop ? dropShop.counter : null,
-  dropLabel: 'Deliver it to the shop counter',
-  job2: deliShop && barberShop ? {
-    pickup: deliShop.counter,
-    drop: barberShop.counter,
-    pickupLabel: 'Pick up the crate at the deli',
-    dropLabel: 'Carry the crate to the barber',
-  } : null,
+  dropAt: { x: 5.2, z: -72 },
+  dropLabel: 'وصّله لآخر الشارع',
+  needCar: true,
   onStage: (key) => {
-    if (key === 'crateDrop') carried.visible = true;
-    else if (key === 'done') handOverCrate();
-    else carried.visible = false;
+    // the parcel rides in the player's arms from the pickup until it is handed over, so the job has
+    // something to look at between the two markers
+    carried.visible = key === 'pickup' || key === 'drop';
   },
 });
 const traffic = spawnTraffic(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 4 : 7) });
@@ -1595,7 +1593,7 @@ function simulate(dt, c) {
     // people on the pavement stop and look at the car that honked
     peds.honkAt(h.x, h.z, 9);
   }
-  objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
+  objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime, mode === 'car');
   updateSigns(simTime);
   for (let i = 0; i < barberPoles.length; i++) barberPoles[i].rotation.y += dt * 1.9;
   // the steam off the manhole: each puff climbs, narrows and drifts off sideways on its own clock
@@ -2576,6 +2574,11 @@ window.__crate = () => ({ carried: carried.visible, onCounter: !!crateOnCounter,
   at: crateOnCounter ? [+crateOnCounter.position.x.toFixed(2), +crateOnCounter.position.y.toFixed(2), +crateOnCounter.position.z.toFixed(2)] : null,
   shops: { deli: deliShop ? deliShop.counter : null, barber: barberShop ? barberShop.counter : null } });
 window.__objWarp = () => objective.warpToPlayer(mode === 'car' ? car.pos : player.pos);
+window.__carPlace = (x, z, yaw = Math.PI) => {
+  car.place(x, z, yaw);
+  if (mode !== 'car') enterCar();
+  return window.__objective();
+};
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
 window.__peds = () => ({ count: peds.count(), list: peds.debug() });
 window.__pedStats = () => peds.stats();
