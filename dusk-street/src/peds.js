@@ -545,6 +545,33 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       lastTicked = ticked;
     },
     count: () => peds.length,
+    crowd: () => peds.concat(idlers, sitters).map((p, i) => ({ i, x: +p.group.position.x.toFixed(2), z: +p.group.position.z.toFixed(2) })),
+    // the nearest person within reach, for the talk button: walkers, the ones standing about and the
+    // ones sitting, all of them, because a street where only some people answer is worse than none
+    nearPerson(x, z, r = 2.4) {
+      const all = peds.concat(idlers, sitters);
+      let best = null;
+      let bd = r * r;
+      for (let i = 0; i < all.length; i++) {
+        const g = all[i] && all[i].group;
+        if (!g) continue;
+        const dx = g.position.x - x;
+        const dz = g.position.z - z;
+        const d = dx * dx + dz * dz;
+        if (d < bd) { bd = d; best = { i, x: +g.position.x.toFixed(2), z: +g.position.z.toFixed(2) }; }
+      }
+      return best;
+    },
+    // turn that person to the player for a moment: the same hold a horn uses, so they stop and look
+    turnTo(i, x, z) {
+      const all = peds.concat(idlers, sitters);
+      const p = all[i];
+      if (!p || !p.group) return false;
+      const yaw = Math.atan2(x - p.group.position.x, z - p.group.position.z);
+      if (p.flinch !== undefined) p.flinch = { t: 2.6, base: p.group.rotation.y, yaw };
+      else p.group.rotation.y = yaw;
+      return true;
+    },
     // test hook: how many skeletons were actually animated on the last update
     stats: () => ({ ticked: lastTicked, total: peds.length + idlers.length + sitters.length, crowd: peds.length }),
     // test hook: how far a bus-stop waiter has turned to watch the bus

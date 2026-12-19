@@ -28,6 +28,7 @@ const hudEl = document.getElementById('hud');
 const touchEl = document.getElementById('touch');
 const promptEl = document.getElementById('prompt');
 const hintEl = document.getElementById('hint');
+const talkEl = document.getElementById('talk');
 const speedoEl = document.getElementById('speedo');
 const speedValEl = document.getElementById('speedVal');
 const dialEl = document.getElementById('dialArc');
@@ -1490,6 +1491,37 @@ function updateSigns(t) {
   }
 }
 
+// one line each, in the street's own voice. The person is picked by where they stand in the crowd, so
+// the man at the bus stop says the same thing every time and the street has faces rather than a random
+// quote machine.
+const TALK_LINES = [
+  'إيه يا باشا، الدنيا زحمة النهاردة!',
+  'الشارع ده مش بيهدى غير بعد نص الليل.',
+  'خد بالك من العربيات، بيجروا هنا.',
+  'أنا واقف مستني الأتوبيس من نص ساعة.',
+  'عايز حاجة من البقالة؟ أنا داخل حالًا.',
+  'الجو حلو الليلة، مش كده؟',
+  'المحل ده أحسن قهوة في الشارع كله.',
+  'سلامتك، خلي بالك من نفسك.',
+];
+let talkTimer = 0;
+let talkCount = 0;
+function talkToNearest() {
+  if (!peds.nearPerson) return null;
+  const who = peds.nearPerson(player.pos.x, player.pos.z, 2.4);
+  if (!who) return null;
+  peds.turnTo(who.i, player.pos.x, player.pos.z);
+  talkEl.textContent = TALK_LINES[who.i % TALK_LINES.length];
+  talkEl.classList.add('show');
+  talkTimer = 3.6;
+  talkCount += 1;
+  return who;
+}
+window.__talk = () => ({ lines: TALK_LINES.length, shown: talkCount, up: talkTimer > 0, text: talkEl.textContent });
+window.__talkTo = () => talkToNearest();
+window.__place = (x, z) => { player.place(x, z, Math.PI); cameraRig.initialised = false; return [x, z]; };
+window.__crowd = () => peds.crowd();
+
 function simulate(dt, c) {
   simTime += dt;
   if (c.lookDx || c.lookDy) cameraRig.addLook(c.lookDx, c.lookDy);
@@ -1498,6 +1530,7 @@ function simulate(dt, c) {
   if (c.action && actionCooldown <= 0) {
     if (mode === 'car') { exitCar(); actionCooldown = 0.6; }
     else if (nearCar()) { enterCar(); actionCooldown = 0.6; }
+    else { talkToNearest(); actionCooldown = 0.45; }
   }
 
   if (mode === 'car') {
@@ -1743,10 +1776,16 @@ function updateHud(dt) {
     dialEl.style.strokeDashoffset = String(C * (1 - clamp(kmh / 120, 0, 1)));
     gearEl.textContent = car.speed < -0.6 ? 'R' : car.speed > 0.6 ? 'D' : 'N';
   }
-  const showPrompt = (!driving && nearCar()) || (driving && Math.abs(car.speed) < 1.2);
+  const nearPerson = !driving && !nearCar() ? peds.nearPerson(player.pos.x, player.pos.z, 2.4) : null;
+  const showPrompt = (!driving && nearCar()) || (driving && Math.abs(car.speed) < 1.2) || !!nearPerson;
   promptEl.classList.toggle('show', showPrompt);
   if (showPrompt) {
-    promptEl.innerHTML = driving ? '<b>E</b> <span>Get out</span>' : '<b>E</b> <span>Get in</span>';
+    promptEl.innerHTML = driving ? '<b>E</b> <span>Get out</span>'
+      : nearPerson ? '<b>E</b> <span>Talk</span>' : '<b>E</b> <span>Get in</span>';
+  }
+  if (talkTimer > 0) {
+    talkTimer = Math.max(0, talkTimer - dt);
+    if (talkTimer === 0) talkEl.classList.remove('show');
   }
   if (hintTimer < 9) {
     hintTimer += dt;
