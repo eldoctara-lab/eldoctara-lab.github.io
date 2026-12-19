@@ -1343,6 +1343,61 @@ const traffic = spawnTraffic(scene, { count: params.get('nopeds') === '1' ? 0 : 
 const shadowPlayer = makeContactShadow(1.5, 1.5, 0.45);
 const shadowCar = makeContactShadow(3.4, 6.2, 0.5);
 if (params.get('nofx') !== '1') scene.add(shadowPlayer, shadowCar);
+// ---------------- the light goes down ----------------
+// the street starts at dusk, the way it always has, and over two minutes it slides into night and
+// back: the sun drops out, the sky loses its orange, the fog goes blue-black, and every window, lamp
+// and shop sign that was already emissive is left holding the street on its own.
+const hemiLight = world.root.children.find((o) => o.isHemisphereLight) || null;
+const fillLight = world.root.children.find((o) => o.isDirectionalLight && o !== world.sun) || null;
+const skyU = world.sky && world.sky.material ? world.sky.material.uniforms : null;
+const NIGHT = {
+  top: new THREE.Color('#02040c'),
+  mid: new THREE.Color('#080d1c'),
+  horizon: new THREE.Color('#1d2440'),
+  cool: new THREE.Color('#0a1024'),
+  fog: new THREE.Color('#0a0e1a'),
+  sunColor: new THREE.Color('#5f6fa8'),
+  hemiSky: new THREE.Color('#26334f'),
+  hemiGround: new THREE.Color('#0e0d12'),
+};
+const DUSK = {
+  top: new THREE.Color('#050a1a'),
+  mid: new THREE.Color('#1a2a4e'),
+  horizon: new THREE.Color('#c4623a'),
+  cool: new THREE.Color('#2b3a63'),
+  fog: new THREE.Color('#2a3350'),
+  sunColor: new THREE.Color('#ffb078'),
+  hemiSky: new THREE.Color('#7494cc'),
+  hemiGround: new THREE.Color('#2e2a26'),
+};
+const DAY_SECONDS = 120;   // dusk -> night -> dusk, so a player sees both in one sitting
+let nightK = 0;
+function setNight(k) {
+  nightK = k;
+  const m = (a, b) => a + (b - a) * k;
+  if (world.sun) {
+    world.sun.intensity = m(2.6, 0.22);
+    world.sun.color.copy(DUSK.sunColor).lerp(NIGHT.sunColor, k);
+  }
+  if (hemiLight) {
+    hemiLight.intensity = m(0.8, 0.26);
+    hemiLight.color.copy(DUSK.hemiSky).lerp(NIGHT.hemiSky, k);
+    hemiLight.groundColor.copy(DUSK.hemiGround).lerp(NIGHT.hemiGround, k);
+  }
+  if (fillLight) fillLight.intensity = m(0.45, 0.16);
+  if (skyU) {
+    skyU.uTop.value.copy(DUSK.top).lerp(NIGHT.top, k);
+    skyU.uMid.value.copy(DUSK.mid).lerp(NIGHT.mid, k);
+    skyU.uHorizon.value.copy(DUSK.horizon).lerp(NIGHT.horizon, k);
+    skyU.uCool.value.copy(DUSK.cool).lerp(NIGHT.cool, k);
+  }
+  if (scene.fog) {
+    scene.fog.color.copy(DUSK.fog).lerp(NIGHT.fog, k);
+    scene.fog.near = m(55, 38);
+    scene.fog.far = m(320, 250);
+  }
+  renderer.toneMappingExposure = m(1.06, 1.0);
+}
 const cameraRig = new CameraRig(camera);
 cameraRig.yaw = Math.PI;
 cameraRig.pitch = -0.10;
@@ -1549,6 +1604,9 @@ window.__crowd = () => peds.crowd();
 
 function simulate(dt, c) {
   simTime += dt;
+  // the light: dusk at t=0, full night at half the cycle, back to dusk at the end of it
+  const cyc = (simTime % DAY_SECONDS) / DAY_SECONDS;
+  setNight(0.5 - 0.5 * Math.cos(cyc * Math.PI * 2));
   if (c.lookDx || c.lookDy) cameraRig.addLook(c.lookDx, c.lookDy);
 
   actionCooldown = Math.max(0, actionCooldown - dt);
@@ -2609,6 +2667,8 @@ window.__sitters = () => peds.seated();
 window.__headYaw = (i = 0) => peds.headYaw(i);
 window.__aside = (i = 0) => peds.aside(i);
 window.__signal = () => ({ state: world.signal(), z: world.signalZ });
+window.__night = (k) => { setNight(k); return +nightK.toFixed(2); };
+window.__nightNow = () => +nightK.toFixed(2);
 window.__flicker = () => world.flicker();
 window.__flickerSet = (t) => world.flickerSet(t);
 window.__bus = () => traffic.bus();
