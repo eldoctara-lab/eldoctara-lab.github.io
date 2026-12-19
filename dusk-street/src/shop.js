@@ -61,6 +61,24 @@ function makeOpenTex() {
 
 let screenGlowTex = null;
 const screenGlowMats = new Map();
+let doorSpillMat = null;
+
+// one soft radial falloff, drawn once and shared by every glow quad in every shop
+function radialGlowTex() {
+  if (screenGlowTex) return screenGlowTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g2 = c.getContext('2d');
+  const grad = g2.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.3)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g2.fillStyle = grad;
+  g2.fillRect(0, 0, 64, 64);
+  screenGlowTex = new THREE.CanvasTexture(c);
+  screenGlowTex.colorSpace = THREE.SRGBColorSpace;
+  return screenGlowTex;
+}
 
 export function buildShop(opts) {
   const { side, zc, width, depth, height, faceX, signTex, tint, name } = opts;
@@ -558,23 +576,10 @@ export function buildShop(opts) {
   // canvas, one additive material per screen colour, one quad per cabinet: no lights, and it puts the
   // colour of the screen on the boards in front of it.
   const floorGlow = (x, z, y, color) => {
-    if (!screenGlowTex) {
-      const c = document.createElement('canvas');
-      c.width = c.height = 64;
-      const g2 = c.getContext('2d');
-      const grad = g2.createRadialGradient(32, 32, 2, 32, 32, 32);
-      grad.addColorStop(0, 'rgba(255,255,255,0.85)');
-      grad.addColorStop(0.45, 'rgba(255,255,255,0.3)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      g2.fillStyle = grad;
-      g2.fillRect(0, 0, 64, 64);
-      screenGlowTex = new THREE.CanvasTexture(c);
-      screenGlowTex.colorSpace = THREE.SRGBColorSpace;
-    }
     let mat = screenGlowMats.get(color);
     if (!mat) {
       mat = new THREE.MeshBasicMaterial({
-        map: screenGlowTex, color, transparent: true, opacity: 0.8,
+        map: radialGlowTex(), color, transparent: true, opacity: 0.8,
         blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
       });
       screenGlowMats.set(color, mat);
@@ -585,6 +590,22 @@ export function buildShop(opts) {
     q.renderOrder = 2;
     group.add(q);
   };
+  // An open door with the room lit behind it throws its light out onto the pavement. Same soft radial
+  // canvas, one warm material for every shop, a quad laid flat just outside the threshold: from the
+  // road the block now reads as three lit doorways instead of three dark holes in a wall.
+  if (!doorSpillMat) {
+    doorSpillMat = new THREE.MeshBasicMaterial({
+      map: radialGlowTex(), color: 0xffc98a, transparent: true, opacity: 0.34,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    });
+  }
+  {
+    const spill = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.8), doorSpillMat);
+    spill.rotation.x = -Math.PI / 2;
+    spill.position.set(faceX - side * (T / 2 + 1.6), 0.205, zc);
+    spill.renderOrder = 2;
+    group.add(spill);
+  }
   const roomZ = zc - halfW * 0.45;
   let chair = null;
   if (/barber/i.test(name || '')) {
