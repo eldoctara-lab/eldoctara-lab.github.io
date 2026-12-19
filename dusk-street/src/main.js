@@ -2202,7 +2202,7 @@ function updateShopWalker(dt) {
 
 const FIXED = 1 / 30;
 function stepFixed() {
-  const c = CAPTURE ? demoControls(simTime + FIXED) : input.poll(mode);
+  const c = CAPTURE ? (forcedInput ? forcedInput(simTime) : demoControls(simTime + FIXED)) : input.poll(mode);
   simulate(FIXED, c);
 }
 
@@ -2361,6 +2361,30 @@ window.__shotAt = (t) => {
   renderFrame();
   renderFrame();
   return canvas.toDataURL('image/png');
+};
+window.__clipFrame = (t, cam) => {
+  const dt = 1 / 30;
+  while (simTime < t - 1e-6) simulate(dt, forcedInput ? forcedInput(simTime + dt) : demoControls(simTime + dt));
+  const prevP = camera.position.clone();
+  const prevQ = camera.quaternion.clone();
+  const prevFov = camera.fov;
+  if (cam) {
+    camera.position.set(cam[0], cam[1], cam[2]);
+    camera.fov = cam[6] || 50;
+    camera.updateProjectionMatrix();
+    camera.lookAt(cam[3], cam[4], cam[5]);
+  }
+  renderer.shadowMap.needsUpdate = true;
+  renderFrame();
+  renderFrame();
+  const url = canvas.toDataURL('image/jpeg', 0.9);
+  if (cam) {
+    camera.position.copy(prevP);
+    camera.quaternion.copy(prevQ);
+    camera.fov = prevFov;
+    camera.updateProjectionMatrix();
+  }
+  return url;
 };
 window.__state = () => ({ mode, state, simTime, carSpeed: car.speed, carPos: car.pos.toArray(), playerPos: player.pos.toArray(), camPos: camera.position.toArray() });
 window.__carLights = () => ({ ind: car.indicator, hold: +car.indicatorHold.toFixed(2), t: +car.blinkT.toFixed(2),
@@ -2661,12 +2685,15 @@ window.__carPlace = (x, z, yaw = Math.PI) => {
   return window.__objective();
 };
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
+window.__trafficPlace = (i, z) => traffic.place(i, z);
 window.__peds = () => ({ count: peds.count(), list: peds.debug() });
 window.__pedStats = () => peds.stats();
 window.__sitters = () => peds.seated();
 window.__headYaw = (i = 0) => peds.headYaw(i);
 window.__aside = (i = 0) => peds.aside(i);
 window.__signal = () => ({ state: world.signal(), z: world.signalZ });
+let forcedInput = null;
+window.__forceInput = (fn) => { forcedInput = fn || null; return !!forcedInput; };
 window.__night = (k) => { setNight(k); return +nightK.toFixed(2); };
 window.__nightNow = () => +nightK.toFixed(2);
 window.__flicker = () => world.flicker();
