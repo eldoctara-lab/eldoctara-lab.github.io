@@ -759,6 +759,79 @@ const steamPuffs = [];
 }
 window.__steam = () => steamPuffs.map((p) => ({ y: +p.q.position.y.toFixed(2), o: +p.mat.opacity.toFixed(3) }));
 
+// ---------------- a payphone on the west pavement ----------------
+// The wall between the deli and the barber was flat for ten metres at night: no door, no window, nothing
+// at eye height. A phone booth now stands against it at (-10.05, -8.0) with its light on, so there is one
+// warm box on that stretch and a pool of light on the slabs in front of it. Fixed spot, no rng draws.
+{
+  const BX = -10.05, BZ = -8.0;
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1f2f3a, roughness: 0.55, metalness: 0.35 });
+  // the glass is a flat tint rather than a lit surface: a standard material caught the booth's own light
+  // and turned the panes milky, which hid the phone inside
+  const glassMat = new THREE.MeshBasicMaterial({
+    color: 0x2b3a44, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const booth = new THREE.Group();
+  booth.position.set(BX, 0, BZ);
+  // four corner posts and the roof slab
+  for (const dx of [-0.44, 0.44]) {
+    for (const dz of [-0.48, 0.48]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.3, 0.07), frameMat);
+      post.position.set(dx, 1.15, dz);
+      post.castShadow = true;
+      booth.add(post);
+    }
+  }
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.1, 1.06), frameMat);
+  roof.position.set(0, 2.32, 0);
+  roof.castShadow = true;
+  booth.add(roof);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 1.06), frameMat);
+  plinth.position.set(0, 0.06, 0);
+  booth.add(plinth);
+  // the glazing: two panes at the front with a gap for the door, one each side and one at the back
+  for (const [w, h, d, px, py, pz] of [
+    [0.02, 1.9, 0.92, 0.46, 1.2, 0],
+    [0.02, 1.9, 0.92, -0.46, 1.2, 0],
+    [0.92, 1.9, 0.02, 0, 1.2, -0.47],
+  ]) {
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glassMat);
+    pane.position.set(px, py, pz);
+    booth.add(pane);
+  }
+  // the sign over the door and the light inside it
+  const signMat = new THREE.MeshBasicMaterial({ color: 0xffe9c2, toneMapped: false });
+  const sc = document.createElement('canvas'); sc.width = 128; sc.height = 40;
+  const sg = sc.getContext('2d');
+  sg.fillStyle = '#1b2830'; sg.fillRect(0, 0, 128, 40);
+  sg.fillStyle = '#ffe9c2'; sg.font = 'bold 26px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
+  sg.fillText('PHONE', 64, 21);
+  const signTex = new THREE.CanvasTexture(sc);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  const signFace = new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false });
+  const signBody = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.26, 0.46),
+    [signFace, signFace, frameMat, frameMat, signFace, signFace]);
+  signBody.position.set(0, 2.5, 0);
+  booth.add(signBody);
+  const tube = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), signMat);
+  tube.position.set(0, 2.24, 0);
+  booth.add(tube);
+  const boothLight = new THREE.PointLight(0xffe3b8, 5.5, 4.2, 2);
+  boothLight.position.set(0, 2.1, 0);
+  booth.add(boothLight);
+  // the phone itself: a body on the back wall, a handset on its cord and a keypad
+  const phoneMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.5, metalness: 0.4 });
+  const phone = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.3), phoneMat);
+  phone.position.set(-0.38, 1.32, 0);
+  booth.add(phone);
+  const handset = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.26, 0.09), phoneMat);
+  handset.position.set(-0.3, 1.34, 0.12);
+  handset.rotation.x = 0.18;
+  booth.add(handset);
+  scene.add(booth);
+}
+window.__booth = () => ({ at: [-10.05, -8.0] });
+
 // ---------------- a dog tied up outside the deli ----------------
 // The pavement had people, a cat by the bins and nothing that was waiting for anybody. A dog sits
 // outside the deli with its leash on the wall, tail going, head turning to follow whoever walks past.
