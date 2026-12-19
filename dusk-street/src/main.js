@@ -719,6 +719,46 @@ let atmLight = null;
 }
 window.__atmLight = (v) => { if (atmLight) atmLight.intensity = v; return atmLight ? atmLight.intensity : -1; };
 
+// ---------------- steam off a manhole ----------------
+// The road was lit pools and nothing rising off it. A manhole in the near lane leaks steam: five soft
+// quads of an irregular wisp, additive and unlit, each climbing, narrowing as it goes and drifting off
+// sideways on its own clock. Every edge of the texture fades to nothing, so it reads as smoke and not as
+// a lit panel standing in the road. Fixed spot, no rng draws.
+const steamPuffs = [];
+{
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g2 = c.getContext('2d');
+  // an irregular wisp: a few soft blobs stacked up the canvas, each one fading to nothing at its edge
+  const blobs = [
+    [64, 100, 50, 0.26], [50, 74, 40, 0.24], [78, 54, 34, 0.2],
+    [58, 32, 26, 0.14], [72, 16, 17, 0.09],
+  ];
+  for (const [bx, by, br, ba] of blobs) {
+    const rg = g2.createRadialGradient(bx, by, 0, bx, by, br);
+    rg.addColorStop(0, 'rgba(255,255,255,' + ba + ')');
+    rg.addColorStop(0.45, 'rgba(255,255,255,' + (ba * 0.4).toFixed(3) + ')');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = rg;
+    g2.fillRect(0, 0, 128, 128);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const SX = 4.9, SZ = -8.2;
+  const cover = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.02, 16),
+    new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: 0.85, metalness: 0.4 }));
+  cover.position.set(SX, 0.012, SZ);
+  scene.add(cover);
+  for (let i = 0; i < 5; i++) {
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0x9fadb8, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    q.position.set(SX, 0.1, SZ);
+    scene.add(q);
+    steamPuffs.push({ q, mat, t: i * 0.86, life: 4.3, bx: SX, bz: SZ });
+  }
+}
+window.__steam = () => steamPuffs.map((p) => ({ y: +p.q.position.y.toFixed(2), o: +p.mat.opacity.toFixed(3) }));
+
 // ---------------- a dog tied up outside the deli ----------------
 // The pavement had people, a cat by the bins and nothing that was waiting for anybody. A dog sits
 // outside the deli with its leash on the wall, tail going, head turning to follow whoever walks past.
@@ -1117,6 +1157,21 @@ function simulate(dt, c) {
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
   updateSigns(simTime);
   for (let i = 0; i < barberPoles.length; i++) barberPoles[i].rotation.y += dt * 1.9;
+  // the steam off the manhole: each puff climbs, narrows and drifts off sideways on its own clock
+  for (let i = 0; i < steamPuffs.length; i++) {
+    const p = steamPuffs[i];
+    p.t += dt;
+    const u = (p.t % p.life) / p.life;
+    p.q.position.y = 0.1 + u * 1.75;
+    p.q.position.x = p.bx + u * u * 0.9 + Math.sin(p.t * 0.6 + i * 1.7) * 0.12;
+    p.q.position.z = p.bz + u * 0.22 + Math.cos(p.t * 0.45 + i) * 0.08;
+    const w = 1.55 - u * 1.05;
+    const h = 1.15 + u * 0.55;
+    p.q.scale.set(w, h, 1);
+    p.mat.opacity = Math.sin(Math.PI * u) * 0.26;
+    p.q.quaternion.copy(camera.quaternion);
+    p.q.rotateZ(p.t * 0.22 + i);
+  }
   // the deli's security light: on while somebody is under it, then off again
   if (pirLight) {
     const pd = Math.hypot(player.pos.x - PIRX, player.pos.z - PIRZ);
