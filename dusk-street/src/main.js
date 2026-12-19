@@ -106,7 +106,7 @@ if (params.get('nobeam') === '1') car.model.beam.visible = false;
 if (params.get('beam')) car.model.beam.intensity = +params.get('beam');
 
 const parked = [
-  [-5.75, 30, 0, 0x2f3f52], [5.75, 22, Math.PI, 0x4a4a4f], [-5.75, 6, 0, 0x6b6f76],
+  [-5.75, 30, 0, 0x2f3f52], [5.75, 22, Math.PI, 0x4a4a4f], [-5.75, 6, 0, 0x9aa0a6, 1],
   [5.75, -14, Math.PI, 0x25424a], [-5.75, -34, 0, 0x5c3a2e], [5.75, -96, Math.PI, 0x3a3f4a],
   [-5.75, 78, 0, 0x4b4238], [5.75, 96, Math.PI, 0x2d3b34], [-5.75, -128, 0, 0x53483f],
 ];
@@ -124,15 +124,25 @@ for (const [x, z, yaw, color] of parked) {
 // swap the boxy procedural parked cars for real car bodies once they arrive
 loadFleet((models) => {
   if (!models.length) return;
-  parked.forEach(([x, z, yaw, color], i) => {
-    // a car standing at the kerb has its lights off: no beam pool, only the traffic throws one
-    const body = makeFleetCar(models, i, color, { pool: false });
+  parked.forEach(([x, z, yaw, color, lit], i) => {
+    // a car standing at the kerb has its lights off: no beam pool, only the traffic throws one. The one
+    // outside the laundromat is the exception - somebody sits in it with the engine running talking to a
+    // man at the driver's window, so its headlights are on and the pool lies under them.
+    const body = makeFleetCar(models, i, color, { pool: !!lit });
     if (!body) return;
     const old = parkedGroups[i];
     if (old) scene.remove(old);
     body.position.set(x, 0, z);
     body.rotation.y = yaw;
     scene.add(body);
+    if (lit) {
+      // the pool on the asphalt is painted, not thrown: with nothing under it the kerb beside the car
+      // stayed black. One warm point light at the nose, so the headlights actually light the road and the
+      // man standing at the driver's window is lit by the car he is talking into.
+      const beam = new THREE.PointLight(0xffe4b8, 7, 7.5, 2);
+      beam.position.set(0, 0.55, -0.7);
+      body.add(beam);
+    }
   });
 });
 
@@ -734,6 +744,19 @@ peds.onReady(() => {
       watcher.rotation.y = Math.PI / 2 + 0.2;  // square to the street, turned a little down the block
       scene.add(watcher);
       peds.waitAt(watcher);
+    }
+  }
+
+  // every car at this kerb sat dark with nobody near it. The one outside the laundromat has somebody at
+  // the driver's window now, turned in to it, so the pavement has a small thing happening on it rather
+  // than another parked car. One more body, spawned last: nothing above moves.
+  {
+    const talker = peds.stand(krng);
+    if (talker) {
+      talker.position.set(-7.02, 0, 6.16);
+      talker.rotation.y = Math.PI / 2 - 0.2;    // on the pavement, leaning in to the driver's window
+      scene.add(talker);
+      peds.waitAt(talker);
     }
   }
 });
