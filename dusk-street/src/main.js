@@ -695,6 +695,30 @@ let pirT = 0;
   scene.add(pirLight);
 }
 
+// ---------------- cold light spilling from the ATM ----------------
+let atmLight = null;
+{
+  atmLight = new THREE.PointLight(0xcfe4ff, 8.5, 4.6, 2);
+  atmLight.position.set(11.0, 1.72, 2.0);
+  scene.add(atmLight);
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g2 = c.getContext('2d');
+  const rg = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(255,255,255,0.85)');
+  rg.addColorStop(0.55, 'rgba(255,255,255,0.28)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g2.fillStyle = rg; g2.fillRect(0, 0, 64, 64);
+  const atmTex = new THREE.CanvasTexture(c);
+  atmTex.colorSpace = THREE.SRGBColorSpace;
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0),
+    new THREE.MeshBasicMaterial({ map: atmTex, color: 0xa9c8ff, transparent: true,
+      opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  q.rotation.x = -Math.PI / 2;
+  q.position.set(10.2, 0.021, 2.0);
+  scene.add(q);
+}
+window.__atmLight = (v) => { if (atmLight) atmLight.intensity = v; return atmLight ? atmLight.intensity : -1; };
+
 // ---------------- a dog tied up outside the deli ----------------
 // The pavement had people, a cat by the bins and nothing that was waiting for anybody. A dog sits
 // outside the deli with its leash on the wall, tail going, head turning to follow whoever walks past.
