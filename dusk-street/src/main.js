@@ -1790,7 +1790,7 @@ function demoControls(t) {
     c.throttle = 1;
     // a proper lane change in the middle of the run, so the indicators have something to say and the
     // camera swings with the car while they blink, instead of the only turn being the last second
-    c.steer = (t > 9.6 && t < 11.0) ? 0.62 : laneKeep(2.0) + Math.sin((t - 9.0) * 0.85) * 0.06;
+    c.steer = (t > 9.6 && t < 10.6) ? 0.30 : laneKeep(2.0) + Math.sin((t - 9.0) * 0.85) * 0.06;
   } else if (t < 13.4) {
     c.throttle = 0;
     c.brake = 0.8;
