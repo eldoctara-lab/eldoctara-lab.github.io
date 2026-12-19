@@ -63,6 +63,43 @@ let screenGlowTex = null;
 const screenGlowMats = new Map();
 let doorSpillMat = null;
 
+// the barber's mirror had no env map to reflect, so it rendered as a flat dark panel. The glass now
+// carries a drawn reflection of the room it stands in: warm at the top where the ceiling light is,
+// the shelf line across the middle, and a cool dark falloff at the bottom.
+let mirrorTex = null;
+function barberMirrorTex() {
+  if (mirrorTex) return mirrorTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const g2 = c.getContext('2d');
+  const grad = g2.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, '#8a7a66');
+  grad.addColorStop(0.34, '#5d5348');
+  grad.addColorStop(0.52, '#4a4239');
+  grad.addColorStop(0.72, '#2a241d');
+  grad.addColorStop(1, '#171310');
+  g2.fillStyle = grad;
+  g2.fillRect(0, 0, 64, 128);
+  // the ceiling panel, reflected near the top of the glass
+  const lamp = g2.createRadialGradient(32, 22, 1, 32, 22, 22);
+  lamp.addColorStop(0, 'rgba(255,232,196,0.95)');
+  lamp.addColorStop(0.5, 'rgba(255,214,160,0.35)');
+  lamp.addColorStop(1, 'rgba(255,200,140,0)');
+  g2.fillStyle = lamp;
+  g2.fillRect(0, 0, 64, 64);
+  // the shelf of bottles, smeared across the middle
+  g2.fillStyle = 'rgba(196,206,214,0.13)';
+  g2.fillRect(0, 74, 64, 5);
+  for (let i = 0; i < 5; i++) {
+    const bx = 6 + i * 12;
+    g2.fillStyle = ['rgba(160,190,210,0.20)', 'rgba(226,212,186,0.18)', 'rgba(190,120,90,0.16)'][i % 3];
+    g2.fillRect(bx, 62, 5, 14);
+  }
+  mirrorTex = new THREE.CanvasTexture(c);
+  mirrorTex.colorSpace = THREE.SRGBColorSpace;
+  return mirrorTex;
+}
+
 // one soft radial falloff, drawn once and shared by every glow quad in every shop
 function radialGlowTex() {
   if (screenGlowTex) return screenGlowTex;
@@ -462,10 +499,29 @@ export function buildShop(opts) {
     // the barber gets a long mirror over a wooden shelf, and framed pictures instead of stock
     const mirror = new THREE.Mesh(
       new THREE.BoxGeometry(0.06, 1.5, halfW * 1.3),
-      new THREE.MeshStandardMaterial({ color: 0xa8b4c0, roughness: 0.12, metalness: 0.85, envMapIntensity: 1.2 }),
+      new THREE.MeshBasicMaterial({ map: barberMirrorTex(), color: 0x9c9184 }),
     );
     mirror.position.set(inX - side * 0.1, floorY + 1.85, zc);
     group.add(mirror);
+    // the vanity strip over the glass, and the wash it throws up the wall behind it
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.09, 0.07, halfW * 1.22),
+      new THREE.MeshBasicMaterial({ color: 0xffe4bb, toneMapped: false }),
+    );
+    strip.position.set(inX - side * 0.2, floorY + 2.74, zc);
+    group.add(strip);
+    // the light the strip drops down the face of the glass, so the mirror reads as lit from above
+    const wash = new THREE.Mesh(
+      new THREE.PlaneGeometry(halfW * 1.18, 1.0),
+      new THREE.MeshBasicMaterial({
+        map: radialGlowTex(), color: 0xffd7a0, transparent: true, opacity: 0.42,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+      }),
+    );
+    wash.position.set(inX - side * 0.15, floorY + 2.24, zc);
+    wash.rotation.y = -side * Math.PI / 2;
+    wash.renderOrder = 2;
+    group.add(wash);
     const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.66, halfW * 1.42), woodMat);
     frame.position.set(inX - side * 0.04, floorY + 1.85, zc);
     group.add(frame);
