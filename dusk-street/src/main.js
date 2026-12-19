@@ -668,6 +668,77 @@ peds.onReady(() => {
   }
 });
 
+// ---------------- a dog tied up outside the deli ----------------
+// The pavement had people, a cat by the bins and nothing that was waiting for anybody. A dog sits
+// outside the deli with its leash on the wall, tail going, head turning to follow whoever walks past.
+// Boxes, like the rest of the street, and two pivots that cost nothing to turn.
+let dogTail = null;
+let dogHead = null;
+{
+  const DOGX = -9.98;
+  const DOGZ = -19.3;
+  const dog = new THREE.Group();
+  dog.position.set(DOGX, 0, DOGZ);
+  const coat = new THREE.MeshStandardMaterial({ color: 0xa87c50, roughness: 0.88, emissive: 0x261a10, emissiveIntensity: 0.4 });
+  const patch = new THREE.MeshStandardMaterial({ color: 0x5f3f26, roughness: 0.92, emissive: 0x140d07, emissiveIntensity: 0.4 });
+  const noseMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.6 });
+  const box = (w, h, d, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    dog.add(m);
+    return m;
+  };
+  // haunches down and chest up: a dog sitting, not one standing on four pins
+  box(0.26, 0.26, 0.30, -0.16, 0.17, 0, patch);
+  box(0.30, 0.30, 0.26, 0.04, 0.33, 0, coat);
+  // a dark saddle over the back: one pale colour from head to tail read as a lump, not a dog
+  box(0.26, 0.07, 0.24, -0.02, 0.49, 0, patch);
+  box(0.07, 0.30, 0.07, 0.14, 0.15, 0.09, coat);
+  box(0.07, 0.30, 0.07, 0.14, 0.15, -0.09, coat);
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0.20, 0.52, 0);
+  dog.add(headPivot);
+  const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.21, 0.21), coat);
+  headMesh.position.set(0.04, 0.04, 0);
+  headMesh.castShadow = true;
+  headPivot.add(headMesh);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.12), patch);
+  snout.position.set(0.17, -0.01, 0);
+  headPivot.add(snout);
+  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.07), noseMat);
+  tip.position.set(0.25, 0.01, 0);
+  headPivot.add(tip);
+  for (const sz of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.06), patch);
+    ear.position.set(0.0, 0.13, sz * 0.07);
+    headPivot.add(ear);
+  }
+  // the collar, and the leash running up to a ring on the wall behind it
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.20),
+    new THREE.MeshStandardMaterial({ color: 0x8c2f2a, roughness: 0.7, emissive: 0x2a0b09, emissiveIntensity: 0.5 }));
+  collar.position.set(0.10, 0.44, 0);
+  dog.add(collar);
+  const leashCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.12, 0.45, 0),
+    new THREE.Vector3(-0.24, 0.62, 0.02),
+    new THREE.Vector3(-0.66, 1.02, 0.0),
+  ]);
+  const leash = new THREE.Mesh(new THREE.TubeGeometry(leashCurve, 10, 0.011, 4, false),
+    new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.9 }));
+  dog.add(leash);
+  // the tail hangs off its own pivot, so it can wag
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(-0.26, 0.30, 0);
+  dog.add(tailPivot);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.26), coat);
+  tail.position.set(-0.10, 0, 0);
+  tailPivot.add(tail);
+  scene.add(dog);
+  dogTail = tailPivot;
+  dogHead = headPivot;
+}
+
 // one soft radial falloff for the phone's light, drawn once
 let phoneGlowTexCache = null;
 function phoneGlowTex() {
@@ -991,6 +1062,11 @@ function simulate(dt, c) {
   objective.update(dt, mode === 'car' ? car.pos : player.pos, simTime);
   updateSigns(simTime);
   for (let i = 0; i < barberPoles.length; i++) barberPoles[i].rotation.y += dt * 1.9;
+  // the dog outside the deli: tail going, head turning to follow the pavement
+  if (dogTail) {
+    dogTail.rotation.y = Math.sin(simTime * 7.4) * 0.45;
+    dogHead.rotation.y = Math.sin(simTime * 0.53) * 0.32;
+  }
   // the OPEN signs hang on a cord and swing a little in the draught from the doorway
   for (let i = 0; i < openSigns.length; i++) openSigns[i].rotation.x = 0.10 * Math.sin(simTime * 1.6 + i * 2.1);
   // attract mode on the arcade cabinets: each screen group breathes on its own beat
