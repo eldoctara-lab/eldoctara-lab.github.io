@@ -241,7 +241,9 @@ export class CameraRig {
         if (h < t) t = h;
       }
       if (t < 1) {
-        const k = Math.max(0.3, t - 0.05);
+        // never pull in so far that the car's own roof fills the frame: a quarter of the boom is close
+        // enough to read as "camera in the car", which is exactly what this clip must not show
+        const k = Math.max(0.82, t - 0.05);
         this.pos.x = ox + dx * k;
         this.pos.z = oz + dz * k;
         const lift = 2.35 - (2.35 - this.pos.y) * k;
