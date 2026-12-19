@@ -320,7 +320,45 @@ export class Sound {
       radioFilter.connect(radioGain);
       radioGain.connect(master);
       radioSrc.start();
-      this.shop = { arcade: arcadeGain, fridge: fridgeGain, radio: radioGain };
+
+      // the laundromat: five drums turning behind closed doors is a low rumble with a slow wobble on
+      // it and a wash of filtered noise over the top, not the flat hum the deli fridge makes. Silent
+      // unless the player is in that room, like every other shop layer.
+      const washOsc = ctx.createOscillator();
+      washOsc.type = 'sine';
+      washOsc.frequency.value = 41;
+      const washOsc2 = ctx.createOscillator();
+      washOsc2.type = 'triangle';
+      washOsc2.frequency.value = 63;
+      const washNoise = ctx.createBufferSource();
+      washNoise.buffer = noiseBuf;
+      washNoise.loop = true;
+      const washFilter = ctx.createBiquadFilter();
+      washFilter.type = 'lowpass';
+      washFilter.frequency.value = 430;
+      washFilter.Q.value = 0.9;
+      const washWobble = ctx.createGain();
+      washWobble.gain.value = 0.6;
+      const washLfo = ctx.createOscillator();
+      washLfo.type = 'sine';
+      washLfo.frequency.value = 1.3;
+      const washDepth = ctx.createGain();
+      washDepth.gain.value = 0.35;
+      const washGain = ctx.createGain();
+      washGain.gain.value = 0;
+      washOsc.connect(washGain);
+      washOsc2.connect(washGain);
+      washNoise.connect(washFilter);
+      washFilter.connect(washWobble);
+      washWobble.connect(washGain);
+      washGain.connect(master);
+      washLfo.connect(washDepth);
+      washDepth.connect(washWobble.gain);
+      washOsc.start();
+      washOsc2.start();
+      washNoise.start();
+      washLfo.start();
+      this.shop = { arcade: arcadeGain, fridge: fridgeGain, radio: radioGain, wash: washGain };
 
       this.ready = true;
       if (ctx.state === 'suspended') ctx.resume();
@@ -426,6 +464,7 @@ export class Sound {
       this.shop.arcade.gain.setTargetAtTime(shopKind === 'ARCADE' ? on * 0.02 : 0, now, 0.25);
       this.shop.fridge.gain.setTargetAtTime(shopKind === 'DELI' ? on * 0.013 : 0, now, 0.25);
       this.shop.radio.gain.setTargetAtTime(shopKind === 'BARBER' ? on * 0.15 : 0, now, 0.25);
+      this.shop.wash.gain.setTargetAtTime(shopKind === 'WASH' ? on * 0.05 : 0, now, 0.25);
     }
 
     if (mode === 'car') {

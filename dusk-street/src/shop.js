@@ -135,6 +135,9 @@ export function buildShop(opts) {
   const ceilMat = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.95 });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a3d28, roughness: 0.7, metalness: 0.05 });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.7 });
+  // The laundromat is lit cold: a white tiled room with five white machines under a warm bulb read as
+  // a shop with the wrong light in it, and the cold spill is what makes that room read from the road.
+  const coolRoom = /wash/i.test(name || '');
 
   // ---------- shell ----------
   // the building above the shop is built by world.js with the street's own facade material
@@ -639,8 +642,8 @@ export function buildShop(opts) {
       matrix: new THREE.Matrix4().makeTranslation(counterX - side * 0.6, ceilY - 0.5, zc + dz),
     });
   }
-  group.add(new THREE.Mesh(mergeGeoms(lampParts), new THREE.MeshBasicMaterial({ color: 0xf0c890, toneMapped: false })));
-  const roomLight = new THREE.PointLight(0xffd0a0, 6.4, 12, 2);
+  group.add(new THREE.Mesh(mergeGeoms(lampParts), new THREE.MeshBasicMaterial({ color: coolRoom ? 0xdfe8f2 : 0xf0c890, toneMapped: false })));
+  const roomLight = new THREE.PointLight(coolRoom ? 0xdfe8f2 : 0xffd0a0, 6.4, 12, 2);
   roomLight.position.set(counterX - side * 0.4, ceilY - 0.7, zc);
   group.add(roomLight);
   // flat ceiling panels: unlit geometry, so they read as fittings even where no light reaches
@@ -654,13 +657,13 @@ export function buildShop(opts) {
   group.add(new THREE.Mesh(mergeGeoms(panelParts), new THREE.MeshBasicMaterial({ color: 0xd8c8a8, toneMapped: false })));
 
   // light spilling out of the doorway onto the pavement, so the shop reads as open from the street
-  const spill = new THREE.PointLight(0xffc98a, 7, 10, 2);
+  const spill = new THREE.PointLight(coolRoom ? 0xbfe0ff : 0xffc98a, coolRoom ? 9 : 7, 10, 2);
   spill.position.set(faceX - side * 0.6, 2.1, zc);
   group.add(spill);
   // a warm band on the threshold only: a full slab read as a glowing white mat in the doorway
   const threshold = new THREE.Mesh(
     new THREE.BoxGeometry(0.35, 0.02, DOOR_HALF * 1.9),
-    new THREE.MeshBasicMaterial({ color: 0x6a4a2a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: coolRoom ? 0x4a5f72 : 0x6a4a2a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   threshold.position.set(faceX - side * 0.2, floorY + 0.03, zc);
   group.add(threshold);

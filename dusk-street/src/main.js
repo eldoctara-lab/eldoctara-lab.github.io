@@ -2332,6 +2332,7 @@ window.__mix = () => (sound.ready ? {
   arcade: +(sound.shop ? sound.shop.arcade.gain.value : 0).toFixed(3),
   fridge: +(sound.shop ? sound.shop.fridge.gain.value : 0).toFixed(3),
   radio: +(sound.shop ? sound.shop.radio.gain.value : 0).toFixed(3),
+  wash: +(sound.shop ? sound.shop.wash.gain.value : 0).toFixed(3),
   engine: +sound.engine.gain.gain.value.toFixed(3),
   wind: +sound.wind.gain.gain.value.toFixed(3),
 } : false);
@@ -2348,6 +2349,7 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
     inside: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.2, nearPed: 0 },
     car: { mode: 'car', speed: 18, throttle: 1, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.5, nearPed: 0 },
     arcade: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'ARCADE', shopNear: 1 },
+    wash: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'WASH', shopNear: 1 },
     deli: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'DELI', shopNear: 1 },
     barber: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'BARBER', shopNear: 1 },
   };
