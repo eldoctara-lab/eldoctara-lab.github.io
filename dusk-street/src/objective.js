@@ -41,6 +41,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
     'color:#f4e7c8', 'font:600 14px/1.35 system-ui,sans-serif', 'letter-spacing:.02em',
     'text-shadow:0 1px 2px rgba(0,0,0,.8)', 'pointer-events:none', 'z-index:5',
     'max-width:250px', 'opacity:0', 'transition:opacity .4s', 'direction:rtl', 'text-align:right',
+    'display:flex', 'flex-direction:column', 'gap:4px',
   ].join(';');
   panel.innerHTML = '<div id="objTitle" style="font-size:11px;letter-spacing:.06em;opacity:.75">المطلوب</div>'
     + '<div id="objText">لمّ الطرد</div>'
@@ -67,7 +68,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
   hudRoot.appendChild(moneyEl);
   // what the job pays, on the card from the start: the player should know before walking to it
   const payLine = document.createElement('div');
-  payLine.style.cssText = 'font-size:11px;opacity:.62;margin-top:2px';
+  payLine.style.cssText = 'font-size:11px;opacity:.62;margin-top:3px;padding-top:4px;border-top:1px solid rgba(255,214,120,0.18)';
   payLine.textContent = 'المكافأة ' + ar(reward) + ' ج.م';
   panel.appendChild(payLine);
 
