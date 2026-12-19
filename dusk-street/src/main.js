@@ -701,9 +701,13 @@ let pirT = 0;
 // Boxes, like the rest of the street, and two pivots that cost nothing to turn.
 let dogTail = null;
 let dogHead = null;
+const DOG_X = -9.98;
+const DOG_Z = -19.3;
+let barkCool = 0;
+let barks = 0;
 {
-  const DOGX = -9.98;
-  const DOGZ = -19.3;
+  const DOGX = DOG_X;
+  const DOGZ = DOG_Z;
   const dog = new THREE.Group();
   dog.position.set(DOGX, 0, DOGZ);
   const coat = new THREE.MeshStandardMaterial({ color: 0xa87c50, roughness: 0.88, emissive: 0x261a10, emissiveIntensity: 0.4 });
@@ -1102,6 +1106,16 @@ function simulate(dt, c) {
   if (dogTail) {
     dogTail.rotation.y = Math.sin(simTime * 7.4) * 0.45;
     dogHead.rotation.y = Math.sin(simTime * 0.53) * 0.32;
+  }
+  // the dog barks at whoever comes up to it, then settles again
+  if (barkCool > 0) barkCool -= dt;
+  {
+    const dd = Math.hypot(player.pos.x - DOG_X, player.pos.z - DOG_Z);
+    if (dd < 2.7 && barkCool <= 0) {
+      barkCool = 6;
+      barks++;
+      sound.bark(clamp(1 - dd / 4.5, 0.35, 1));
+    }
   }
   // the OPEN signs hang on a cord and swing a little in the draught from the doorway
   for (let i = 0; i < openSigns.length; i++) openSigns[i].rotation.x = 0.10 * Math.sin(simTime * 1.6 + i * 2.1);
@@ -1920,6 +1934,7 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
   if (what === 'horn') sound.horn(1);
   if (what === 'chime') sound.chime();
   if (what === 'airbrake') sound.airBrake(1);
+  if (what === 'bark') sound.bark(1);
   const iv = setInterval(() => sound.update(1 / 30, st), 33);
   if (!audioAnalyser) {
     audioAnalyser = sound.ctx.createAnalyser();
@@ -1961,6 +1976,8 @@ window.__greeters = () => keepers.map((k) => ({
 window.__objective = () => objective.debug();
 window.__buskerLevel = () => +buskerLevel.toFixed(3);
 window.__tvs = () => (world && world.tvs ? world.tvs() : null);
+window.__bark = () => sound.bark(1);
+window.__barks = () => barks;
 window.__pir = () => ({ on: +(pirLight ? pirLight.intensity : -1).toFixed(2), t: +pirT.toFixed(2), d: +(Math.hypot(player.pos.x - PIRX, player.pos.z - PIRZ)).toFixed(2) });
 window.__tvSilSet = (i, u) => { if (world && world.tvSilSet) world.tvSilSet(i, u); return world.tvs(); };
 window.__roadworks = () => (world && world.roadworks ? world.roadworks() : null);

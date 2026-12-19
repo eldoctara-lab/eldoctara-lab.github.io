@@ -491,6 +491,44 @@ export class Sound {
     thump.stop(now + 0.1);
   }
 
+  // a dog barking: two short bursts, a sawtooth dropping through a bandpass with a rasp of noise over
+  // it. Fired when somebody walks up to the dog tied outside the deli.
+  bark(level = 1) {
+    if (!this.ready || level <= 0.03) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    for (let k = 0; k < 2; k++) {
+      const t = now + k * 0.17;
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(440 - k * 45, t);
+      o.frequency.exponentialRampToValueAtTime(150, t + 0.13);
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(920, t);
+      f.frequency.exponentialRampToValueAtTime(430, t + 0.13);
+      f.Q.value = 1.6;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.19 * level, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      o.connect(f); f.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.16);
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const nf = ctx.createBiquadFilter();
+      nf.type = 'bandpass';
+      nf.frequency.value = 1450;
+      nf.Q.value = 0.9;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.exponentialRampToValueAtTime(0.055 * level, t + 0.01);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+      n.connect(nf); nf.connect(ng); ng.connect(this.master);
+      n.start(t); n.stop(t + 0.12);
+    }
+  }
+
   // a car horn somewhere down the street: level falls off with distance
   horn(level = 1) {
     if (!this.ready || level <= 0.03) return;
