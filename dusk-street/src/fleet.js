@@ -40,6 +40,30 @@ export function loadFleet(onReady) {
   });
 }
 
+
+// the headlight pool: a warm ellipse that fades out to nothing, drawn once into a canvas and shared by
+// every car on the street.
+let _poolMat = null;
+function headPoolMaterial() {
+  if (_poolMat) return _poolMat;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g2 = c.getContext('2d');
+  const grad = g2.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,238,205,0.85)');
+  grad.addColorStop(0.45, 'rgba(255,226,175,0.34)');
+  grad.addColorStop(1, 'rgba(255,214,150,0)');
+  g2.fillStyle = grad;
+  g2.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _poolMat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending,
+    depthWrite: false, toneMapped: false,
+  });
+  return _poolMat;
+}
+
 export function makeFleetCar(models, index, color, opts = {}) {
   const src = models[index % models.length];
   if (!src) return null;
@@ -91,6 +115,18 @@ export function makeFleetCar(models, index, color, opts = {}) {
     const r = new THREE.Mesh(rGeo, rearMat);
     r.position.set(sx * (halfW - 0.24), lampY, box.max.z - 0.005);
     g.add(r);
+  }
+  // the light the headlights actually throw. A lens on its own is two bright dots sliding along a dark
+  // road; a soft warm pool on the asphalt ahead of the car is what makes it read as looking down the
+  // street. One shared texture and one shared material, one plane per car, additive so it never darkens
+  // anything it crosses.
+  if (opts.pool !== false) {
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 8.0), headPoolMaterial());
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, 0.022 - box.min.y, box.min.z - 3.2);
+    pool.renderOrder = 2;
+    pool.matrixAutoUpdate = true;
+    g.add(pool);
   }
   // a taxi reads as a taxi from the roof sign, not from the paint alone
   if (opts.taxi) {

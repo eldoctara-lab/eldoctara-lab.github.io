@@ -125,7 +125,8 @@ for (const [x, z, yaw, color] of parked) {
 loadFleet((models) => {
   if (!models.length) return;
   parked.forEach(([x, z, yaw, color], i) => {
-    const body = makeFleetCar(models, i, color);
+    // a car standing at the kerb has its lights off: no beam pool, only the traffic throws one
+    const body = makeFleetCar(models, i, color, { pool: false });
     if (!body) return;
     const old = parkedGroups[i];
     if (old) scene.remove(old);
