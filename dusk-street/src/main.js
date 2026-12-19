@@ -666,6 +666,22 @@ peds.onReady(() => {
       pool.rotation.x = -Math.PI / 2;
     }
   }
+
+  // somebody out on the fire escape over the barber, both hands on the rail, watching the street. Every
+  // other body in the scene is at pavement height, so one silhouette four and a half metres up is what
+  // makes the building read as lived in instead of just lit. Spawned last: nothing above moves.
+  {
+    const DECKY = 4.49;                       // the lower deck's top face
+    const OUTX = -10.12;
+    const OUTZ = 16.15;
+    const watcher = peds.stand(krng);
+    if (watcher) {
+      watcher.position.set(OUTX, DECKY, OUTZ);
+      watcher.rotation.y = Math.PI / 2 + 0.2;  // square to the street, turned a little down the block
+      scene.add(watcher);
+      peds.waitAt(watcher);
+    }
+  }
 });
 
 // ---------------- a security light over the deli door ----------------
