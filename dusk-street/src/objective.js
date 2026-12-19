@@ -38,9 +38,9 @@ export function createObjective(scene, hudRoot, opts = {}) {
   const panel = document.createElement('div');
   panel.id = 'objective';
   panel.style.cssText = [
-    'position:absolute', 'left:12px', 'top:50px', 'padding:6px', 'border-radius:9px',
+    'position:absolute', 'left:12px', 'top:50px', 'padding:5px 6px', 'border-radius:9px',
     'background:rgba(8,10,16,0.6)', 'border:1px solid rgba(255,214,120,0.4)',
-    'color:#f4e7c8', 'font:600 12.5px/1.4 system-ui,sans-serif', 'letter-spacing:.02em',
+    'color:#f4e7c8', 'font:600 12px/1.45 system-ui,sans-serif', 'letter-spacing:.02em',
     'text-shadow:0 1px 2px rgba(0,0,0,.8)', 'pointer-events:none', 'z-index:5',
     'max-width:min(85vw,320px)', 'max-height:22vh', 'overflow:hidden', 'opacity:0',
     'direction:rtl', 'text-align:right',
@@ -48,7 +48,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
   ].join(';');
   panel.innerHTML = '<div id="objTitle" style="position:absolute;top:-9px;right:8px;font-size:9px;letter-spacing:.05em;opacity:.8;background:rgba(8,10,16,0.85);padding:1px 6px;border-radius:6px;display:none">المطلوب</div>'
     + '<div id="objText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">لمّ الطرد</div>'
-    + '<div id="objStats" style="font-size:11px;line-height:1.4;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">--</div>';
+    + '<div id="objStats" style="font-size:10.5px;line-height:1.35;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px;padding-top:4px;border-top:1px solid rgba(255,214,120,0.16)">--</div>';
   hudRoot.appendChild(panel);
   const titleEl = panel.querySelector('#objTitle');
   const textEl = panel.querySelector('#objText');
