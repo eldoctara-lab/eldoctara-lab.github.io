@@ -59,6 +59,9 @@ function makeOpenTex() {
   return t;
 }
 
+let screenGlowTex = null;
+const screenGlowMats = new Map();
+
 export function buildShop(opts) {
   const { side, zc, width, depth, height, faceX, signTex, tint, name } = opts;
   const rng = mulberry32(Math.floor(Math.abs(zc) * 37 + (side > 0 ? 11 : 3)));
@@ -550,6 +553,38 @@ export function buildShop(opts) {
   const litParts = [];
   const arcadeScreens = [];
   const put = (arr, w, h, d, x, y, z) => arr.push({ geo: new THREE.BoxGeometry(w, h, d), matrix: new THREE.Matrix4().makeTranslation(x, y, z) });
+  // the light the arcade's screens throw on the floor. The room had six lit cabinets and a black floor
+  // under them, so it read as a dark box with coloured rectangles stuck to the walls. One soft radial
+  // canvas, one additive material per screen colour, one quad per cabinet: no lights, and it puts the
+  // colour of the screen on the boards in front of it.
+  const floorGlow = (x, z, y, color) => {
+    if (!screenGlowTex) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g2 = c.getContext('2d');
+      const grad = g2.createRadialGradient(32, 32, 2, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+      grad.addColorStop(0.45, 'rgba(255,255,255,0.3)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g2.fillStyle = grad;
+      g2.fillRect(0, 0, 64, 64);
+      screenGlowTex = new THREE.CanvasTexture(c);
+      screenGlowTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    let mat = screenGlowMats.get(color);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({
+        map: screenGlowTex, color, transparent: true, opacity: 0.8,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+      });
+      screenGlowMats.set(color, mat);
+    }
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), mat);
+    q.rotation.x = -Math.PI / 2;
+    q.position.set(x, y + 0.02, z);
+    q.renderOrder = 2;
+    group.add(q);
+  };
   const roomZ = zc - halfW * 0.45;
   let chair = null;
   if (/barber/i.test(name || '')) {
@@ -617,6 +652,7 @@ export function buildShop(opts) {
         color: marqueeColors[i % 4],
       });
       colliders.push({ minX: cabX - 0.32, maxX: cabX + 0.32, minZ: cabZ - 0.35, maxZ: cabZ + 0.35 });
+      floorGlow(cabX - side * 0.62, cabZ, floorY, screenColors[i % 4]);
     }
     for (let j = 0; j < 2; j++) {
       const cabX = counterX + side * 1.5;
@@ -633,6 +669,7 @@ export function buildShop(opts) {
         color: marqueeColors[(j + 1) % 4],
       });
       colliders.push({ minX: cabX - 0.32, maxX: cabX + 0.32, minZ: cabZ - 0.35, maxZ: cabZ + 0.35 });
+      floorGlow(cabX - side * 0.62, cabZ, floorY, screenColors[(j + 1) % 4]);
     }
   } else if (/deli/i.test(name || '')) {
     // A deli needs a display case, not two grey boxes: a wooden counter with a glass top, two shelves
