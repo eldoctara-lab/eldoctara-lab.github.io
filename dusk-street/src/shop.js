@@ -484,6 +484,26 @@ export function buildShop(opts) {
         });
       }
     }
+    // nine boxes spread across a whole wall read as scattered specks from the doorway, so each tier
+    // gets a second row tucked into the gaps between the first. The offsets come from a fixed hash of
+    // the index, not rng, so the street layout and everything spawned after the shops stay put.
+    const shelfHash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+    for (let level = 0; level < 3; level++) {
+      const y = floorY + 0.9 + level * 0.85;
+      for (let k = 0; k < 13; k++) {
+        const h1 = shelfHash(level * 31 + k);
+        const h2 = shelfHash(level * 57 + k * 3 + 7);
+        const h3 = shelfHash(level * 11 + k * 5 + 3);
+        const gz = zc - halfW * 0.7 + ((k + 0.5) / 13) * halfW * 1.4 + (h1 - 0.5) * 0.1;
+        const gw = 0.13 + h2 * 0.14;
+        const gh = 0.17 + h3 * 0.2;
+        goodsParts.push({
+          geo: new THREE.BoxGeometry(0.24, gh, gw),
+          matrix: new THREE.Matrix4().makeTranslation(inX - side * 0.3, y + gh / 2 + 0.04, gz),
+          color: goodsColors[Math.floor(h1 * goodsColors.length)],
+        });
+      }
+    }
     group.add(new THREE.Mesh(mergeGeoms(shelfParts), new THREE.MeshStandardMaterial({ color: 0x46301f, roughness: 0.9, metalness: 0.03 })));
     const goodsGroup = new THREE.Group();
     const byColor = new Map();
