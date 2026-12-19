@@ -22,6 +22,30 @@ function segmentHit(ox, oz, dx, dz, c, pad = 0.25) {
   return tmin;
 }
 
+// Keep the lens out of the car bodywork. Walking up to the car and pressing ENTER put the camera 4.3 m
+// behind a man standing at the driver's door, which is inside the car: the first frame of the drive was
+// the inside of a red roof filling the screen. Anything inside the car's footprint is pushed out through
+// the nearest face, so the camera slides around the body instead of cutting through it.
+function pushOutOfCar(p, car, pad = 0.4) {
+  if (!car || !car.pos) return;
+  const dx = p.x - car.pos.x;
+  const dz = p.z - car.pos.z;
+  if (dx * dx + dz * dz > 36) return;                 // only anywhere near the car
+  if (p.y > 2.1) return;                              // above the roof is fine
+  const cy = Math.cos(car.yaw), sy = Math.sin(car.yaw);
+  let lx = dx * cy - dz * sy;
+  let lz = dx * sy + dz * cy;
+  const hx = 1.12 + pad;
+  const hz = 2.5 + pad;
+  if (Math.abs(lx) >= hx || Math.abs(lz) >= hz) return;
+  const px = hx - Math.abs(lx);
+  const pz = hz - Math.abs(lz);
+  if (px < pz) lx = (lx < 0 ? -1 : 1) * hx;
+  else lz = (lz < 0 ? -1 : 1) * hz;
+  p.x = car.pos.x + lx * cy + lz * sy;
+  p.z = car.pos.z - lx * sy + lz * cy;
+}
+
 export class CameraRig {
   constructor(camera) {
     this.camera = camera;
@@ -38,6 +62,8 @@ export class CameraRig {
     this.initialised = false;
     this.tmpDir = new THREE.Vector3();
     this.tmpPos = new THREE.Vector3();
+    this.blend = 0;
+    this.blendFrom = new THREE.Vector3();
   }
 
   addLook(dx, dy) {
@@ -47,10 +73,15 @@ export class CameraRig {
   }
 
   setMode(mode) {
+    const prev = this.mode;
     this.mode = mode;
     this.userYaw = 0;
     this.userPitch = 0;
     this.lookIdle = 99;
+    // getting in: hold the lens where it is for half a second and let it swing round behind the car
+    // instead of snapping there, so the cut from walking to driving is one move rather than a jump
+    this.blend = mode === 'car' && prev !== 'car' ? 0.5 : 0;
+    if (this.blend > 0) this.blendFrom.copy(this.pos);
   }
 
   update(dt, { player, car, colliders, walls, indoor }) {
@@ -174,6 +205,11 @@ export class CameraRig {
     this.look.x = damp(this.look.x, target.x, lambda * 1.35, dt);
     this.look.y = damp(this.look.y, target.y, lambda * 1.35, dt);
     this.look.z = damp(this.look.z, target.z, lambda * 1.35, dt);
+
+    // the get-in move is the damped chase itself (about half a second at lambda 8.5); what it needed was
+    // a floor under the path, so the push-out keeps every frame of that swing outside the bodywork
+    if (this.blend > 0) this.blend = Math.max(0, this.blend - dt);
+    pushOutOfCar(this.pos, car);
 
     // a hard pull away used to drag the lens into the bodywork: whatever the frame rate, the chase
     // camera is never allowed closer than the boom length to the car itself
