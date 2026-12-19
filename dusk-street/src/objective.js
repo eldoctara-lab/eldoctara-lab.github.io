@@ -33,23 +33,27 @@ function makeMarker(color) {
 }
 
 export function createObjective(scene, hudRoot, opts = {}) {
+  // the card is a HUD line, not a panel: two rows, capped at a fifth of the screen, so it never eats
+  // the road the way the old six-row card did on a 360 wide phone
   const panel = document.createElement('div');
   panel.id = 'objective';
   panel.style.cssText = [
-    'position:absolute', 'left:18px', 'top:18px', 'padding:10px 14px', 'border-radius:10px',
-    'background:rgba(8,10,16,0.62)', 'border:1px solid rgba(255,214,120,0.45)',
-    'color:#f4e7c8', 'font:600 14px/1.35 system-ui,sans-serif', 'letter-spacing:.02em',
+    'position:absolute', 'left:12px', 'top:50px', 'padding:6px 11px', 'border-radius:9px',
+    'background:rgba(8,10,16,0.6)', 'border:1px solid rgba(255,214,120,0.4)',
+    'color:#f4e7c8', 'font:600 13px/1.3 system-ui,sans-serif', 'letter-spacing:.02em',
     'text-shadow:0 1px 2px rgba(0,0,0,.8)', 'pointer-events:none', 'z-index:5',
-    'max-width:250px', 'opacity:0', 'transition:opacity .4s', 'direction:rtl', 'text-align:right',
-    'display:flex', 'flex-direction:column', 'gap:4px',
+    'max-width:min(68vw,270px)', 'max-height:22vh', 'overflow:hidden', 'opacity:0',
+    'direction:rtl', 'text-align:right',
+    'display:flex', 'flex-direction:column', 'gap:2px',
   ].join(';');
-  panel.innerHTML = '<div id="objTitle" style="font-size:11px;letter-spacing:.06em;opacity:.75">المطلوب</div>'
-    + '<div id="objText">لمّ الطرد</div>'
-    + '<div style="display:flex;align-items:baseline;gap:10px;justify-content:flex-end">'
-    + '<div id="objDist" style="font-size:12px;opacity:.7">--</div>'
-    + '<div id="objTimer" style="font-size:14px;font-weight:800;color:#ffd27a;display:none">--</div>'
-    + '</div>';
+  panel.innerHTML = '<div id="objTitle" style="position:absolute;top:-9px;right:8px;font-size:9px;letter-spacing:.05em;opacity:.8;background:rgba(8,10,16,0.85);padding:1px 6px;border-radius:6px;display:none">المطلوب</div>'
+    + '<div id="objText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">لمّ الطرد</div>'
+    + '<div id="objStats" style="font-size:11px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">--</div>';
   hudRoot.appendChild(panel);
+  const titleEl = panel.querySelector('#objTitle');
+  const textEl = panel.querySelector('#objText');
+  const statsEl = panel.querySelector('#objStats');
+  let titleTimer = 0;
 
   // the payout: a money counter that lives in the corner for the whole run, and a short card that
   // says the job is done and what it paid. The player should never have to guess whether the parcel
@@ -59,15 +63,37 @@ export function createObjective(scene, hudRoot, opts = {}) {
   let reward = Number.isFinite(opts.reward) ? opts.reward : 40;
   let money = 0;
   let shown = 0;
-  // what the job pays, on the card from the start: the player should know before walking to it
-  const payLine = document.createElement('div');
-  payLine.style.cssText = 'font-size:11px;opacity:.62;margin-top:3px;padding-top:4px;border-top:1px solid rgba(255,214,120,0.18)';
-  payLine.innerHTML = 'المكافأة <span id="payVal">' + ar(reward) + '</span> ج.م'
-    + '<span style="opacity:.45"> · </span><span id="balVal" style="color:#d8f5d0">رصيدك ' + ar(0) + ' ج.م</span>';
-  panel.appendChild(payLine);
-  const payValEl = payLine.querySelector('#payVal');
-  const balValEl = payLine.querySelector('#balVal');
-  const setReward = (v) => { reward = v; payValEl.textContent = ar(v); };
+  // what the job pays and what you have, on the same line as the distance: one row, always the same
+  // height, so the card never grows while you drive
+  const paintStats = (distText) => {
+    const d = distText === undefined ? (statsEl.dataset.dist || '') : distText;
+    statsEl.dataset.dist = d;
+    statsEl.innerHTML = (d ? d + '<span style="opacity:.45"> · </span>' : '')
+      + 'المكافأة <span id="payVal">' + ar(reward) + '</span> ج.م'
+      + '<span style="opacity:.45"> · </span><span id="balVal" style="color:#d8f5d0">رصيدك ' + ar(Math.round(shown)) + ' ج.م</span>';
+  };
+  const setReward = (v) => { reward = v; paintStats(); };
+  paintStats('');
+
+  // the countdown lives on its own chip at the top centre: a number you can read at a glance and a bar
+  // that empties, turning red and pulsing under fifteen seconds
+  const timerChip = document.createElement('div');
+  timerChip.id = 'm2timer';
+  timerChip.style.cssText = [
+    'position:absolute', 'left:50%', 'top:8px', 'transform:translateX(-50%)',
+    'padding:4px 10px 5px', 'border-radius:10px', 'background:rgba(8,10,16,0.72)',
+    'border:1px solid rgba(255,210,122,0.55)', 'color:#ffd27a',
+    'font:800 18px/1 system-ui,sans-serif', 'text-shadow:0 1px 3px rgba(0,0,0,.9)',
+    'pointer-events:none', 'z-index:7', 'display:none', 'text-align:center', 'min-width:64px',
+    'direction:rtl',
+  ].join(';');
+  timerChip.innerHTML = '<div id="m2num">٩٠</div>'
+    + '<div style="margin-top:4px;height:3px;border-radius:2px;background:rgba(255,255,255,0.16);overflow:hidden">'
+    + '<i id="m2bar" style="display:block;height:100%;width:100%;background:#ffd27a;border-radius:2px"></i></div>';
+  hudRoot.appendChild(timerChip);
+  const hintEl = document.getElementById('hint');
+  const timerNum = timerChip.querySelector('#m2num');
+  const timerBar = timerChip.querySelector('#m2bar');
 
   const toast = document.createElement('div');
   toast.id = 'jobDone';
@@ -75,12 +101,12 @@ export function createObjective(scene, hudRoot, opts = {}) {
   // card in the middle it covered the road while the player was driving, which is the one place it
   // must never be.
   toast.style.cssText = [
-    'position:absolute', 'left:50%', 'bottom:max(11%,58px)', 'transform:translate(-50%,8px)',
+    'position:absolute', 'left:50%', 'bottom:max(3%,10px)', 'transform:translate(-50%,8px)',
     'padding:6px 13px', 'border-radius:10px', 'background:rgba(8,10,16,0.66)',
     'border:1px solid rgba(255,255,255,0.16)', 'color:#f4ecda',
     'font:600 12.5px/1.3 system-ui,sans-serif', 'text-shadow:0 1px 2px rgba(0,0,0,.85)',
     'pointer-events:none', 'z-index:6', 'opacity:0', 'transition:transform .2s',
-    'direction:rtl', 'white-space:nowrap', 'max-width:88vw', 'overflow:hidden', 'text-overflow:ellipsis',
+    'direction:rtl', 'white-space:nowrap', 'max-width:75vw', 'overflow:hidden', 'text-overflow:ellipsis',
   ].join(';');
   hudRoot.appendChild(toast);
   let toastTimer = 0;
@@ -107,10 +133,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
     toastTimer = 4.5;
     if (opts.onPayout) opts.onPayout(money);
   }
-  function paintMoney() {
-    const v = 'رصيدك ' + ar(Math.round(shown)) + ' ج.م';
-    if (balValEl.textContent !== v) balValEl.textContent = v;
-  }
+  function paintMoney() { paintStats(); }
 
   const drop = opts.dropAt ? new THREE.Vector3(opts.dropAt.x, 0, opts.dropAt.z) : DROP;
   const needCar = opts.needCar === true;
@@ -138,7 +161,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
   const state = { index: 0, dist: 0, done: false };
   // the second run is against the light: once the bag is in your hand the clock starts and the card
   // shows the seconds left, so the pressure is on the screen and not just in your head
-  const timerEl = panel.querySelector('#objTimer');
+  const timerEl = timerChip;
   const m2 = opts.job2 || null;
   const m2Seconds = m2 && Number.isFinite(m2.seconds) ? m2.seconds : 90;
   const m2Reward = m2 && Number.isFinite(m2.reward) ? m2.reward : 60;
@@ -148,10 +171,16 @@ export function createObjective(scene, hudRoot, opts = {}) {
   const step = () => steps[Math.min(state.index, steps.length - 1)];
   const target = () => step().at;
 
+  // the stage title ("شغلانة جديدة") is a two second flash, not a permanent row: the mission line is
+  // the one that has to stay readable while you drive
   function setText(title, text, dist) {
-    panel.querySelector('#objTitle').textContent = title;
-    panel.querySelector('#objText').textContent = text;
-    panel.querySelector('#objDist').textContent = dist;
+    if (titleEl.textContent !== title) {
+      titleEl.textContent = title;
+      titleEl.style.display = 'block';
+      titleTimer = 2;
+    }
+    textEl.textContent = text;
+    if (dist !== undefined) paintStats(dist);
   }
 
   function paint(s) {
@@ -170,7 +199,6 @@ export function createObjective(scene, hudRoot, opts = {}) {
       state.done = true;
       marker.visible = false;
       panel.style.borderColor = 'rgba(120,240,150,0.7)';
-      panel.querySelector('#objTitle').textContent = 'تم';
       setText('✓', opts.doneLabel || 'تم التوصيل', '');
       if (m2On) { m2On = false; timerEl.style.display = 'none'; }
       payOut();
@@ -183,7 +211,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
     const k = step().key;
     if (m2) {
       if (k === 'crate') { setReward(m2Reward); say(m2.introLine, 4.5); }
-      if (k === 'crateDrop') { m2On = true; m2Left = m2Seconds; timerEl.style.display = 'block'; }
+      if (k === 'crateDrop') { m2On = true; m2Left = m2Seconds; timerEl.style.display = 'block'; timerChip.style.borderColor = 'rgba(255,210,122,0.55)'; timerNum.style.color = '#ffd27a'; timerBar.style.background = '#ffd27a'; }
     }
   }
 
@@ -208,14 +236,33 @@ export function createObjective(scene, hudRoot, opts = {}) {
         shown = Math.abs(money - shown) < 1 ? money : shown + (money - shown) * Math.min(1, dt * 4);
         paintMoney();
       }
+      if (titleTimer > 0) {
+        titleTimer = Math.max(0, titleTimer - dt);
+        if (titleTimer === 0) titleEl.style.display = 'none';
+      }
+      // the tutorial line and the countdown both want the top of the screen: while the clock runs,
+      // the clock wins
+      if (hintEl) hintEl.style.display = (m2On || m2Late) ? 'none' : '';
       if (m2On && !state.done) {
         m2Left = Math.max(0, m2Left - dt);
-        timerEl.textContent = ar(Math.ceil(m2Left)) + ' ثانية';
+        const secs = Math.ceil(m2Left);
+        const label = ar(secs);
+        if (timerNum.textContent !== label) timerNum.textContent = label;
+        timerBar.style.width = Math.max(0, (m2Left / m2Seconds) * 100).toFixed(1) + '%';
+        // under fifteen seconds the chip goes red and pulses, so the pressure is felt and not read
+        if (secs <= 15) {
+          const k = 1 + Math.sin(time * 7) * 0.07;
+          timerChip.style.transform = 'translateX(-50%) scale(' + k.toFixed(3) + ')';
+          timerChip.style.borderColor = 'rgba(255,107,107,0.85)';
+          timerNum.style.color = '#ff6b6b';
+          timerBar.style.background = '#ff6b6b';
+        }
         if (m2Left === 0) {
           m2On = false;
           m2Late = true;
           setReward(Math.max(15, Math.round(m2Reward * 0.4)));
           timerEl.style.display = 'none';
+          timerChip.style.transform = 'translateX(-50%)';
           say('الوقت خلص — المكافأة نقصت، كمّل', 4);
         }
       }
@@ -236,13 +283,12 @@ export function createObjective(scene, hudRoot, opts = {}) {
         // the drop is across the street: you have to be in the car with it, not walk it over
         if (needCar && !inCar && step().key !== 'pickup' && step().key !== 'crate') {
           setText(step().title, 'اركب العربية ووصّله', '');
-          panel.querySelector('#objDist').textContent = '';
           return;
         }
         advance();
         return;
       }
-      panel.querySelector('#objDist').textContent = ar(Math.round(state.dist)) + ' متر';
+      paintStats(ar(Math.round(state.dist)) + ' متر');
     },
     // test hooks: warp the marker to the player so a screenshot can show the pickup happening
     debug: () => ({

@@ -1340,7 +1340,7 @@ const objective = createObjective(scene, document.getElementById('hud') || docum
     pickup: { x: barberShop.counter.x, z: barberShop.counter.z },
     drop: { x: 5.2, z: -55 },
     pickupLabel: 'خد الشنطة من الحلاق',
-    dropLabel: 'وصّل الشنطة قبل ما الدنيا تضلم',
+    dropLabel: 'وصّل الشنطة قبل ما تضلم',
     reward: 60,
     seconds: 90,
     introLine: 'خد الشنطة يا معلم قبل ما الدنيا تضلم',
@@ -1905,7 +1905,9 @@ function updateHud(dt) {
     gearEl.textContent = car.speed < -0.6 ? 'R' : car.speed > 0.6 ? 'D' : 'N';
   }
   const nearPerson = !driving && !nearCar() ? peds.nearPerson(player.pos.x, player.pos.z, 2.4) : null;
-  const showPrompt = (!driving && nearCar()) || (driving && Math.abs(car.speed) < 1.2) || !!nearPerson;
+  // the E badge is a keyboard affordance: on a touch device the buttons carry the same word, and the
+  // chip only landed on top of the mission card
+  const showPrompt = !isCoarse && ((!driving && nearCar()) || (driving && Math.abs(car.speed) < 1.2) || !!nearPerson);
   promptEl.classList.toggle('show', showPrompt);
   if (showPrompt) {
     promptEl.innerHTML = driving ? '<b>E</b> <span>انزل</span>'
