@@ -556,6 +556,66 @@ peds.onReady(() => {
       scene.add(back);
     }
   }
+
+  // the market front. The widest lit windows on the street are down here at z -31 and nobody ever stood
+  // in front of them. Two crates stacked against the wall, one man sitting on them with his shopping
+  // between his feet, a second standing over him talking, a third reading the window. Crates first so
+  // the seat height is the crate, not a guess. Spawned last: every body above stays where it was.
+  {
+    const MX = 10.62;
+    const MZ = -31.5;
+    const crateMat = new THREE.MeshStandardMaterial({ color: 0x7d5c39, roughness: 0.92, metalness: 0.0 });
+    const crateEdge = new THREE.MeshStandardMaterial({ color: 0x5d4227, roughness: 0.95, metalness: 0.0 });
+    const CRATE = 0.52;
+    const CH = 0.44;
+    const crateAt = (x, z, y, rot) => {
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(CRATE, CH, CRATE), crateMat);
+      box.castShadow = true;
+      g.add(box);
+      // a slat across each face, so it reads as a crate and not a cube
+      for (const [w, h, d, oy] of [[CRATE + 0.02, 0.06, CRATE + 0.02, CH * 0.28]]) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), crateEdge);
+        slat.position.y = oy;
+        g.add(slat);
+      }
+      g.position.set(x, y + CH / 2, z);
+      g.rotation.y = rot;
+      return g;
+    };
+    // two crates side by side against the wall: he sits on one, the other is where the second bag goes
+    const sitCrate = crateAt(MX, MZ, 0, 0.12);
+    const sideCrate = crateAt(MX, MZ - 0.66, 0, -0.08);
+    scene.add(sitCrate, sideCrate);
+    const seatSpot = { x: MX, z: MZ, rot: -Math.PI / 2 + 0.18, seatY: CH + 0.02 };
+    const sitter = peds.seat(seatSpot, krng);
+    if (sitter) scene.add(sitter);
+    // the one standing over him, turned in toward the crates
+    const talker = peds.stand(krng);
+    if (talker) {
+      talker.position.set(MX - 0.5, 0, MZ + 1.05);
+      // square on to the man on the crates, so the pair reads as a conversation and not a queue
+      talker.rotation.y = Math.atan2(MX - talker.position.x, MZ - talker.position.z);
+      scene.add(talker);
+      peds.waitAt(talker);
+    }
+    // and one reading the window beside them
+    const reader = peds.stand(krng);
+    if (reader) {
+      reader.position.set(MX + 0.04, 0, MZ + 2.25);
+      reader.rotation.y = Math.PI / 2 + 0.15;
+      scene.add(reader);
+    }
+    // his shopping, on the ground between his feet
+    const bag = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 0.34, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x9c8f70, roughness: 0.95, metalness: 0.0 }),
+    );
+    bag.position.set(MX - 0.46, 0.17, MZ - 0.42);
+    bag.rotation.y = 0.4;
+    bag.castShadow = true;
+    scene.add(bag);
+  }
 });
 // ---------------- a shopper who actually goes in ----------------
 // One body on the pavement outside the deli waits, then walks in through the door, stands at the counter
