@@ -1297,15 +1297,19 @@ const deliShop = world.shops.find((s) => s.name === 'DELI') || null;
 const barberShop = world.shops.find((s) => s.name === 'BARBER') || null;
 const carried = new THREE.Group();
 {
-  const cardboard = new THREE.MeshStandardMaterial({ color: 0xb08a55, roughness: 0.9, metalness: 0.0 });
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.36), cardboard);
+  const cardboard = new THREE.MeshStandardMaterial({ color: 0xc9a068, roughness: 0.85, metalness: 0.0 });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.4, 0.44), cardboard);
   const strap = new THREE.Mesh(
-    new THREE.BoxGeometry(0.435, 0.06, 0.08),
+    new THREE.BoxGeometry(0.54, 0.07, 0.1),
     new THREE.MeshStandardMaterial({ color: 0xe4d6a6, roughness: 0.85, metalness: 0.0 }),
   );
   box.castShadow = true;
   carried.add(box, strap);
-  carried.position.set(0, 1.0, 0.31);
+  // under the right arm and a little forward, so the parcel reads from the chase camera and not only
+  // from the front: carried dead centre it was hidden by the body from behind, which made the job look
+  // like it had lost its parcel
+  carried.position.set(0.38, 1.04, 0.14);
+  carried.rotation.y = -0.26;
   carried.visible = false;
   player.group.add(carried);
 }
@@ -1330,9 +1334,9 @@ const objective = createObjective(scene, document.getElementById('hud') || docum
   dropLabel: 'وصّله لآخر الشارع',
   needCar: true,
   onStage: (key) => {
-    // the parcel rides in the player's arms from the pickup until it is handed over, so the job has
-    // something to look at between the two markers
-    carried.visible = key === 'pickup' || key === 'drop';
+    // in his hands only between the two markers: not while it is still lying on the pavement, and not
+    // after it has been handed over
+    carried.visible = key === 'drop';
   },
 });
 const traffic = spawnTraffic(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 4 : 7) });
@@ -2346,6 +2350,12 @@ let freeCam = null;
 window.__cam = (px, py, pz, tx, ty, tz, fov = 55) => {
   freeCam = { p: new THREE.Vector3(px, py, pz), t: new THREE.Vector3(tx, ty, tz), fov };
   return 'ok';
+};
+window.__carryShot = (dx = 1.7, dy = 0.12, dz = 1.1, fov = 42) => {
+  const v = new THREE.Vector3();
+  carried.getWorldPosition(v);
+  freeCam = { p: new THREE.Vector3(v.x + dx, v.y + dy, v.z + dz), t: v.clone(), fov };
+  return window.__camShot();
 };
 window.__camShot = () => {
   if (!freeCam) return 'no-cam';
