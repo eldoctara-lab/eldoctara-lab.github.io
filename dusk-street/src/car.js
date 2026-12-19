@@ -246,6 +246,24 @@ export class Car {
     this.occupied = false;
     this.forward = new THREE.Vector3(0, 0, 1);
     this.right = new THREE.Vector3(-1, 0, 0);
+    // indicators: four amber lamps on the corners of the body, off until you steer. A car that turns
+    // without them is a slab sliding sideways; the blink is the one thing at night that says which way
+    // it is going before the body has moved.
+    this.blinkT = 0;
+    this.indicator = 0;      // 0 none, 1 left, -1 right
+    this.indicatorHold = 0;
+    this.indicatorLamps = [];
+    this.lampsPlaced = false;
+    const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa321, toneMapped: false });
+    for (const sx of [-1, 1]) {
+      for (const sz of [1, -1]) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.05), amberMat);
+        lamp.position.set(sx * 0.72, 0.66, sz * 2.12);
+        lamp.visible = false;
+        this.group.add(lamp);
+        this.indicatorLamps.push({ mesh: lamp, side: sx });
+      }
+    }
     this.syncTransform();
   }
 
@@ -338,6 +356,30 @@ export class Car {
     const braking = brake > 0.05 || handbrake || (throttle < -0.02 && this.speed > 0.6);
     this.model.tailMat.emissiveIntensity = braking ? 4.2 : 1.1;
     if (this.model.brakeMat) this.model.brakeMat.color.setHex(braking ? 0xff4a24 : 0xc4170a);
+
+    // the indicators: steering picks a side, and the side stays on for a second after you straighten up
+    // so a completed lane change still reads. 2.2 blinks a second, half a cycle on.
+    if (steerInput > 0.25) { this.indicator = -1; this.indicatorHold = 1.1; }
+    else if (steerInput < -0.25) { this.indicator = 1; this.indicatorHold = 1.1; }
+    else if (this.indicatorHold > 0) this.indicatorHold = Math.max(0, this.indicatorHold - dt);
+    else this.indicator = 0;
+    if (this.indicator !== 0) this.blinkT += dt;
+    else this.blinkT = 0;
+    const on = this.indicator !== 0 && (this.blinkT % 0.45) < 0.225;
+    // the lamps sit on the corners of whatever body is actually there: the sedan model is wider and
+    // longer than the procedural box, so the first pass put all four inside the bodywork
+    if (!this.lampsPlaced && this.model.body) {
+      const box = new THREE.Box3().setFromObject(this.model.body);
+      const size = box.getSize(new THREE.Vector3());
+      const halfW = size.x * 0.5 * 0.97;
+      const halfL = size.z * 0.5 * 0.97;
+      const ly = box.min.y + size.y * 0.52;
+      for (const l of this.indicatorLamps) {
+        l.mesh.position.set(Math.sign(l.mesh.position.x) * halfW, ly, Math.sign(l.mesh.position.z) * halfL);
+      }
+      this.lampsPlaced = true;
+    }
+    for (const l of this.indicatorLamps) l.mesh.visible = on && Math.sign(l.side) === this.indicator;
   }
 
   resolveCollisions(colliders) {
@@ -376,7 +418,7 @@ export class Car {
 
   // world position of the driver door, for getting out
   doorPosition(out = new THREE.Vector3()) {
-    out.copy(this.pos).addScaledVector(this.right, 1.45);
+    out.copy(this.pos).addScaledVector(this.right, 1.78);
     out.y = 0;
     return out;
   }

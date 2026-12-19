@@ -2224,6 +2224,9 @@ window.__shotAt = (t) => {
   return canvas.toDataURL('image/png');
 };
 window.__state = () => ({ mode, state, simTime, carSpeed: car.speed, carPos: car.pos.toArray(), playerPos: player.pos.toArray(), camPos: camera.position.toArray() });
+window.__carLights = () => ({ ind: car.indicator, hold: +car.indicatorHold.toFixed(2), t: +car.blinkT.toFixed(2),
+  lit: car.indicatorLamps.filter((l) => l.mesh.visible).map((l) => (l.side > 0 ? 'r' : 'l')) });
+window.__blink = (side = 1) => { car.indicator = side; car.indicatorHold = 4; return window.__carLights(); };
 window.__dbg = () => ({ t: simTime, yaw: cameraRig.yaw, viewYaw: cameraRig.viewYaw, userYaw: cameraRig.userYaw, pos: player.pos.toArray().map((n) => +n.toFixed(2)), vel: player.vel.toArray().map((n) => +n.toFixed(2)), mv: moveVec.toArray().map((n) => +n.toFixed(2)), mode });
 window.__step = (n = 1) => { for (let i = 0; i < n; i++) simulate(1 / 30, demoControls(simTime + 1 / 30)); return window.__dbg(); };
 // advance the simulation from the LIVE control state (the same input.poll the render loop uses), so a

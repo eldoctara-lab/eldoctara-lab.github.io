@@ -267,9 +267,11 @@ export class Player {
     }
     const speedNorm = clamp(this.speed / 6.3, 0, 1);
     const amt = clamp(this.speed / 2.6, 0, 1);
-    this.phase += this.speed * dt * 2.05;
+    // the stride is 1.5 m of ground per cycle, so the legs have to cycle at speed/1.5 turns a second.
+    // At the old rate the body crossed three metres per cycle and the feet slid along the pavement.
+    this.phase += this.speed * dt * 4.19;
     const p = this.phase;
-    const swing = 0.62 * amt;
+    const swing = 0.72 * amt;
     const bob = Math.abs(Math.sin(p)) * 0.05 * amt;
 
     for (const leg of this.legs) {
@@ -281,7 +283,7 @@ export class Player {
     }
     for (const arm of this.arms) {
       const armPhase = p + (arm.side > 0 ? Math.PI : 0);
-      arm.pivot.rotation.x = Math.sin(armPhase) * swing * 0.8;
+      arm.pivot.rotation.x = Math.sin(armPhase) * swing * 0.95;
       arm.pivot.rotation.z = arm.side * (0.08 + amt * 0.05);
     }
 
@@ -290,7 +292,7 @@ export class Player {
     const breathe = Math.sin(performance.now() * 0.0016) * 0.012 * idle;
     this.body.position.y = bob + breathe;
     this.body.rotation.z = Math.sin(p) * 0.03 * amt;
-    this.body.rotation.x = lerp(this.body.rotation.x, amt * 0.06 + (speedNorm > 0.7 ? 0.04 : 0), 0.12);
+    this.body.rotation.x = lerp(this.body.rotation.x, amt * 0.10 + (speedNorm > 0.7 ? 0.05 : 0), 0.12);
     this.head.rotation.x = Math.sin(p * 2) * 0.02 * amt;
   }
 }
