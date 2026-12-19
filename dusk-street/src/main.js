@@ -86,7 +86,7 @@ const clampPass = new ShaderPass({
   ].join('\n'),
 });
 composer.addPass(clampPass);
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.85, 0.40, 1.80);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.70, 0.38, 1.95);
 composer.addPass(bloomPass);
 const bp = params.get('bloom');
 if (bp) { const [bs, br, bt] = bp.split(',').map(Number); bloomPass.strength = bs; bloomPass.radius = br; bloomPass.threshold = bt; }
