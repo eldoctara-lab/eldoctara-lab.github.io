@@ -10,7 +10,7 @@ import { Sound } from './audio.js';
 import { spawnPeds, makeContactShadow } from './peds.js';
 import { spawnTraffic } from './traffic.js';
 import { createObjective } from './objective.js';
-import { clamp, damp, mulberry32, mergeGeoms } from './util.js';
+import { clamp, damp, mulberry32, mergeGeoms, ar } from './util.js';
 import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
@@ -33,10 +33,11 @@ const speedoEl = document.getElementById('speedo');
 const speedValEl = document.getElementById('speedVal');
 const dialEl = document.getElementById('dialArc');
 const gearEl = document.getElementById('gearTag');
+const btnActionEl = document.getElementById('btnAction');
 
 window.addEventListener('error', (e) => {
   loadingEl.classList.remove('gone');
-  loadingEl.textContent = 'Error: ' + (e.message || e.error);
+  loadingEl.textContent = 'خطأ: ' + (e.message || e.error);
 });
 
 const isCoarse = FORCE_TOUCH || window.matchMedia('(pointer: coarse)').matches;
@@ -1357,9 +1358,9 @@ const sound = new Sound();
 
 if (isCoarse) {
   touchEl.classList.add('live');
-  hintEl.textContent = 'Left stick to move · drag the right side to look';
+  hintEl.textContent = 'الشمال للحركة، واسحب على اليمين تبص حواليك';
 } else {
-  hintEl.textContent = 'W A S D to move · drag to look · E to get in';
+  hintEl.textContent = 'الشمال للحركة، واسحب على اليمين تبص حواليك';
 }
 
 // ---------------- state ----------------
@@ -1503,15 +1504,37 @@ const TALK_LINES = [
   'الجو حلو الليلة، مش كده؟',
   'المحل ده أحسن قهوة في الشارع كله.',
   'سلامتك، خلي بالك من نفسك.',
+  'الأتوبيس بيتأخر كل يوم بنفس الحكاية.',
+  'أنا ساكن في الحارة اللي ورا، على طول هنا.',
+  'الشغل خلص والدنيا لسه صاحية.',
+  'لو عايز تاكل حاجة، الجزار ده نضيف.',
+  'العربية دي واقفة من الصبح، صاحبها فين؟',
+  'بلاش تقف في نص الشارع، ده خطر.',
+  'أنا بستنى صاحبي، قال جاي حالًا.',
+  'الدنيا بردت الليلة، خد جاكتة.',
+  'إحنا هنا بنقعد على القهوة لحد الفجر.',
+  'الحلاق ده بيعرف يقص، بس غالي.',
+  'شفت العربية اللي عدت دي؟ بسرعة جنون.',
+  'أنا رايح مشوار وراجع، سلام.',
+  'خد بالك، المطبات هنا وحشة.',
+  'الشارع ده فيه كل حاجة، مش محتاج تنزل وسط البلد.',
+  'صباح الخير، إنت جديد هنا؟',
+  'ربنا يسهّل، الشغل بقى صعب.',
 ];
 let talkTimer = 0;
 let talkCount = 0;
+const talkLast = {};
 function talkToNearest() {
   if (!peds.nearPerson) return null;
   const who = peds.nearPerson(player.pos.x, player.pos.z, 2.4);
   if (!who) return null;
   peds.turnTo(who.i, player.pos.x, player.pos.z);
-  talkEl.textContent = TALK_LINES[who.i % TALK_LINES.length];
+  // one line per person, and never the same one twice running: the line is picked from where they
+  // stand, and if that lands on what they just said it moves on to the next one
+  let pick = who.i % TALK_LINES.length;
+  if (talkLast[who.i] === pick) pick = (pick + 1) % TALK_LINES.length;
+  talkLast[who.i] = pick;
+  talkEl.textContent = TALK_LINES[pick];
   talkEl.classList.add('show');
   talkTimer = 3.6;
   talkCount += 1;
@@ -1771,7 +1794,7 @@ function updateHud(dt) {
   speedoEl.classList.toggle('show', driving);
   if (driving) {
     const kmh = car.speedKmh;
-    speedValEl.textContent = String(Math.round(kmh));
+    speedValEl.textContent = ar(Math.round(kmh));
     const C = 326.7;
     dialEl.style.strokeDashoffset = String(C * (1 - clamp(kmh / 120, 0, 1)));
     gearEl.textContent = car.speed < -0.6 ? 'R' : car.speed > 0.6 ? 'D' : 'N';
@@ -1780,14 +1803,16 @@ function updateHud(dt) {
   const showPrompt = (!driving && nearCar()) || (driving && Math.abs(car.speed) < 1.2) || !!nearPerson;
   promptEl.classList.toggle('show', showPrompt);
   if (showPrompt) {
-    promptEl.innerHTML = driving ? '<b>E</b> <span>Get out</span>'
-      : nearPerson ? '<b>E</b> <span>Talk</span>' : '<b>E</b> <span>Get in</span>';
+    promptEl.innerHTML = driving ? '<b>E</b> <span>انزل</span>'
+      : nearPerson ? '<b>E</b> <span>كلّمه</span>' : '<b>E</b> <span>اركب</span>';
   }
   if (talkTimer > 0) {
     talkTimer = Math.max(0, talkTimer - dt);
     if (talkTimer === 0) talkEl.classList.remove('show');
   }
-  if (hintTimer < 9) {
+  const actionLabel = driving ? 'انزل' : nearPerson ? 'كلّمه' : 'اركب';
+  if (btnActionEl.textContent !== actionLabel) btnActionEl.textContent = actionLabel;
+  if (hintTimer < 5) {
     hintTimer += dt;
     hintEl.classList.add('show');
   } else {
@@ -2700,7 +2725,7 @@ let loadP = 0;
 const loadTimer = setInterval(() => {
   loadP = Math.min(1, loadP + 0.22);
   if (loadFill) loadFill.style.width = (loadP * 100).toFixed(0) + '%';
-  if (loadStep) loadStep.textContent = loadP < 0.45 ? 'Building the street…' : loadP < 0.8 ? 'Lighting the lamps…' : 'Ready.';
+  if (loadStep) loadStep.textContent = loadP < 0.45 ? 'بيتبني الشارع…' : loadP < 0.8 ? 'بينوّر النور…' : 'جاهز.';
   if (loadP >= 1) {
     clearInterval(loadTimer);
     show(loadEl, false);

@@ -3,6 +3,7 @@
 // drawn in the scene plus one HUD panel, so a single screenshot shows the marker, the distance and
 // the state.
 import * as THREE from 'three';
+import { ar } from './util.js';
 
 const PICKUP = new THREE.Vector3(8.2, 0, 30);
 const DROP = new THREE.Vector3(8.2, 0, -6);
@@ -39,10 +40,10 @@ export function createObjective(scene, hudRoot, opts = {}) {
     'background:rgba(8,10,16,0.62)', 'border:1px solid rgba(255,214,120,0.45)',
     'color:#f4e7c8', 'font:600 14px/1.35 system-ui,sans-serif', 'letter-spacing:.02em',
     'text-shadow:0 1px 2px rgba(0,0,0,.8)', 'pointer-events:none', 'z-index:5',
-    'max-width:250px', 'opacity:0', 'transition:opacity .4s',
+    'max-width:250px', 'opacity:0', 'transition:opacity .4s', 'direction:rtl', 'text-align:right',
   ].join(';');
-  panel.innerHTML = '<div id="objTitle" style="font-size:11px;letter-spacing:.14em;opacity:.75">OBJECTIVE</div>'
-    + '<div id="objText">Collect the parcel</div>'
+  panel.innerHTML = '<div id="objTitle" style="font-size:11px;letter-spacing:.06em;opacity:.75">المطلوب</div>'
+    + '<div id="objText">لمّ الطرد</div>'
     + '<div id="objDist" style="font-size:12px;opacity:.7">--</div>';
   hudRoot.appendChild(panel);
 
@@ -51,17 +52,17 @@ export function createObjective(scene, hudRoot, opts = {}) {
   // second run - a crate from the deli counter down to the barber. Each step is the same reach test,
   // so the whole chain reads the same way as the first parcel did.
   const steps = [
-    { key: 'pickup', at: PICKUP.clone(), title: 'OBJECTIVE', text: 'Collect the parcel', color: 0xffc94d },
-    { key: 'drop', at: drop, title: 'OBJECTIVE', text: opts.dropLabel || 'Deliver the parcel', color: 0x62d0ff },
+    { key: 'pickup', at: PICKUP.clone(), title: 'المطلوب', text: 'لمّ الطرد', color: 0xffc94d },
+    { key: 'drop', at: drop, title: 'المطلوب', text: opts.dropLabel || 'وصّل الطرد', color: 0x62d0ff },
   ];
   if (opts.job2 && opts.job2.pickup && opts.job2.drop) {
     steps.push({
       key: 'crate', at: new THREE.Vector3(opts.job2.pickup.x, 0, opts.job2.pickup.z),
-      title: 'NEW JOB', text: opts.job2.pickupLabel || 'Pick up the crate', color: 0xffb347,
+      title: 'شغلانة جديدة', text: opts.job2.pickupLabel || 'شيل الصندوق', color: 0xffb347,
     });
     steps.push({
       key: 'crateDrop', at: new THREE.Vector3(opts.job2.drop.x, 0, opts.job2.drop.z),
-      title: 'NEW JOB', text: opts.job2.dropLabel || 'Carry it down the street', color: 0xffb347,
+      title: 'شغلانة جديدة', text: opts.job2.dropLabel || 'وصّله آخر الشارع', color: 0xffb347,
     });
   }
 
@@ -94,7 +95,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
       state.done = true;
       marker.visible = false;
       panel.style.borderColor = 'rgba(120,240,150,0.7)';
-      setText('OBJECTIVE COMPLETE', opts.doneLabel || 'Parcel delivered', '');
+      setText('خلصت', opts.doneLabel || 'الطرد وصل', '');
       announce('done');
       return;
     }
@@ -118,7 +119,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
       if (state.done) return;
       state.dist = Math.hypot(playerPos.x - t.x, playerPos.z - t.z);
       if (state.dist < REACH) { advance(); return; }
-      panel.querySelector('#objDist').textContent = Math.round(state.dist) + ' m';
+      panel.querySelector('#objDist').textContent = ar(Math.round(state.dist)) + ' متر';
     },
     // test hooks: warp the marker to the player so a screenshot can show the pickup happening
     debug: () => ({

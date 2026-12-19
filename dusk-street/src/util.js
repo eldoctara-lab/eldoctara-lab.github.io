@@ -335,3 +335,9 @@ export const PALETTES = [
   { base: '#3a3f48', brick: [80, 80, 88], floors: 10, cols: 6, lit: 0.45 },
   { base: '#413a36', brick: [120, 84, 64], floors: 6, cols: 5, lit: 0.32 },
 ];
+
+// Arabic-Indic digits: the HUD is in Egyptian Arabic, so the numbers are too. ٠١٢٣٤٥٦٧٨٩
+const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+export function ar(n) {
+  return String(n).replace(/[0-9]/g, (d) => AR_DIGITS[+d]);
+}

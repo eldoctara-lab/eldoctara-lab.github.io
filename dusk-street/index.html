@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Dusk Street</title>
+<title>شارع الغروب</title>
 <link rel="stylesheet" href="./styles.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -31,10 +31,10 @@
       <div id="gearTag" class="gear">P</div>
     </div>
 
-    <div id="prompt" class="prompt"><b>E</b> <span>Get in</span></div>
+    <div id="prompt" class="prompt"><b>E</b> <span>اركب</span></div>
     <div id="talk" class="talk"></div>
     <div id="hint" class="hint"></div>
-    <button id="pauseBtn" class="pause-btn" type="button" aria-label="Pause">II</button>
+    <button id="pauseBtn" class="pause-btn" type="button" aria-label="إيقاف">II</button>
   </div>
 
   <!-- ===== touch controls ===== -->
@@ -44,9 +44,9 @@
       <div id="stickNub" class="stick-nub"></div>
     </div>
     <div id="btns" class="btns">
-      <button id="btnAction" class="tbtn tbtn-main" type="button">ENTER</button>
-      <button id="btnRun" class="tbtn" type="button">RUN</button>
-      <button id="btnBrake" class="tbtn" type="button">BRAKE</button>
+      <button id="btnAction" class="tbtn tbtn-main" type="button">اركب</button>
+      <button id="btnRun" class="tbtn" type="button">اجري</button>
+      <button id="btnBrake" class="tbtn" type="button">فرمل</button>
     </div>
     <div id="lookZone" class="look-zone"></div>
   </div>
@@ -55,16 +55,16 @@
   <div id="menu" class="screen menu-screen">
     <div class="menu-inner">
       <div class="brand">
-        <h1>DUSK<span>STREET</span></h1>
-        <p class="tagline">A city at golden hour. One street to prove it.</p>
+        <h1>شارع<span>الغروب</span></h1>
+        <p class="tagline">شارع واحد وقت الغروب. إثبات إن الدنيا لسه حية.</p>
       </div>
       <div class="menu-actions">
-        <button id="playBtn" class="btn-primary" type="button">Play</button>
-        <button id="settingsBtn" class="btn-ghost" type="button">Settings</button>
-        <button id="creditsBtn" class="btn-ghost" type="button">Credits</button>
+        <button id="playBtn" class="btn-primary" type="button">العب</button>
+        <button id="settingsBtn" class="btn-ghost" type="button">الإعدادات</button>
+        <button id="creditsBtn" class="btn-ghost" type="button">عن اللعبة</button>
       </div>
       <div class="menu-foot">
-        <span id="menuVersion">v0.2 slice</span>
+        <span id="menuVersion">نسخة ٠٫٢</span>
         <span id="menuBest">—</span>
       </div>
     </div>
@@ -74,43 +74,43 @@
   <div id="settings" class="screen panel-screen">
     <div class="panel">
       <header class="panel-head">
-        <h2>Settings</h2>
+        <h2>الإعدادات</h2>
         <button id="settingsClose" class="icon-btn" type="button" aria-label="Close">✕</button>
       </header>
       <div class="row">
-        <label>Graphics</label>
+        <label>الجرافيك</label>
         <div class="seg" id="segQuality">
-          <button data-value="low" type="button">Low</button>
-          <button data-value="medium" type="button">Medium</button>
-          <button data-value="high" type="button">High</button>
+          <button data-value="low" type="button">منخفض</button>
+          <button data-value="medium" type="button">متوسط</button>
+          <button data-value="high" type="button">عالي</button>
         </div>
       </div>
       <div class="row">
-        <label>Shadows</label>
+        <label>الظلال</label>
         <div class="seg" id="segShadows">
-          <button data-value="off" type="button">Off</button>
-          <button data-value="on" type="button">On</button>
+          <button data-value="off" type="button">مقفول</button>
+          <button data-value="on" type="button">مفتوح</button>
         </div>
       </div>
       <div class="row">
-        <label>Bloom</label>
+        <label>الوهج</label>
         <div class="seg" id="segBloom">
-          <button data-value="off" type="button">Off</button>
-          <button data-value="on" type="button">On</button>
+          <button data-value="off" type="button">مقفول</button>
+          <button data-value="on" type="button">مفتوح</button>
         </div>
       </div>
       <div class="row">
-        <label>Look speed</label>
+        <label>سرعة النظر</label>
         <input id="lookRange" type="range" min="1" max="10" step="1" value="5">
       </div>
       <div class="row">
-        <label>Sound</label>
+        <label>الصوت</label>
         <div class="seg" id="segSound">
-          <button data-value="off" type="button">Off</button>
-          <button data-value="on" type="button">On</button>
+          <button data-value="off" type="button">مقفول</button>
+          <button data-value="on" type="button">مفتوح</button>
         </div>
       </div>
-      <p class="panel-note">Lower the graphics if the street stutters. Bloom and shadows are the two expensive ones.</p>
+      <p class="panel-note">قلّل الجرافيك لو الشارع بيتهزّ. الوهج والظلال أغلى حاجتين.</p>
     </div>
   </div>
 
@@ -118,25 +118,25 @@
   <div id="credits" class="screen panel-screen">
     <div class="panel">
       <header class="panel-head">
-        <h2>Credits</h2>
+        <h2>عن اللعبة</h2>
         <button id="creditsClose" class="icon-btn" type="button" aria-label="Close">✕</button>
       </header>
       <ul class="credits-list">
-        <li><b>three.js</b> — MIT licence. Rendering.</li>
-        <li><b>Street, car, city</b> — built in code for this prototype. No third-party models yet.</li>
-        <li><b>Character</b> — placeholder figure; a licensed rigged model is next.</li>
-        <li><b>Sound</b> — synthesised in the browser. No audio files.</li>
+        <li><b>three.js</b> — رخصة MIT. الرسم.</li>
+        <li><b>الشارع والعربية والمدينة</b> — مبنيين بالكود للنموذج ده. مفيش موديلات جاهزة من برة.</li>
+        <li><b>الشخصية</b> — مجسم مؤقت؛ اللي بعده موديل مرخّص.</li>
+        <li><b>الصوت</b> — متولّد جوه المتصفح. مفيش ملفات صوت.</li>
       </ul>
-      <p class="panel-note">Every licence line for third-party assets will be listed here and in the README as they are added.</p>
+      <p class="panel-note">أي رخصة لأي أصل من برة هتتكتب هنا وفي الـREADME أول ما يتحط.</p>
     </div>
   </div>
 
   <!-- ===== loading ===== -->
   <div id="loading" class="screen loading-screen">
     <div class="load-inner">
-      <div class="load-title">DUSK STREET</div>
+      <div class="load-title">شارع الغروب</div>
       <div class="load-bar"><i id="loadFill"></i></div>
-      <div id="loadStep" class="load-step">Waking the street…</div>
+      <div id="loadStep" class="load-step">الشارع بيصحى…</div>
     </div>
   </div>
 
@@ -144,18 +144,18 @@
   <div id="rotate" class="screen rotate-screen">
     <div class="rotate-inner">
       <div class="phone-ico">▭</div>
-      <p>Rotate your phone sideways to play.</p>
+      <p>لف الموبايل بالعرض عشان تلعب.</p>
     </div>
   </div>
 
   <!-- ===== pause ===== -->
   <div id="pause" class="screen pause-screen">
     <div class="panel small">
-      <h2>Paused</h2>
+      <h2>واقف</h2>
       <div class="menu-actions">
-        <button id="resumeBtn" class="btn-primary" type="button">Resume</button>
-        <button id="pauseSettingsBtn" class="btn-ghost" type="button">Settings</button>
-        <button id="quitBtn" class="btn-ghost" type="button">Quit to menu</button>
+        <button id="resumeBtn" class="btn-primary" type="button">كمّل</button>
+        <button id="pauseSettingsBtn" class="btn-ghost" type="button">الإعدادات</button>
+        <button id="quitBtn" class="btn-ghost" type="button">اطلع للقائمة</button>
       </div>
     </div>
   </div>
