@@ -1334,10 +1334,24 @@ const objective = createObjective(scene, document.getElementById('hud') || docum
   dropAt: { x: 5.2, z: -72 },
   dropLabel: 'وصّله لآخر الشارع',
   needCar: true,
+  // the second run: the barber hands you a bag and the street is already going dark. It is the same
+  // chain, the same street and the same car - only the clock is new, and it is on the card.
+  job2: barberShop ? {
+    pickup: { x: barberShop.counter.x, z: barberShop.counter.z },
+    drop: { x: 5.2, z: -55 },
+    pickupLabel: 'خد الشنطة من الحلاق',
+    dropLabel: 'وصّل الشنطة قبل ما الدنيا تضلم',
+    reward: 60,
+    seconds: 90,
+    introLine: 'وصلت يا معلم، خد الشنطة دي قبل ما الدنيا تضلم',
+    doneLine: 'تسلم إيدك يا معلم، الشارع كله شاهد عليك',
+  } : null,
   onStage: (key) => {
     // in his hands only between the two markers: not while it is still lying on the pavement, and not
     // after it has been handed over
-    carried.visible = key === 'drop';
+    carried.visible = key === 'drop' || key === 'crate';
+    // the bag on the barber's counter is the same parcel: it goes into his hands, not both places
+    if (crateOnCounter) crateOnCounter.visible = key !== 'crate';
   },
 });
 const traffic = spawnTraffic(scene, { count: params.get('nopeds') === '1' ? 0 : (MOBILE ? 4 : 7) });

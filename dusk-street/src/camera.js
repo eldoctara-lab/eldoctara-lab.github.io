@@ -236,9 +236,10 @@ export class CameraRig {
       const dx = this.pos.x - ox;
       const dz = this.pos.z - oz;
       let t = 1;
+      let topY = 0;
       for (let i = 0; i < vehicles.length; i++) {
         const h = segmentHit(ox, oz, dx, dz, vehicles[i], 0.55);
-        if (h < t) t = h;
+        if (h < t) { t = h; topY = vehicles[i].top || 0; }
       }
       if (t < 1) {
         // never pull in so far that the car's own roof fills the frame: a quarter of the boom is close
@@ -246,7 +247,9 @@ export class CameraRig {
         const k = Math.max(0.82, t - 0.05);
         this.pos.x = ox + dx * k;
         this.pos.z = oz + dz * k;
-        const lift = 2.35 - (2.35 - this.pos.y) * k;
+        // roof height is fine for a car; a truck is taller than that, so the lens has to clear its
+        // roof or it ends up inside the box looking at the back of a panel
+        const lift = Math.max(2.35 - (2.35 - this.pos.y) * k, topY + 0.45);
         if (lift > this.pos.y) this.pos.y = lift;
         if (this.pos.y < 2.0) this.pos.y = 2.0;
       }

@@ -115,6 +115,9 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     const bb = new THREE.Box3().setFromObject(c.body);
     c.hx = (bb.max.x - bb.min.x) / 2;
     c.hz = (bb.max.z - bb.min.z) / 2;
+    // how tall it is, so the camera knows whether lifting to roof height is enough or it has to go
+    // over a truck. The market truck is twice the height of a car and the lens sat inside it.
+    c.topY = bb.max.y;
   }
 
   let parkedLamps = [];
@@ -140,14 +143,15 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         if (Math.abs(bx - x) > r + 6 || Math.abs(bz - z) > r + 6) continue;
         const hx = c.hx || 1.1;
         const hz = c.hz || 2.5;
-        out.push({ minX: bx - hx, maxX: bx + hx, minZ: bz - hz, maxZ: bz + hz });
+        out.push({ minX: bx - hx, maxX: bx + hx, minZ: bz - hz, maxZ: bz + hz, top: c.topY || 0 });
       }
       if (parkedBody) {
         const bx = parkedBody.position.x;
         const bz = parkedBody.position.z;
         if (Math.abs(bx - x) < r + 6 && Math.abs(bz - z) < r + 6) {
           out.push({ minX: bx - (parkedBody.userData.hx || 1.1), maxX: bx + (parkedBody.userData.hx || 1.1),
-            minZ: bz - (parkedBody.userData.hz || 2.5), maxZ: bz + (parkedBody.userData.hz || 2.5) });
+            minZ: bz - (parkedBody.userData.hz || 2.5), maxZ: bz + (parkedBody.userData.hz || 2.5),
+            top: parkedBody.userData.topY || 0 });
         }
       }
       return out;

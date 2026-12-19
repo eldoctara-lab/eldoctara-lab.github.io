@@ -45,37 +45,34 @@ export function createObjective(scene, hudRoot, opts = {}) {
   ].join(';');
   panel.innerHTML = '<div id="objTitle" style="font-size:11px;letter-spacing:.06em;opacity:.75">المطلوب</div>'
     + '<div id="objText">لمّ الطرد</div>'
-    + '<div id="objDist" style="font-size:12px;opacity:.7">--</div>';
+    + '<div style="display:flex;align-items:baseline;gap:10px;justify-content:flex-end">'
+    + '<div id="objDist" style="font-size:12px;opacity:.7">--</div>'
+    + '<div id="objTimer" style="font-size:14px;font-weight:800;color:#ffd27a;display:none">--</div>'
+    + '</div>';
   hudRoot.appendChild(panel);
 
   // the payout: a money counter that lives in the corner for the whole run, and a short card that
   // says the job is done and what it paid. The player should never have to guess whether the parcel
   // counted.
-  const reward = Number.isFinite(opts.reward) ? opts.reward : 40;
+  // the balance used to float in the top right corner, where on a 360 wide phone it sat on top of the
+  // action button. It lives on the card now: one place for the money, nothing to collide with.
+  let reward = Number.isFinite(opts.reward) ? opts.reward : 40;
   let money = 0;
   let shown = 0;
-  const moneyEl = document.createElement('div');
-  moneyEl.id = 'money';
-  moneyEl.style.cssText = [
-    'position:absolute', 'right:14px', 'top:16px', 'padding:7px 12px', 'border-radius:10px',
-    'background:rgba(8,10,16,0.62)', 'border:1px solid rgba(120,240,150,0.35)',
-    'color:#d8f5d0', 'font:700 14px/1.2 system-ui,sans-serif', 'letter-spacing:.02em',
-    'text-shadow:0 1px 2px rgba(0,0,0,.8)', 'pointer-events:none', 'z-index:5',
-    'display:flex', 'align-items:center', 'gap:6px', 'direction:ltr',
-  ].join(';');
-  moneyEl.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#8ef0a0;display:inline-block"></span>'
-    + '<span id="moneyVal">٠</span><span style="opacity:.65;font-weight:600">ج.م</span>';
-  hudRoot.appendChild(moneyEl);
   // what the job pays, on the card from the start: the player should know before walking to it
   const payLine = document.createElement('div');
   payLine.style.cssText = 'font-size:11px;opacity:.62;margin-top:3px;padding-top:4px;border-top:1px solid rgba(255,214,120,0.18)';
-  payLine.textContent = 'المكافأة ' + ar(reward) + ' ج.م';
+  payLine.innerHTML = 'المكافأة <span id="payVal">' + ar(reward) + '</span> ج.م'
+    + '<span style="opacity:.45"> · </span><span id="balVal" style="color:#d8f5d0">رصيدك ' + ar(0) + ' ج.م</span>';
   panel.appendChild(payLine);
+  const payValEl = payLine.querySelector('#payVal');
+  const balValEl = payLine.querySelector('#balVal');
+  const setReward = (v) => { reward = v; payValEl.textContent = ar(v); };
 
   const toast = document.createElement('div');
   toast.id = 'jobDone';
   toast.style.cssText = [
-    'position:absolute', 'left:50%', 'top:64px', 'transform:translate(-50%,-8px)',
+    'position:absolute', 'left:50%', 'top:42%', 'transform:translate(-50%,-8px)',
     'padding:10px 18px', 'border-radius:12px', 'background:rgba(10,26,16,0.82)',
     'border:1px solid rgba(120,240,150,0.65)', 'color:#e8ffe4',
     'font:700 16px/1.3 system-ui,sans-serif', 'text-shadow:0 1px 3px rgba(0,0,0,.9)',
@@ -84,6 +81,13 @@ export function createObjective(scene, hudRoot, opts = {}) {
   ].join(';');
   hudRoot.appendChild(toast);
   let toastTimer = 0;
+  function say(text, secs = 4) {
+    if (!text) return;
+    toast.textContent = text;
+    toast.style.opacity = '1';
+    toast.style.transform = 'translate(-50%,0)';
+    toastTimer = secs;
+  }
   function payOut() {
     money += reward;
     toast.textContent = '✓ تم التوصيل  +' + ar(reward) + ' ج.م';
@@ -93,9 +97,8 @@ export function createObjective(scene, hudRoot, opts = {}) {
     if (opts.onPayout) opts.onPayout(money);
   }
   function paintMoney() {
-    const el = moneyEl.querySelector('#moneyVal');
-    const v = ar(Math.round(shown));
-    if (el.textContent !== v) el.textContent = v;
+    const v = 'رصيدك ' + ar(Math.round(shown)) + ' ج.م';
+    if (balValEl.textContent !== v) balValEl.textContent = v;
   }
 
   const drop = opts.dropAt ? new THREE.Vector3(opts.dropAt.x, 0, opts.dropAt.z) : DROP;
@@ -122,6 +125,15 @@ export function createObjective(scene, hudRoot, opts = {}) {
   scene.add(marker);
 
   const state = { index: 0, dist: 0, done: false };
+  // the second run is against the light: once the bag is in your hand the clock starts and the card
+  // shows the seconds left, so the pressure is on the screen and not just in your head
+  const timerEl = panel.querySelector('#objTimer');
+  const m2 = opts.job2 || null;
+  const m2Seconds = m2 && Number.isFinite(m2.seconds) ? m2.seconds : 90;
+  const m2Reward = m2 && Number.isFinite(m2.reward) ? m2.reward : 60;
+  let m2Left = 0;
+  let m2On = false;
+  let m2Late = false;
   const step = () => steps[Math.min(state.index, steps.length - 1)];
   const target = () => step().at;
 
@@ -149,12 +161,19 @@ export function createObjective(scene, hudRoot, opts = {}) {
       panel.style.borderColor = 'rgba(120,240,150,0.7)';
       panel.querySelector('#objTitle').textContent = 'تم';
       setText('✓', opts.doneLabel || 'تم التوصيل', '');
+      if (m2On) { m2On = false; timerEl.style.display = 'none'; }
       payOut();
+      if (m2 && m2.doneLine) say(m2.doneLine, 4.5);
       announce('done');
       return;
     }
     paint(step());
     announce(step().key);
+    const k = step().key;
+    if (m2) {
+      if (k === 'crate') { setReward(m2Reward); say(m2.introLine, 4.5); }
+      if (k === 'crateDrop') { m2On = true; m2Left = m2Seconds; timerEl.style.display = 'block'; }
+    }
   }
 
   paint(steps[0]);
@@ -167,6 +186,17 @@ export function createObjective(scene, hudRoot, opts = {}) {
       if (shown !== money) {
         shown = Math.abs(money - shown) < 1 ? money : shown + (money - shown) * Math.min(1, dt * 4);
         paintMoney();
+      }
+      if (m2On && !state.done) {
+        m2Left = Math.max(0, m2Left - dt);
+        timerEl.textContent = ar(Math.ceil(m2Left)) + ' ثانية';
+        if (m2Left === 0) {
+          m2On = false;
+          m2Late = true;
+          setReward(Math.max(15, Math.round(m2Reward * 0.4)));
+          timerEl.style.display = 'none';
+          say('الوقت خلص — المكافأة نقصت، كمّل', 4);
+        }
       }
       if (toastTimer > 0) {
         toastTimer = Math.max(0, toastTimer - dt);
@@ -183,7 +213,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
       state.dist = Math.hypot(playerPos.x - t.x, playerPos.z - t.z);
       if (state.dist < REACH) {
         // the drop is across the street: you have to be in the car with it, not walk it over
-        if (needCar && !inCar && step().key !== 'pickup') {
+        if (needCar && !inCar && step().key !== 'pickup' && step().key !== 'crate') {
           setText(step().title, 'اركب العربية ووصّله', '');
           panel.querySelector('#objDist').textContent = '';
           return;
@@ -202,6 +232,8 @@ export function createObjective(scene, hudRoot, opts = {}) {
       done: state.done,
       money,
       reward,
+      late: m2Late,
+      secondsLeft: Math.ceil(m2Left),
     }),
     warpToPlayer(playerPos) {
       const t = target();
