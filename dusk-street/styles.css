@@ -165,6 +165,7 @@ html, body {
 
 .stick {
   position: absolute;
+  z-index: 2;
   left: max(16px, env(safe-area-inset-left));
   bottom: max(16px, env(safe-area-inset-bottom));
   width: 132px;
@@ -195,6 +196,7 @@ html, body {
 
 .btns {
   position: absolute;
+  z-index: 2;
   right: max(14px, env(safe-area-inset-right));
   bottom: max(150px, calc(env(safe-area-inset-bottom) + 150px));
   display: flex;
@@ -231,6 +233,7 @@ html, body {
 
 .look-zone {
   position: absolute;
+  z-index: 1;
   right: 0;
   top: 0;
   width: 55%;
