@@ -667,6 +667,24 @@ peds.onReady(() => {
     }
   }
 
+  // the deli had a stocked case and nobody behind it: the shop read as a lit display with a customer
+  // standing in front of it, which is a shop that has been left. A keeper stands between the case and
+  // the shelves now, facing the door, in a pale shirt so he reads as staff and not another shopper.
+  // Spawned last: every body above stays where it was.
+  {
+    const deli = world.shops.find((sh) => sh.name === 'DELI');
+    if (deli) {
+      const keeper = peds.stand(krng);
+      if (keeper) {
+        keeper.position.set(deli.counter.x - 1.05, 0, deli.counter.z - 0.35);
+        keeper.rotation.y = Math.PI / 2;      // facing the door, with the shelves at his back
+        recolor(keeper, 0xdcd8cc, 'shirt');
+        scene.add(keeper);
+        peds.waitAt(keeper);
+      }
+    }
+  }
+
   // somebody out on the fire escape over the barber, both hands on the rail, watching the street. Every
   // other body in the scene is at pavement height, so one silhouette four and a half metres up is what
   // makes the building read as lived in instead of just lit. Spawned last: nothing above moves.
