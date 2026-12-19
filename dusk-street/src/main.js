@@ -685,6 +685,23 @@ peds.onReady(() => {
     }
   }
 
+  // the arcade's counter had a cup on it and nobody behind it, while the barber has his chair and the
+  // deli has its keeper. An attendant stands at the end of the counter facing the door, so all three
+  // shops on the street are staffed and the room is not a row of machines left running.
+  {
+    const arc = world.shops.find((sh) => sh.name === 'ARCADE');
+    if (arc) {
+      const clerk = peds.stand(krng);
+      if (clerk) {
+        clerk.position.set(arc.counter.x + 1.02, 0, arc.counter.z + 0.42);
+        clerk.rotation.y = -Math.PI / 2;      // facing the door, cabinets at his back
+        recolor(clerk, 0x36567f, 'shirt');
+        scene.add(clerk);
+        peds.waitAt(clerk);
+      }
+    }
+  }
+
   // somebody out on the fire escape over the barber, both hands on the rail, watching the street. Every
   // other body in the scene is at pavement height, so one silhouette four and a half metres up is what
   // makes the building read as lived in instead of just lit. Spawned last: nothing above moves.
