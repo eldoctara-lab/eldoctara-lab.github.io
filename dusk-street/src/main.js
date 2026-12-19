@@ -1679,7 +1679,8 @@ function simulate(dt, c) {
   }
 
   world.update(dt, focus);
-  cameraRig.update(dt, { player, car, colliders, walls: world.colliders, indoor: inside });
+  cameraRig.update(dt, { player, car, colliders, walls: world.colliders, indoor: inside,
+    vehicles: cameraRig.mode === 'car' ? traffic.nearBoxes(cameraRig.pos.x, cameraRig.pos.z, 18) : null });
   // the mix follows the street: the nearest car gives the passing roar, the nearest body the murmur
   const carProx = clamp(1 - traffic.nearestDist(focus.x, focus.z) / 26, 0, 1);
   const pedProx = clamp(1 - peds.nearestDist(focus.x, focus.z) / 7, 0, 1);

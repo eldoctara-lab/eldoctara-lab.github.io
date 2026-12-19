@@ -84,7 +84,7 @@ export class CameraRig {
     if (this.blend > 0) this.blendFrom.copy(this.pos);
   }
 
-  update(dt, { player, car, colliders, walls, indoor }) {
+  update(dt, { player, car, colliders, walls, indoor, vehicles }) {
     this.lookIdle += dt;
     if (this.mode === 'car' && this.lookIdle > 2.4) {
       this.userYaw = damp(this.userYaw, 0, 1.5, dt);
@@ -223,6 +223,30 @@ export class CameraRig {
         this.pos.x += bx * k;
         this.pos.z += bz * k;
         if (this.pos.y < 2.3) this.pos.y = 2.3;
+      }
+    }
+
+    // traffic in the way: at 6.2 s of the demo a bus overtook and the boom sat inside it for a quarter
+    // of a second, so a frame of the clip was a sheet of bus panel. If the line from the car to the lens
+    // crosses a moving body, the boom pulls in to just short of it and lifts a little, the way a chase
+    // camera does, instead of the lens ending up inside the bodywork.
+    if (this.mode === 'car' && vehicles && vehicles.length) {
+      const ox = car.pos.x;
+      const oz = car.pos.z;
+      const dx = this.pos.x - ox;
+      const dz = this.pos.z - oz;
+      let t = 1;
+      for (let i = 0; i < vehicles.length; i++) {
+        const h = segmentHit(ox, oz, dx, dz, vehicles[i], 0.55);
+        if (h < t) t = h;
+      }
+      if (t < 1) {
+        const k = Math.max(0.3, t - 0.05);
+        this.pos.x = ox + dx * k;
+        this.pos.z = oz + dz * k;
+        const lift = 2.35 - (2.35 - this.pos.y) * k;
+        if (lift > this.pos.y) this.pos.y = lift;
+        if (this.pos.y < 2.0) this.pos.y = 2.0;
       }
     }
     this.camera.position.copy(this.pos);

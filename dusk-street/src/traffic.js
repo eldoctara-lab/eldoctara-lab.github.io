@@ -107,6 +107,16 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     }
   });
 
+  // half extents measured once per body at spawn: the camera needs to know what it is allowed to
+  // sit inside of, and doing setFromObject on eight meshes every frame is not a cost a weak phone
+  // should pay. One Box3 per body, at load.
+  for (const c of cars) {
+    if (c.hx !== undefined) continue;
+    const bb = new THREE.Box3().setFromObject(c.body);
+    c.hx = (bb.max.x - bb.min.x) / 2;
+    c.hz = (bb.max.z - bb.min.z) / 2;
+  }
+
   let parkedLamps = [];
   let parkedBody = null;
   let hazT = 0;
@@ -120,6 +130,28 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       const b = new THREE.Box3().setFromObject(c.body);
       return { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z };
     }),
+    // horizontal boxes of the traffic near a point, for the camera: the lens is not allowed inside a
+    // moving body any more than inside the player's own car
+    nearBoxes: (x, z, r = 16) => {
+      const out = [];
+      for (const c of cars) {
+        const bx = c.body.position.x;
+        const bz = c.body.position.z;
+        if (Math.abs(bx - x) > r + 6 || Math.abs(bz - z) > r + 6) continue;
+        const hx = c.hx || 1.1;
+        const hz = c.hz || 2.5;
+        out.push({ minX: bx - hx, maxX: bx + hx, minZ: bz - hz, maxZ: bz + hz });
+      }
+      if (parkedBody) {
+        const bx = parkedBody.position.x;
+        const bz = parkedBody.position.z;
+        if (Math.abs(bx - x) < r + 6 && Math.abs(bz - z) < r + 6) {
+          out.push({ minX: bx - (parkedBody.userData.hx || 1.1), maxX: bx + (parkedBody.userData.hx || 1.1),
+            minZ: bz - (parkedBody.userData.hz || 2.5), maxZ: bz + (parkedBody.userData.hz || 2.5) });
+        }
+      }
+      return out;
+    },
     parkedBox: () => {
       if (!parkedBody) return null;
       const b = new THREE.Box3().setFromObject(parkedBody);
