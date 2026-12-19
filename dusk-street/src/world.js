@@ -422,6 +422,37 @@ export function buildWorld(scene, { mobile = false } = {}) {
         sign.rotation.y = -side * Math.PI / 2;
         buildingGroup.add(sign);
         signMeshes.push({ mesh: sign, z: zc, side });
+        // A blade sign hanging out over the pavement, every other building on the walkable stretch. A street
+        // reads as a street when you can see a business name side-on as you walk down it, not only when you
+        // are facing the frontage; the fascia signs all sit flat on the wall. Fixed to the building index and
+        // its width, so nothing here draws from the street's random sequence.
+        if (bi % 2 === 0 && Math.abs(zc) < 70) {
+          const bw = Math.min(1.15, Math.max(0.78, w * 0.24));
+          const board = new THREE.Group();
+          board.name = 'bladeSign';
+          for (const f of [-1, 1]) {
+            const face = new THREE.Mesh(
+              new THREE.PlaneGeometry(bw, 0.62),
+              new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, side: THREE.FrontSide }),
+            );
+            face.position.z = f * 0.033;
+            if (f < 0) face.rotation.y = Math.PI;
+            board.add(face);
+          }
+          const rim = new THREE.Mesh(
+            new THREE.BoxGeometry(bw + 0.08, 0.7, 0.06),
+            new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.75, metalness: 0.1 }),
+          );
+          board.add(rim);
+          const arm = new THREE.Mesh(
+            new THREE.BoxGeometry(0.34, 0.05, 0.05),
+            new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.8 }),
+          );
+          arm.position.set(side * 0.2, 0.31, 0);
+          board.add(arm);
+          board.position.set(faceX - side * (bw / 2 + 0.14), 3.02, zc + w * 0.3);
+          buildingGroup.add(board);
+        }
         const awW = Math.min(w - 2.2, 7.5);
         if (awW > 1.6) {
           awningParts[bi % 3].push({
