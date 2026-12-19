@@ -5,6 +5,8 @@ import { loadFleet, makeFleetCar, makeBus, makeScooter } from './fleet.js';
 import { mulberry32 } from './util.js';
 
 const PARKED = { x: 5.65, z: -34 };
+// where the cab pulls in: the kerb-side lane in front of the shops, clear of the bus stop at z 22
+const HAIL = { x: 5.35, z: 6.0 };
 const PAINTS = [0x2f4258, 0x6d2f2f, 0x2f5a45, 0x5a4a2f, 0x3a3a44, 0x8a8f96, 0x1f2a3a, 0x6b6f76,
   0xb8942f, 0xc9c6bd, 0x4a6b8a, 0x7a4a6b];
 
@@ -74,6 +76,35 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     // it pulls in at the stop on the pavement side and waits there, so the people standing at the
     // shelter have something to wait for
     cars.push({ body: bus, dir: -1, lane: 3.2, speed: 5.6, len: 9.6, stopZ: 22, dwell: 0, stopped: false });
+    // a cab that pulls in at the kerb in front of the shops and waits: the street had traffic going
+    // somewhere and nothing that ever stopped for anybody. It flashes its hazards and honks once while
+    // it sits there, then pulls away again.
+    const hail = makeFleetCar(models, 1, 0xd8a21e, { taxi: true });
+    if (hail) {
+      hail.rotation.y = 0;
+      hail.position.set(HAIL.x, 0, -150 + 0.14 * 300);
+      scene.add(hail);
+      // hazards on the four corners of the body, measured off the model rather than guessed: a lamp
+      // placed by hand floated a hand's width clear of the shell and read as a loose cube in the road
+      const hb = new THREE.Box3().setFromObject(hail);
+      const hs = hb.getSize(new THREE.Vector3());
+      const hazGeo = new THREE.BoxGeometry(0.13, 0.09, 0.05);
+      const hazMat = new THREE.MeshBasicMaterial({ color: 0xffb347, toneMapped: false });
+      const hazLamps = [];
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const m = new THREE.Mesh(hazGeo, hazMat);
+          m.position.set(sx * (hs.x / 2 - 0.1), hb.min.y + hs.y * 0.5, sz * (hs.z / 2 - 0.12));
+          m.visible = false;
+          hail.add(m);
+          hazLamps.push(m);
+        }
+      }
+      cars.push({
+        body: hail, dir: -1, lane: HAIL.x, speed: 8.4, stopZ: HAIL.z, dwell: 0, stopped: false,
+        hail: true, hazLamps, hazT: 0, dwellTime: 7.0,
+      });
+    }
   });
 
   let parkedLamps = [];
@@ -165,11 +196,22 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
             target = Math.min(target, Math.max(0, ahead * 0.85));
             if (ahead < 1.1 && (c.current || 0) < 0.6 && !c.stopped) {
               c.stopped = true;
-              c.dwellMax = 3.6;
-              c.dwell = 3.6;
+              c.dwellMax = c.dwellTime || 3.6;
+              c.dwell = c.dwellMax;
               target = 0;
             }
           }
+        }
+        if (c.hazLamps) {
+          const waiting = (c.dwell || 0) > 0;
+          if (waiting) {
+            c.hazT = (c.hazT + dt) % 0.9;
+            if (!c.hailed) { c.hailed = true; honks.push({ x: c.body.position.x, z: c.body.position.z }); }
+          } else {
+            c.hailed = false;
+          }
+          const on = waiting && c.hazT < 0.45;
+          for (let i = 0; i < c.hazLamps.length; i++) c.hazLamps[i].visible = on;
         }
         if (c.stopZ !== undefined) {
           // the door leaves ride on the stop state, and close themselves once the bus pulls away
@@ -243,7 +285,8 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       }
       return null;
     },
-    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1), braking: c.brakeLit === 0xff5a2e })),
+    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1), braking: c.brakeLit === 0xff5a2e,
+      hail: !!c.hail, dwell: +((c.dwell || 0)).toFixed(1), haz: c.hazLamps ? c.hazLamps[0].visible : null })),
     // how close the nearest car is, as one number and no allocation: the mix follows it every frame
     nearestDist(x, z) {
       let best = Infinity;
