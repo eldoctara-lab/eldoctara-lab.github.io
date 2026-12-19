@@ -56,11 +56,11 @@ function loadSedan(model) {
           paintCache.set(key, new THREE.MeshPhysicalMaterial({
             map: o.material.map,
             color: 0xffffff,
-            metalness: 0.42,
-            roughness: 0.36,
-            clearcoat: 0.55,
-            clearcoatRoughness: 0.22,
-            envMapIntensity: 0.95,
+            metalness: 0.40,
+            roughness: 0.52,
+            clearcoat: 0.15,
+            clearcoatRoughness: 0.30,
+            envMapIntensity: 0.45,
           }));
         }
         o.material = paintCache.get(key);
