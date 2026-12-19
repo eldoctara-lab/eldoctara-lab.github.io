@@ -232,8 +232,67 @@ export function makeBus(color = 0xb9b3a4) {
   const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.18 });
   const stripeMat = new THREE.MeshStandardMaterial({ color: 0x8f3a34, roughness: 0.6, metalness: 0.2 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.85 });
-  // the windows carry their own warm light, so the bus reads as a lit room going past at dusk
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1b2831, roughness: 0.4, metalness: 0.15, emissive: 0x24343c, emissiveIntensity: 0.3, envMapIntensity: 0.25 });
+  // the windows carry their own warm light, so the bus reads as a lit room going past at dusk. The band
+  // was a flat dark blue with no light in it and the bus read as a sealed grey slab from behind; it now
+  // carries a drawn interior: warm light inside, mullions between the panes, and the heads and shoulders
+  // of five passengers sitting along it. One 1024 x 96 canvas, drawn once, no texture per window.
+  const winCanvas = document.createElement('canvas');
+  winCanvas.width = 1024;
+  winCanvas.height = 96;
+  {
+    const c = winCanvas.getContext('2d');
+    const grad = c.createLinearGradient(0, 0, 0, 96);
+    grad.addColorStop(0, '#3a2c1c');
+    grad.addColorStop(0.35, '#8a6a3e');
+    grad.addColorStop(0.62, '#b08a52');
+    grad.addColorStop(1, '#2a2016');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 1024, 96);
+    // the aisle lights: a thin bright line along the top of the glass
+    c.fillStyle = 'rgba(255, 226, 170, 0.55)';
+    c.fillRect(0, 6, 1024, 4);
+    // passengers: a head and a shoulder line, dark against the lit cabin, at uneven spacing
+    const seats = [60, 148, 262, 330, 470, 540, 664, 730, 860, 930];
+    for (let i = 0; i < seats.length; i++) {
+      const x = seats[i];
+      const headY = i % 3 === 0 ? 40 : 46;
+      c.fillStyle = '#14120f';
+      c.beginPath();
+      c.arc(x, headY, 13, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.moveTo(x - 22, 96);
+      c.quadraticCurveTo(x, headY + 16, x + 22, 96);
+      c.closePath();
+      c.fill();
+      // a shoulder that catches the cabin light, so the silhouette is not a black blob
+      c.fillStyle = 'rgba(190, 160, 110, 0.18)';
+      c.beginPath();
+      c.moveTo(x - 22, 96);
+      c.quadraticCurveTo(x - 6, headY + 20, x - 2, 96);
+      c.closePath();
+      c.fill();
+    }
+    // mullions between the panes
+    c.fillStyle = '#0e1216';
+    for (let x = 0; x <= 1024; x += 128) c.fillRect(x - 3, 0, 6, 96);
+    // a soft reflection raking across the glass
+    c.strokeStyle = 'rgba(210, 225, 240, 0.10)';
+    c.lineWidth = 12;
+    c.beginPath();
+    c.moveTo(180, 96);
+    c.lineTo(300, 0);
+    c.moveTo(700, 96);
+    c.lineTo(820, 0);
+    c.stroke();
+  }
+  const winTex = new THREE.CanvasTexture(winCanvas);
+  winTex.colorSpace = THREE.SRGBColorSpace;
+  winTex.anisotropy = 4;
+  const glassMat = new THREE.MeshStandardMaterial({
+    map: winTex, emissive: 0xffffff, emissiveMap: winTex, emissiveIntensity: 0.48,
+    roughness: 0.35, metalness: 0.1, envMapIntensity: 0.2,
+  });
   const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.95 });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(W, 2.0, L), bodyMat);
@@ -252,6 +311,15 @@ export function makeBus(color = 0xb9b3a4) {
   const windscreen = new THREE.Mesh(new THREE.BoxGeometry(W - 0.34, 0.88, 0.05), frontGlass);
   windscreen.position.set(0, 2.0, -L / 2 - 0.05);
   g.add(windscreen);
+  // the driver, a dark head and shoulders behind the glass: a bus with nobody at the wheel at night
+  // reads as a runaway prop
+  const driverMat = new THREE.MeshBasicMaterial({ color: 0x0d0f11, toneMapped: false });
+  const driverHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), driverMat);
+  driverHead.position.set(-0.52, 2.06, -L / 2 - 0.075);
+  g.add(driverHead);
+  const driverBody = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.03), driverMat);
+  driverBody.position.set(-0.52, 1.74, -L / 2 - 0.075);
+  g.add(driverBody);
   const bumper = new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, 0.24, 0.18), trimMat);
   bumper.position.set(0, 0.62, -L / 2 - 0.04);
   g.add(bumper);
@@ -292,6 +360,70 @@ export function makeBus(color = 0xb9b3a4) {
     r.position.set(sx * (W / 2 - 0.28), lampY, L / 2 + 0.05);
     g.add(r);
   }
+  // the back of the bus is what the player sees most of, because the bus pulls away ahead of him. It was
+  // a plain cream slab. A lit rear window with two heads in it and a route panel over it, both drawn on
+  // one small canvas, so the bus reads from behind as a bus with people in it.
+  {
+    const back = document.createElement('canvas');
+    back.width = 256;
+    back.height = 128;
+    const c = back.getContext('2d');
+    const grad = c.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, '#3a2c1c');
+    grad.addColorStop(0.4, '#96744a');
+    grad.addColorStop(0.7, '#b8925a');
+    grad.addColorStop(1, '#2a2016');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 256, 128);
+    c.fillStyle = 'rgba(255, 226, 170, 0.5)';
+    c.fillRect(0, 10, 256, 5);
+    for (const [x, hy] of [[74, 58], [176, 64]]) {
+      c.fillStyle = '#14120f';
+      c.beginPath();
+      c.arc(x, hy, 15, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.moveTo(x - 26, 128);
+      c.quadraticCurveTo(x, hy + 18, x + 26, 128);
+      c.closePath();
+      c.fill();
+    }
+    c.fillStyle = '#0e1216';
+    c.fillRect(122, 0, 8, 128);
+    const backTex = new THREE.CanvasTexture(back);
+    backTex.colorSpace = THREE.SRGBColorSpace;
+    const backGlass = new THREE.MeshStandardMaterial({
+      map: backTex, emissive: 0xffffff, emissiveMap: backTex, emissiveIntensity: 0.6,
+      roughness: 0.4, metalness: 0.1, envMapIntensity: 0.15,
+    });
+    const rearWin = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 0.74, 0.06), backGlass);
+    rearWin.position.set(0, 2.0, L / 2 + 0.035);
+    g.add(rearWin);
+    // the route panel over it, warm and unlit-textured so it stays readable at night
+    const panel = document.createElement('canvas');
+    panel.width = 128;
+    panel.height = 32;
+    const pc = panel.getContext('2d');
+    pc.fillStyle = '#161a1e';
+    pc.fillRect(0, 0, 128, 32);
+    pc.fillStyle = '#ffcf87';
+    pc.fillRect(6, 7, 26, 18);
+    pc.fillStyle = '#161a1e';
+    pc.font = 'bold 15px sans-serif';
+    pc.fillText('12', 11, 22);
+    pc.fillStyle = '#ffcf87';
+    pc.font = 'bold 12px sans-serif';
+    pc.fillText('MARKET', 40, 21);
+    const panelTex = new THREE.CanvasTexture(panel);
+    panelTex.colorSpace = THREE.SRGBColorSpace;
+    const panelMat = new THREE.MeshStandardMaterial({
+      map: panelTex, emissive: 0xffffff, emissiveMap: panelTex, emissiveIntensity: 0.5, roughness: 0.6,
+    });
+    const routePanel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.28, 0.05), panelMat);
+    routePanel.position.set(0, 2.56, L / 2 + 0.04);
+    g.add(routePanel);
+  }
+
   // six wheels: front, middle and back axles
   const wGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.3, 12);
   for (const wz of [-L / 2 + 1.5, 0.4, L / 2 - 1.5]) {
