@@ -9,26 +9,65 @@ const PICKUP = new THREE.Vector3(8.2, 0, 30);
 const DROP = new THREE.Vector3(8.2, 0, -6);
 const REACH = 2.4;
 
+// The waypoint beam was a flat gold tube: at a 0.12 opacity both walls still stacked to a solid slab,
+// so from the driver's seat it read as a glass pillar standing in the road instead of light. It gets a
+// vertical alpha ramp now (nothing at the top, most of it just above the ground) and a slight taper, so
+// it fades into the air the way a shaft of light does.
+function makeBeamTex() {
+  const c = document.createElement('canvas');
+  c.width = 8;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, 'rgba(255,255,255,0.015)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0.085)');
+  grad.addColorStop(0.85, 'rgba(255,255,255,0.26)');
+  grad.addColorStop(0.95, 'rgba(255,255,255,0.30)');
+  grad.addColorStop(1, 'rgba(255,255,255,0.12)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 8, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
 function makeMarker(color) {
   const group = new THREE.Group();
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.45, 0.45, 5.5, 20, 1, true),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.CylinderGeometry(0.20, 0.40, 3.4, 20, 1, true),
+    new THREE.MeshBasicMaterial({ color, map: makeBeamTex(), transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false }),
   );
-  beam.position.y = 2.75;
+  beam.position.y = 1.7;
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.85, 0.07, 8, 40),
+    new THREE.TorusGeometry(0.95, 0.075, 8, 44),
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }),
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.06;
+  // the pool of light on the pavement: additive, so it brightens the asphalt without drawing a disc
+  const pool = new THREE.Mesh(
+    new THREE.CircleGeometry(0.95, 36),
+    new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.20,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }),
+  );
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = 0.03;
   const core = new THREE.Mesh(
     new THREE.IcosahedronGeometry(0.22, 0),
     new THREE.MeshBasicMaterial({ color: 0xffc861 }),
   );
   core.position.y = 1.05;
-  group.add(beam, ring, core);
-  group.userData = { beam, ring, core };
+  // the ring and its pool scale together as the player closes in, so the marker grows a little on the
+  // ground instead of only getting bigger because it is nearer
+  const ground = new THREE.Group();
+  // the pavement is 0.24 m above the road, so a ring drawn at y = 0 is buried inside the flags: the
+  // circle sits on top of them now, which is also why the old ring was never visible
+  ground.position.y = 0.25;
+  ground.add(pool, ring);
+  group.add(beam, ground, core);
+  group.userData = { beam, ring, pool, ground, core };
   return group;
 }
 
@@ -186,6 +225,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
   function paint(s) {
     marker.userData.beam.material.color.set(s.color);
     marker.userData.ring.material.color.set(s.color);
+    marker.userData.pool.material.color.set(s.color);
     setText(s.title, s.text, '');
   }
 
@@ -273,8 +313,12 @@ export function createObjective(scene, hudRoot, opts = {}) {
       const t = target();
       marker.position.set(t.x, 0, t.z);
       marker.visible = !state.done;
-      const pulse = 1 + Math.sin(time * 3.2) * 0.08;
-      marker.userData.ring.scale.setScalar(pulse);
+      // the ground marker breathes once every four seconds and opens up as the player closes in, so it
+      // reads from the far end of the street without shouting once you are standing on it
+      const near = Math.max(0, Math.min(1, 1 - Math.hypot(playerPos.x - t.x, playerPos.z - t.z) / 16));
+      const pulse = 1 + Math.sin(time * 1.55) * 0.05 + near * 0.28;
+      marker.userData.ground.scale.setScalar(pulse);
+      marker.userData.pool.material.opacity = 0.19 + Math.sin(time * 1.55 + 1.2) * 0.045;
       marker.userData.core.rotation.y += dt * 1.6;
       marker.userData.core.position.y = 1.05 + Math.sin(time * 2.1) * 0.12;
       if (state.done) return;
