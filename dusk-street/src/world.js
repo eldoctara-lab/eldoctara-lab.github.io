@@ -1034,6 +1034,63 @@ export function buildWorld(scene, { mobile = false } = {}) {
     lidMesh.castShadow = true;
     root.add(lidMesh);
   }
+  // ---------------- a cash machine in the wall ----------------
+  // The east wall between the arcade and the cart was dead flat and unlit at eye height. A cash machine
+  // is set into it at (11.5, 2.0): a steel box, a lit screen with a menu on it, a keypad and a card slot.
+  // The screen is the whole point - a lit panel at eye height is what makes the wall read as a place
+  // somebody stops at, and it costs one texture drawn once and no light. Fixed spot, no rng draws.
+  {
+    const AX = 11.26, AZ = 2.0;
+    const caseMat = new THREE.MeshStandardMaterial({
+      color: 0x2b3037, roughness: 0.45, metalness: 0.7, emissive: 0x0c0f13, emissiveIntensity: 0.8,
+    });
+    const shell = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.86, 0.62), caseMat);
+    shell.position.set(AX + 0.13, 1.12, AZ);
+    shell.castShadow = true;
+    root.add(shell);
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.5), caseMat);
+    bezel.position.set(AX - 0.01, 1.18, AZ);
+    root.add(bezel);
+    // the screen: a menu drawn once, lit from behind
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 96;
+    const g = c.getContext('2d');
+    g.fillStyle = '#dce8f6'; g.fillRect(0, 0, 128, 96);
+    g.fillStyle = '#1d4f8c'; g.fillRect(0, 0, 128, 20);
+    g.fillStyle = '#eef4fb'; g.fillRect(6, 5, 62, 10);
+    g.fillStyle = '#7f8b98';
+    for (let i = 0; i < 4; i++) g.fillRect(8, 30 + i * 15, 70 + (i % 2) * 18, 8);
+    g.fillStyle = '#2f7ad0'; g.fillRect(96, 28, 24, 26);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const screenMat = new THREE.MeshStandardMaterial({
+      map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.95, roughness: 0.3,
+    });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.26), screenMat);
+    screen.position.set(AX - 0.045, 1.42, AZ);
+    screen.rotation.y = -Math.PI / 2;
+    root.add(screen);
+    // keypad and card slot below it, so the thing is a machine and not a poster
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.3), caseMat);
+    pad.position.set(AX - 0.035, 1.16, AZ);
+    root.add(pad);
+    const keyMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa6b3, roughness: 0.5, metalness: 0.3, emissive: 0x39424c, emissiveIntensity: 0.9,
+    });
+    const keys = [];
+    for (let r = 0; r < 4; r++) {
+      for (let k = 0; k < 3; k++) {
+        const km = new THREE.Matrix4().makeTranslation(AX - 0.06, 1.215 - r * 0.036, AZ - 0.09 + k * 0.09);
+        keys.push({ geo: new THREE.BoxGeometry(0.012, 0.022, 0.055), matrix: km });
+      }
+    }
+    const keyMesh = new THREE.Mesh(mergeGeoms(keys), keyMat);
+    root.add(keyMesh);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.11), keyMat);
+    slot.position.set(AX - 0.045, 1.31, AZ + 0.16);
+    root.add(slot);
+  }
+
   // ---------------- roadworks at the kerb ----------------
   // The road was only ever traffic: nothing on it said anybody had ever worked on it. Three cones, a
   // striped barrier board and an amber lamp that flashes slowly stand against the kerb at x 5.9, z 34-37,
