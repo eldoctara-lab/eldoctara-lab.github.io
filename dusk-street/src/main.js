@@ -852,6 +852,38 @@ const steamPuffs = [];
 }
 window.__steam = () => steamPuffs.map((p) => ({ y: +p.q.position.y.toFixed(2), o: +p.mat.opacity.toFixed(3) }));
 
+// ---------------- the exhaust off the kerb car ----------------
+// The car outside the laundromat stands there with somebody at the driver's window and its engine
+// running, and nothing came out of the back of it. Three short wisps off the tail pipe - lower and
+// fainter than the manhole steam, gone in two seconds - so the car reads as running and not as parked
+// and dead. Same faded-edge wisp texture, fixed spot, no rng draws.
+const exhaustPuffs = [];
+{
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g2 = c.getContext('2d');
+  const blobs = [[32, 50, 25, 0.55], [26, 36, 19, 0.45], [38, 24, 14, 0.3]];
+  for (const [bx, by, br, ba] of blobs) {
+    const rg = g2.createRadialGradient(bx, by, 0, bx, by, br);
+    rg.addColorStop(0, 'rgba(255,255,255,' + ba + ')');
+    rg.addColorStop(0.45, 'rgba(255,255,255,' + (ba * 0.35).toFixed(3) + ')');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = rg;
+    g2.fillRect(0, 0, 64, 64);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const EX = -5.42, EY = 0.26, EZ = 8.28;     // the tail pipe, low and to the right at the back of the car
+  for (let i = 0; i < 3; i++) {
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xb4b9bd, transparent: true, opacity: 0,
+      depthWrite: false, toneMapped: false });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    q.position.set(EX, EY, EZ);
+    scene.add(q);
+    exhaustPuffs.push({ q, mat, t: i * 0.66, life: 2.2 });
+  }
+}
+window.__exhaust = () => exhaustPuffs.map((p) => ({ y: +p.q.position.y.toFixed(2), z: +p.q.position.z.toFixed(2), o: +p.mat.opacity.toFixed(3) }));
+
 // ---------------- a payphone on the west pavement ----------------
 // The wall between the deli and the barber was flat for ten metres at night: no door, no window, nothing
 // at eye height. A phone booth now stands against it at (-10.05, -8.0) with its light on, so there is one
@@ -1524,6 +1556,20 @@ function simulate(dt, c) {
     p.mat.opacity = Math.sin(Math.PI * u) * 0.26;
     p.q.quaternion.copy(camera.quaternion);
     p.q.rotateZ(p.t * 0.22 + i);
+  }
+  // the exhaust off the kerb car: three short wisps that climb a little and drift back off the bumper
+  for (let i = 0; i < exhaustPuffs.length; i++) {
+    const p = exhaustPuffs[i];
+    p.t += dt;
+    const u = (p.t % p.life) / p.life;
+    p.q.position.y = 0.28 + u * 0.78;
+    p.q.position.z = 8.28 + u * 0.45 + Math.sin(p.t * 1.1 + i) * 0.03;
+    p.q.position.x = -5.42 + Math.sin(p.t * 0.8 + i * 2.1) * 0.035;
+    const w = 0.26 + u * 0.42;
+    p.q.scale.set(w, w * 1.3, 1);
+    p.mat.opacity = Math.sin(Math.PI * u) * 0.62;
+    p.q.quaternion.copy(camera.quaternion);
+    p.q.rotateZ(p.t * 0.3 + i);
   }
   // the deli's security light: on while somebody is under it, then off again
   if (pirLight) {
