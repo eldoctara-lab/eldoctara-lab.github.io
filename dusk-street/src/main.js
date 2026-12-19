@@ -832,6 +832,74 @@ window.__steam = () => steamPuffs.map((p) => ({ y: +p.q.position.y.toFixed(2), o
 }
 window.__booth = () => ({ at: [-10.05, -8.0] });
 
+// ---------------- the blank end wall behind the payphone ----------------
+// The wall the payphone stands against had nothing on it: one flat box face, which read as a placeholder
+// slab in the middle of the frame. It is a service wall now - mottled plaster, a downpipe, a blocked
+// window and a vent - all on the face at z -7.5, no rng draws.
+{
+  const WZ = -7.5, WTOP = 6.6;
+  // the sliver of this wall that is ever on screen is only about two metres wide, so the skin is a patch
+  // sized to that sliver rather than a sheet across the whole face
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g2 = c.getContext('2d');
+  const hsh = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  g2.fillStyle = '#4b4038'; g2.fillRect(0, 0, 128, 128);          // mortar
+  let n = 0;
+  for (let row = 0; row < 9; row++) {
+    const off = row % 2 ? 16 : 0;
+    for (let col = -1; col < 5; col++) {
+      const x = col * 32 + off, y = row * 14;
+      const t = hsh(n++);
+      const r = 104 + Math.floor(t * 34), gg = 70 + Math.floor(t * 24), bb = 56 + Math.floor(t * 20);
+      g2.fillStyle = 'rgb(' + r + ',' + gg + ',' + bb + ')';
+      g2.fillRect(x + 1, y + 1, 30, 12);
+      if (t > 0.72) { g2.fillStyle = 'rgba(30,24,20,0.18)'; g2.fillRect(x + 1, y + 1, 30, 12); }
+    }
+  }
+  // soot gathering low down, where the street throws it
+  const soot = g2.createLinearGradient(0, 128, 0, 76);
+  soot.addColorStop(0, 'rgba(28,24,20,0.42)');
+  soot.addColorStop(1, 'rgba(28,24,20,0)');
+  g2.fillStyle = soot; g2.fillRect(0, 76, 128, 52);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.6, 4.8);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.8),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0.0,
+      emissive: 0x2a241e, emissiveIntensity: 0.8 }));
+  wall.position.set(-12.1, 2.4, WZ + 0.13);
+  scene.add(wall);
+  // the downpipe: two brackets and a run of pipe down to the pavement
+  const pipeMat = new THREE.MeshStandardMaterial({ color: 0x4a4b46, roughness: 0.7, metalness: 0.3 });
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, WTOP - 0.2, 8), pipeMat);
+  pipe.position.set(-11.28, (WTOP - 0.2) / 2, WZ + 0.24);
+  scene.add(pipe);
+  for (const by of [1.1, 3.4, 5.5]) {
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.1), pipeMat);
+    br.position.set(-11.28, by, WZ + 0.19);
+    scene.add(br);
+  }
+  // a window somebody bricked up: the recess, then the bricks across it
+  const recess = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.5, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x2b2620, roughness: 0.95 }));
+  recess.position.set(-12.5, 2.15, WZ + 0.14);
+  scene.add(recess);
+  const brickMat = new THREE.MeshStandardMaterial({ color: 0x7d5a48, roughness: 0.92 });
+  for (let row = 0; row < 7; row++) {
+    for (let col = 0; col < 5; col++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.05), brickMat);
+      b.position.set(-13.05 + col * 0.26 + (row % 2 ? 0.06 : 0), 1.49 + row * 0.19, WZ + 0.17);
+      scene.add(b);
+    }
+  }
+  // and a vent grille at head height
+  const vent = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0x35383a, roughness: 0.6, metalness: 0.5 }));
+  vent.position.set(-11.9, 1.35, WZ + 0.2);
+  scene.add(vent);
+}
+
 // ---------------- a dog tied up outside the deli ----------------
 // The pavement had people, a cat by the bins and nothing that was waiting for anybody. A dog sits
 // outside the deli with its leash on the wall, tail going, head turning to follow whoever walks past.
