@@ -2,7 +2,7 @@
 // Bodies, paints, speeds and spacing all vary, so the street is not the same car passing twice.
 import * as THREE from 'three';
 import { loadFleet, makeFleetCar, makeBus, makeScooter } from './fleet.js';
-import { mulberry32 } from './util.js';
+import { mulberry32, damp } from './util.js';
 
 const PARKED = { x: 5.65, z: -34 };
 // where the cab pulls in: the kerb-side lane in front of the shops, clear of the bus stop at z 22
@@ -294,9 +294,11 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         }
         c.current = c.current === undefined ? target : c.current + (target - c.current) * Math.min(1, dt * 2.5);
         c.body.position.z += c.current * dt * c.dir;
+        c.baseX = c.lane;
         if (c.weave) {
           c.weaveT += dt;
-          c.body.position.x = c.lane + Math.sin(c.weaveT * 0.45) * 0.5;
+          c.baseX = c.lane + Math.sin(c.weaveT * 0.45) * 0.5;
+          c.body.position.x = c.baseX;
           c.body.rotation.y = (c.dir === -1 ? 0 : Math.PI) - Math.cos(c.weaveT * 0.45) * 0.12;
         }
         // give the parked car a berth: anything in the kerb-side lane eases toward the centre line while it
@@ -304,8 +306,12 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         if (c.lane > 0) {
           const dz = Math.abs(c.body.position.z - PARKED.z);
           const push = dz < 12 ? (1 - dz / 12) * 2.2 : 0;
-          c.body.position.x = c.lane + (c.weave ? Math.sin(c.weaveT * 0.45) * 0.5 : 0) - push;
+          c.baseX = c.lane + (c.weave ? Math.sin(c.weaveT * 0.45) * 0.5 : 0) - push;
         }
+        // the horn: pull over toward the centre line for a moment, then drift back
+        c.yield = Math.max(0, (c.yield || 0) - dt);
+        c.aside = damp(c.aside || 0, c.yield > 0 ? 1.25 : 0, 3.0, dt);
+        c.body.position.x = (c.baseX === undefined ? c.lane : c.baseX) - Math.sign(c.lane || 1) * c.aside;
         // brake lights: a car pulling up for a light, a pedestrian or the gap ahead lights its rear
         // lenses brighter, which is the one thing that makes moving traffic read as traffic at night
         const braking = target < c.speed * 0.6 && c.current < c.speed * 0.92;
@@ -320,6 +326,17 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
         if (c.dir < 0 && c.body.position.z < -WRAP) { c.body.position.z = WRAP; c.stopped = false; c.dwell = 0; }
         if (c.dir > 0 && c.body.position.z > WRAP) { c.body.position.z = -WRAP; c.stopped = false; c.dwell = 0; }
       }
+    },
+    // the player leaned on the horn: whatever is directly in front in that lane gives way toward the
+    // centre line for a moment, then drifts back to its lane
+    hornYield(x, z, reach = 24) {
+      let n = 0;
+      for (const c of cars) {
+        const ahead = (z - c.body.position.z) * c.dir;
+        const across = Math.abs(x - c.body.position.x);
+        if (ahead > 0.5 && ahead < reach && across < 3.4) { c.yield = 1.7; n++; }
+      }
+      return n;
     },
     // is a car close to this spot? crossing pedestrians wait at the curb rather than walking through
     near(x, z, r = 6.5) {
@@ -354,7 +371,7 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       }
       return null;
     },
-    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1), cur: +(c.current || 0).toFixed(2), cut: +(c.cut || 0).toFixed(2), braking: c.brakeLit === 0xff5a2e,
+    debug: () => cars.map((c) => ({ z: +c.body.position.z.toFixed(1), lane: +c.lane.toFixed(2), dir: c.dir, speed: +c.speed.toFixed(1), cur: +(c.current || 0).toFixed(2), cut: +(c.cut || 0).toFixed(2), yield: +(c.yield || 0).toFixed(2), braking: c.brakeLit === 0xff5a2e,
       hail: !!c.hail, dwell: +((c.dwell || 0)).toFixed(1), haz: c.hazLamps ? c.hazLamps[0].visible : null })),
     // how close the nearest car is, as one number and no allocation: the mix follows it every frame
     nearestDist(x, z) {

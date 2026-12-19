@@ -34,6 +34,7 @@ const speedValEl = document.getElementById('speedVal');
 const dialEl = document.getElementById('dialArc');
 const gearEl = document.getElementById('gearTag');
 const btnActionEl = document.getElementById('btnAction');
+const btnHornEl = document.getElementById('btnHorn');
 
 window.addEventListener('error', (e) => {
   loadingEl.classList.remove('gone');
@@ -1410,6 +1411,7 @@ const input = new Input({
   btnAction: document.getElementById('btnAction'),
   btnRun: document.getElementById('btnRun'),
   btnBrake: document.getElementById('btnBrake'),
+  btnHorn: document.getElementById('btnHorn'),
 });
 const sound = new Sound();
 
@@ -1426,6 +1428,9 @@ let actionCooldown = 0;
 let wasInside = false;
 let hornTimer = 5;
 let honkCount = 0;
+let lastHornAt = -1;
+let hornLooks = 0;
+let hornYields = 0;
 let running = false;
 let simTime = 0;
 let hintTimer = 0;
@@ -1642,6 +1647,16 @@ function simulate(dt, c) {
     const local = colliders.concat([carAabb()]);
     player.update(dt, moveVec, c.run, local, true);
     car.update(dt, { throttle: 0, brake: 0, steer: 0, handbrake: false }, colliders);
+  }
+
+  // the horn: only from inside the car, and the street answers - people nearby turn and step back,
+  // the car in front of you pulls toward the centre line for a moment
+  if (c.horn && mode === 'car') {
+    sound.playerHorn();
+    honkCount++;
+    lastHornAt = simTime;
+    hornLooks += peds.honkAt(car.pos.x, car.pos.z, 14);
+    hornYields += traffic.hornYield(car.pos.x, car.pos.z);
   }
 
   peds.update(dt, {
@@ -1881,6 +1896,10 @@ function updateHud(dt) {
   if (talkTimer > 0) {
     talkTimer = Math.max(0, talkTimer - dt);
     if (talkTimer === 0) talkEl.classList.remove('show');
+  }
+  if (btnHornEl) {
+    const want = driving ? '' : 'none';
+    if (btnHornEl.style.display !== want) btnHornEl.style.display = want;
   }
   const actionLabel = driving ? 'انزل' : nearPerson ? 'كلّمه' : 'اركب';
   if (btnActionEl.textContent !== actionLabel) btnActionEl.textContent = actionLabel;
@@ -2532,6 +2551,7 @@ window.__gfx = () => ({
 window.__traffic = () => traffic.debug();
 window.__hit = (x, z, pad = 1.1) => !!traffic.hit(x, z, pad);
 window.__honkCount = () => honkCount;
+window.__hornState = () => ({ at: +lastHornAt.toFixed(2), looks: hornLooks, yields: hornYields, audio: !!sound.ready, honks: honkCount });
 // what the mix is actually putting out: RMS and peak of the master bus over a short window
 let audioAnalyser = null;
 window.__audioRms = (ms = 300) => {

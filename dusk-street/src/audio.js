@@ -628,6 +628,32 @@ export class Sound {
     }
   }
 
+  // the player's own horn: same two tones as the street's, but louder, longer and a little flat, so
+  // it reads as the car you are sitting in rather than one down the road
+  playerHorn() {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.30, now + 0.015);
+    g.gain.setValueAtTime(0.30, now + 0.34);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 2600;
+    g.connect(f);
+    f.connect(this.master);
+    for (const freq of [386, 486]) {
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.value = freq;
+      o.connect(g);
+      o.start(now);
+      o.stop(now + 0.64);
+    }
+  }
+
   // the bus's air brakes: a hard hiss of released air with a low thump under it. Fired when the bus
   // settles at the stop and again when it lets go, scaled by how close the player is.
   airBrake(level = 1) {

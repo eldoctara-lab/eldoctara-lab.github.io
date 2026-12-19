@@ -76,6 +76,7 @@ export class Input {
     bind(this.els.btnAction, () => { this.actionEdge = true; });
     bind(this.els.btnBrake, () => { this.held.brake = true; this.els.btnBrake.classList.add('held'); }, () => { this.held.brake = false; this.els.btnBrake.classList.remove('held'); });
     bind(this.els.btnRun, () => { this.held.run = true; this.els.btnRun.classList.add('held'); }, () => { this.held.run = false; this.els.btnRun.classList.remove('held'); });
+    bind(this.els.btnHorn, () => { this.hornEdge = true; this.els.btnHorn.classList.add('held'); }, () => { this.els.btnHorn.classList.remove('held'); });
   }
 
   bindLook() {
@@ -140,6 +141,8 @@ export class Input {
     out.lookDx = this.look.dx;
     out.lookDy = this.look.dy;
     out.action = this.actionEdge;
+    out.horn = this.hornEdge;
+    this.hornEdge = false;
     this.look.dx = 0;
     this.look.dy = 0;
     this.actionEdge = false;
