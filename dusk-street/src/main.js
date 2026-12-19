@@ -2381,6 +2381,15 @@ window.__shotAt = (t) => {
   renderFrame();
   return canvas.toDataURL('image/png');
 };
+window.__advance = (secs) => {
+  const t0 = simTime;
+  let n = 0;
+  while (simTime - t0 < secs - 1e-9 && n < 40000) {
+    simulate(1 / 30, forcedInput ? forcedInput(simTime + 1 / 30) : demoControls(simTime + 1 / 30));
+    n++;
+  }
+  return +simTime.toFixed(2);
+};
 window.__clipFrame = (t, cam) => {
   const dt = 1 / 30;
   while (simTime < t - 1e-6) simulate(dt, forcedInput ? forcedInput(simTime + dt) : demoControls(simTime + dt));

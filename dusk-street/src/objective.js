@@ -47,6 +47,56 @@ export function createObjective(scene, hudRoot, opts = {}) {
     + '<div id="objDist" style="font-size:12px;opacity:.7">--</div>';
   hudRoot.appendChild(panel);
 
+  // the payout: a money counter that lives in the corner for the whole run, and a short card that
+  // says the job is done and what it paid. The player should never have to guess whether the parcel
+  // counted.
+  const reward = Number.isFinite(opts.reward) ? opts.reward : 40;
+  let money = 0;
+  let shown = 0;
+  const moneyEl = document.createElement('div');
+  moneyEl.id = 'money';
+  moneyEl.style.cssText = [
+    'position:absolute', 'right:14px', 'top:16px', 'padding:7px 12px', 'border-radius:10px',
+    'background:rgba(8,10,16,0.62)', 'border:1px solid rgba(120,240,150,0.35)',
+    'color:#d8f5d0', 'font:700 14px/1.2 system-ui,sans-serif', 'letter-spacing:.02em',
+    'text-shadow:0 1px 2px rgba(0,0,0,.8)', 'pointer-events:none', 'z-index:5',
+    'display:flex', 'align-items:center', 'gap:6px', 'direction:ltr',
+  ].join(';');
+  moneyEl.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#8ef0a0;display:inline-block"></span>'
+    + '<span id="moneyVal">٠</span><span style="opacity:.65;font-weight:600">ج.م</span>';
+  hudRoot.appendChild(moneyEl);
+  // what the job pays, on the card from the start: the player should know before walking to it
+  const payLine = document.createElement('div');
+  payLine.style.cssText = 'font-size:11px;opacity:.62;margin-top:2px';
+  payLine.textContent = 'المكافأة ' + ar(reward) + ' ج.م';
+  panel.appendChild(payLine);
+
+  const toast = document.createElement('div');
+  toast.id = 'jobDone';
+  toast.style.cssText = [
+    'position:absolute', 'left:50%', 'top:64px', 'transform:translate(-50%,-8px)',
+    'padding:10px 18px', 'border-radius:12px', 'background:rgba(10,26,16,0.82)',
+    'border:1px solid rgba(120,240,150,0.65)', 'color:#e8ffe4',
+    'font:700 16px/1.3 system-ui,sans-serif', 'text-shadow:0 1px 3px rgba(0,0,0,.9)',
+    'pointer-events:none', 'z-index:6', 'opacity:0', 'transition:opacity .35s, transform .35s',
+    'direction:rtl', 'white-space:nowrap',
+  ].join(';');
+  hudRoot.appendChild(toast);
+  let toastTimer = 0;
+  function payOut() {
+    money += reward;
+    toast.textContent = '✓ تم التوصيل  +' + ar(reward) + ' ج.م';
+    toast.style.opacity = '1';
+    toast.style.transform = 'translate(-50%,0)';
+    toastTimer = 4.5;
+    if (opts.onPayout) opts.onPayout(money);
+  }
+  function paintMoney() {
+    const el = moneyEl.querySelector('#moneyVal');
+    const v = ar(Math.round(shown));
+    if (el.textContent !== v) el.textContent = v;
+  }
+
   const drop = opts.dropAt ? new THREE.Vector3(opts.dropAt.x, 0, opts.dropAt.z) : DROP;
   const needCar = opts.needCar === true;
   // the job chain: collect the parcel, hand it over at the counter, and then the shop gives you a
@@ -96,7 +146,9 @@ export function createObjective(scene, hudRoot, opts = {}) {
       state.done = true;
       marker.visible = false;
       panel.style.borderColor = 'rgba(120,240,150,0.7)';
-      setText('خلصت', opts.doneLabel || 'الطرد وصل', '');
+      panel.querySelector('#objTitle').textContent = 'تم';
+      setText('✓', opts.doneLabel || 'تم التوصيل', '');
+      payOut();
       announce('done');
       return;
     }
@@ -110,6 +162,15 @@ export function createObjective(scene, hudRoot, opts = {}) {
   return {
     update(dt, playerPos, time = 0, inCar = false) {
       panel.style.opacity = '1';
+      // the counter climbs to the new total instead of snapping, so the payout is something you see
+      if (shown !== money) {
+        shown = Math.abs(money - shown) < 1 ? money : shown + (money - shown) * Math.min(1, dt * 4);
+        paintMoney();
+      }
+      if (toastTimer > 0) {
+        toastTimer = Math.max(0, toastTimer - dt);
+        if (toastTimer === 0) { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%,-8px)'; }
+      }
       const t = target();
       marker.position.set(t.x, 0, t.z);
       marker.visible = !state.done;
@@ -138,6 +199,8 @@ export function createObjective(scene, hudRoot, opts = {}) {
       steps: steps.length,
       dist: Math.round(state.dist),
       done: state.done,
+      money,
+      reward,
     }),
     warpToPlayer(playerPos) {
       const t = target();
