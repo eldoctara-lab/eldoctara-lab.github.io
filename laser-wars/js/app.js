@@ -283,6 +283,7 @@ LW.app = (function () {
         <div class="hud-chip coins"><span class="coin">🪙</span><b data-coins>0</b></div>
         <button class="hud-pause" data-pause>❚❚</button>
       </div>
+      <canvas class="radar" data-radar width="184" height="184"></canvas>
       <div class="bossbar hidden" data-bossbar><span data-bossname></span><div class="bb-track"><i data-bosshp></i></div></div>
       <div class="feed" data-feed></div>
       <div class="combo hidden" data-combo></div>
@@ -312,7 +313,7 @@ LW.app = (function () {
       bossbar: $("[data-bossbar]", hudEl), bossname: $("[data-bossname]", hudEl), bosshp: $("[data-bosshp]", hudEl),
       feed: $("[data-feed]", hudEl), combo: $("[data-combo]", hudEl), cross: $("[data-cross]", hudEl),
       vig: $("[data-vig]", hudEl), respawn: $("[data-respawn]", hudEl),
-      hint: $("[data-hint]", hudEl), hintArrow: $("[data-hintarrow]", hudEl),
+      hint: $("[data-hint]", hudEl), hintArrow: $("[data-hintarrow]", hudEl), radar: $("[data-radar]", hudEl),
       hp: $("[data-hp]", hudEl), hpnum: $("[data-hpnum]", hudEl), ammo: $("[data-ammo]", hudEl), wname: $("[data-wname]", hudEl),
       pauseov: $("[data-pauseov]", hudEl)
     };
@@ -360,6 +361,27 @@ LW.app = (function () {
     LW.audio.tap();
   }
 
+  function drawRadar(blips) {
+    const cv = H.radar;
+    if (!cv) return;
+    const g = cv.getContext("2d");
+    const W = cv.width, c = W / 2, R = c - 6;
+    g.clearRect(0, 0, W, W);
+    g.strokeStyle = "rgba(57,242,255,.22)"; g.lineWidth = 2;
+    g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(c, c, R * 0.55, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = "rgba(57,242,255,.55)"; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(c, c - R); g.lineTo(c, c - R * 0.78); g.stroke();
+    (blips || []).forEach(b => {
+      const a = (b.deg || 0) * Math.PI / 180;
+      const r = Math.min(1, (b.dist || 0) / 10) * R * 0.94;
+      const x = c + Math.sin(a) * r, y = c - Math.cos(a) * r;
+      g.beginPath(); g.arc(x, y, b.boss ? 8 : 5.5, 0, Math.PI * 2);
+      g.fillStyle = b.boss ? "#ffd166" : (b.color || "#ff3d3d");
+      g.fill();
+    });
+  }
+
   function updateHud(s) {
     if (!hudEl || !H.wave) return;
     H.wave.textContent = s.wave || 1;
@@ -371,6 +393,7 @@ LW.app = (function () {
     H.ammo.textContent = s.reloading ? "…" : (s.ammo + "/" + s.mag);
     H.wname.textContent = s.weapon + (s.weapon2 ? " · " + s.weapon2 + " ⇄" : "");
     H.cross.style.setProperty("--wc", s.weaponColor || "#39f2ff");
+    drawRadar(s.blips);
     if (s.boss) {
       H.bossbar.classList.remove("hidden");
       H.bossname.textContent = s.bossName;
