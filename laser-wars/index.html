@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="حرب الليزر">
+<meta name="description" content="حرب الليزر — ليزر تاج بالواقع المعزز على موبايلك. موبايلك هو السلاح: كاميرا + جيرو، درونات في أوضتك، ولعب مع صحابك على نفس الواي فاي من غير إنترنت.">
+<title>حرب الليزر — ليزر تاج على موبايلك</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<div id="boot" role="status" aria-live="polite">
+  <div class="boot-inner">
+    <div class="boot-logo">🎯</div>
+    <div class="boot-name">حرب الليزر</div>
+    <div class="boot-spinner"></div>
+    <div class="boot-cap">بنجهز السلاح…</div>
+  </div>
+</div>
+
+<div id="gameLayer">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="simBg"></div>
+  <canvas id="gl"></canvas>
+  <div id="hud"></div>
+</div>
+
+<div id="app"></div>
+
+<script>
+(function () {
+  var PARTS = ['vendor/three.1.txt?v=1', 'vendor/three.2.txt?v=1', 'vendor/three.3.txt?v=1'];
+  var REST = ['vendor/qrcodegen.js?v=1', 'vendor/jsqr.js?v=1', 'js/data.js?v=1', 'js/audio.js?v=1', 'js/engine.js?v=1', 'js/play.js?v=1', 'js/net.js?v=1', 'js/app.js?v=1'];
+  function fail(msg) {
+    var b = document.getElementById('boot');
+    if (b) b.innerHTML = '<div class="boot-inner"><div class="boot-logo">⚠️</div><div class="boot-name">مش قادر أحمّل اللعبة</div><div class="boot-cap">' + (msg || '') + '</div></div>';
+  }
+  function loadSeq(list, done) {
+    if (!list.length) return done();
+    var s = document.createElement('script');
+    s.src = list[0];
+    s.onload = function () { loadSeq(list.slice(1), done); };
+    s.onerror = function () { fail(list[0]); };
+    document.body.appendChild(s);
+  }
+  function loadThree() {
+    if (window.THREE) return loadSeq(REST, function () {});
+    Promise.all(PARTS.map(function (u) {
+      return fetch(u).then(function (r) { if (!r.ok) throw new Error(u + ' ' + r.status); return r.text(); });
+    })).then(function (txt) {
+      var src = txt.map(function (t) { return t.replace(/[\s\uFEFF]+$/, ''); }).join('');
+      var blob = new Blob([src], { type: 'text/javascript' });
+      var s = document.createElement('script');
+      s.src = URL.createObjectURL(blob);
+      s.onload = function () { URL.revokeObjectURL(s.src); loadSeq(REST, function () {}); };
+      s.onerror = function () { fail('three.js'); };
+      document.head.appendChild(s);
+    }).catch(function (e) { fail(e && e.message); });
+  }
+  loadThree();
+  if ('serviceWorker' in navigator) {
+    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  }
+})();
+</script>
+</body>
+</html>
