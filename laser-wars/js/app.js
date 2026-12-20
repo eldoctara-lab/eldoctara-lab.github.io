@@ -9,7 +9,7 @@ LW.app = (function () {
     sens: 1, sound: true, music: true, vibe: true, fov: 70, matches: 0
   };
   let screenEl = null, appEl = null, hudEl = null, gameLayer = null;
-  let lastResult = null, adShownAt = 0, owner = false;
+  let lastResult = null, adShownAt = 0, owner = false, pendingStart = null;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -193,9 +193,19 @@ LW.app = (function () {
         <button class="bigbtn wide" data-sim>العب من غير كاميرا</button>
       </div>
     </div>`);
-    el.querySelector("[data-back]").onclick = () => home();
-    el.querySelector("[data-retry]").onclick = async () => { LW.audio.tap(); const r = await ensureCamera(); if (r.ok) startSoloGame(true); else camErrorScreen(); };
-    el.querySelector("[data-sim]").onclick = () => { LW.audio.tap(); startSoloGame(false, true); };
+    el.querySelector("[data-back]").onclick = () => { pendingStart = null; home(); };
+    el.querySelector("[data-retry]").onclick = async () => {
+      LW.audio.tap();
+      const r = await ensureCamera();
+      if (!r.ok) { camErrorScreen(); return; }
+      const f = pendingStart; pendingStart = null;
+      if (f) f(false); else startSoloGame(true);
+    };
+    el.querySelector("[data-sim]").onclick = () => {
+      LW.audio.tap();
+      const f = pendingStart; pendingStart = null;
+      if (f) f(true); else startSoloGame(true, true);
+    };
     show(el);
   }
 
@@ -206,7 +216,7 @@ LW.app = (function () {
       if (sim) { $("#simBg").style.display = "block"; $("#cam").style.display = "none"; LW.play.setSim(true); LW.play.startCamera($("#cam"), { sim: true }); }
       else {
         const r = await ensureCamera();
-        if (!r.ok) { hideGameLayer(); camErrorScreen(); return; }
+        if (!r.ok) { hideGameLayer(); pendingStart = (sm) => startSoloGame(true, sm); camErrorScreen(); return; }
       }
     }
     LW.play.setSim(!!sim);
@@ -731,7 +741,7 @@ LW.app = (function () {
     hideApp();
     showGameLayer();
     const r = await ensureCamera();
-    if (!r.ok) { hideGameLayer(); camErrorScreen(); return; }
+    if (!r.ok) { hideGameLayer(); pendingStart = (sm) => beginPvp(data, true, sm); camErrorScreen(); return; }
     LW.play.setSim(false);
     await LW.play.startSensors();
     LW.audio.resume();
