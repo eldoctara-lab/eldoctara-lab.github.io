@@ -325,10 +325,13 @@ LW.app = (function () {
   /* ---------------- HUD ---------------- */
   let H = {}, fireTimer = null, firing = false;
 
-  function buildHud() {
+  function buildHud(pvpInfo) {
+    const waveChip = pvpInfo
+      ? `<div class="hud-chip wave"><span class="lbl">لاعبين</span><b>${pvpInfo.players}</b><span class="tot">/${pvpInfo.max}</span></div>`
+      : `<div class="hud-chip wave"><span class="lbl">الموجة</span><b data-wave>1</b><span class="tot">/20</span></div>`;
     hudEl.innerHTML = `
       <div class="hud-top">
-        <div class="hud-chip wave"><span class="lbl">الموجة</span><b data-wave>1</b><span class="tot">/20</span></div>
+        ${waveChip}
         <div class="hud-chip score" data-score>0</div>
         <div class="hud-chip coins"><span class="coin">🪙</span><b data-coins>0</b></div>
         <button class="hud-pause" data-pause>❚❚</button>
@@ -923,7 +926,7 @@ LW.app = (function () {
     LW.play.setSim(!!sim);
     await LW.play.startSensors();
     LW.audio.resume();
-    buildHud();
+    buildHud({ players: (data.players || []).length, max: mp.mode === "teams" ? 6 : 4 });
     const myId = LW.net.id;
     const me = (data.players || []).find(p => p.id === myId) || { slot: 0 };
     LW.play.onHud(updateHud);
