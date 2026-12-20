@@ -177,10 +177,20 @@ LW.net = (function () {
       const fromId = dc._lwId;
       if (msg.t === "hello") {
         const peer = peers.get(fromId);
+        const realId = (msg.d && msg.d.id) || fromId;
         if (peer) {
           peer.name = (msg.d && msg.d.name) || "لاعب";
           const pl = players.find(p => p.id === fromId);
-          if (pl) pl.name = peer.name;
+          if (pl) {
+            pl.name = peer.name;
+            if (realId && realId !== fromId) {
+              pl.id = realId;
+              peers.delete(fromId);
+              peer.id = realId;
+              dc._lwId = realId;
+              peers.set(realId, peer);
+            }
+          }
         }
         broadcast("lobby", { players, mode });
         emit("lobby", { players, mode });
