@@ -2637,9 +2637,13 @@ window.__mix = () => (sound.ready ? {
   fridge: +(sound.shop ? sound.shop.fridge.gain.value : 0).toFixed(3),
   radio: +(sound.shop ? sound.shop.radio.gain.value : 0).toFixed(3),
   wash: +(sound.shop ? sound.shop.wash.gain.value : 0).toFixed(3),
+  carMusic: +(sound.carMusic ? sound.carMusic.gain.gain.value : 0).toFixed(3),
   engine: +sound.engine.gain.gain.value.toFixed(3),
   wind: +sound.wind.gain.gain.value.toFixed(3),
 } : false);
+window.__carMusic = () => (sound.carMusic ? { level: +sound.carMusic.gain.gain.value.toFixed(3),
+  step: sound.carMusic.step, scale: sound.carMusic.scale } : false);
+window.__carMusicShow = (v) => { if (!sound.carMusic) return false; sound.carMusic.scale = v ? 1 : 0; return sound.carMusic.scale; };
 window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
   if (!sound.ready) return resolve(false);
   const STATES = {
