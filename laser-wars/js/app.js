@@ -203,7 +203,7 @@ LW.app = (function () {
     hideApp();
     showGameLayer();
     if (!camAlready) {
-      if (sim) { $("#simBg").style.display = "block"; $("#cam").style.display = "none"; LW.play.setSim(true); }
+      if (sim) { $("#simBg").style.display = "block"; $("#cam").style.display = "none"; LW.play.setSim(true); LW.play.startCamera($("#cam"), { sim: true }); }
       else {
         const r = await ensureCamera();
         if (!r.ok) { hideGameLayer(); camErrorScreen(); return; }
