@@ -58,6 +58,23 @@ LW.app = (function () {
   function levelOf(xp) { return 1 + Math.floor((xp || 0) / 600); }
   function xpPct(xp) { return Math.round(((xp || 0) % 600) / 6); }
   function ownedWeapons() { return LW.WEAPONS.filter(w => S.owned[w.id]); }
+  function inAppBrowser() {
+    const ua = navigator.userAgent || "";
+    return /WhatsApp|FBAN|FBAV|Instagram|Line\/|Telegram|Twitter/i.test(ua);
+  }
+  function openInChromeHint() {
+    return `<div class="inapp"><b>افتح اللينك في Chrome</b><p>انت فاتح اللعبة جوه ${inAppBrowser() ? "واتساب" : "برنامج تاني"} — الكاميرا والجيرو ممكن ما يشتغلوش هنا. اضغط «انسخ اللينك» والصقه في Chrome.</p><button class="bigbtn wide" data-copylink>انسخ اللينك</button></div>`;
+  }
+  function wireCopy(el) {
+    const b = el.querySelector("[data-copylink]");
+    if (!b) return;
+    b.onclick = () => {
+      const url = location.href.split("?")[0];
+      try { const ta = document.createElement("textarea"); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); } catch (e) {}
+      if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+      b.textContent = "اتنسخ ✓ — الصقه في Chrome";
+    };
+  }
   function buzz(ms) { if (S.vibe && navigator.vibrate) { try { navigator.vibrate(ms || 12); } catch (e) {} } }
 
   function h(html) {
@@ -135,10 +152,12 @@ LW.app = (function () {
           <button class="bigbtn small" data-howto><span class="bb-ico">❓</span><span class="bb-txt"><b>${esc(LW.STRINGS.howto)}</b></span></button>
         </div>
       </div>
+      ${inAppBrowser() ? openInChromeHint() : ""}
       <div class="foot">
         <div class="credit">${esc(LW.STRINGS.credit)}</div>
       </div>
     </div>`);
+    wireCopy(el);
     el.querySelector("[data-solo]").onclick = () => { LW.audio.tap(); soloReady(); };
     el.querySelector("[data-multi]").onclick = () => { LW.audio.tap(); multiHome(); };
     el.querySelector("[data-armory]").onclick = () => { LW.audio.tap(); armory(); };
@@ -230,10 +249,12 @@ LW.app = (function () {
         <div class="bigemoji">📷</div>
         <h2 class="h2">${esc(LW.STRINGS.needCam)}</h2>
         <p class="muted">${esc(LW.STRINGS.needCamBody)}</p>
+        ${inAppBrowser() ? openInChromeHint() : ""}
         <button class="bigbtn primary wide" data-retry>${esc(LW.STRINGS.retry)}</button>
         <button class="bigbtn wide" data-sim>العب من غير كاميرا</button>
       </div>
     </div>`);
+    wireCopy(el);
     el.querySelector("[data-back]").onclick = () => { pendingStart = null; home(); };
     el.querySelector("[data-retry]").onclick = async () => {
       LW.audio.tap();
