@@ -81,7 +81,9 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     // people leave them, all outside the moving lanes so nothing drives through them.
     const parkedGroup = new THREE.Group();
     parkedGroup.name = 'parked';
-    const PARK_SPOTS = [[5.65, 52, 0], [5.65, 30, 0], [5.65, -20, 0], [-5.65, 6, Math.PI], [-5.65, -30, Math.PI]];
+    // all on the west kerb, noses toward the player: the back of a car left in shadow has nothing on it to
+    // read, while a nose carries headlights and a grille
+    const PARK_SPOTS = [[-5.65, 52, Math.PI], [-5.65, 30, Math.PI], [-5.65, -20, Math.PI], [-5.65, 6, Math.PI], [-5.65, -30, Math.PI]];
     for (let pi = 0; pi < PARK_SPOTS.length; pi++) {
       const [px, pz, pyaw] = PARK_SPOTS[pi];
       // light paints on purpose: the first pass used the dark colours of the moving traffic and a car left
@@ -93,6 +95,15 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       body.rotation.y = pyaw + (pi % 2 === 0 ? 0.03 : -0.04);
       // a dim red on the rear lenses so the back of a parked car still reads as a car and not a wall
       if (body.userData && body.userData.rearMat) body.userData.rearMat.color.setHex(0x6a1f16);
+      // and a touch of self-light on the painted panels only: a car left under the shopfront shadow showed
+      // its back as one black rectangle, because nothing behind it is lit. Cloned, so the moving traffic
+      // keeps its own materials.
+      body.traverse(function (m) {
+        if (!m.isMesh || !m.material || !m.material.color) return;
+        if (m.material.color.getHex() !== LIGHT_PAINTS[pi % LIGHT_PAINTS.length]) return;
+        m.material = m.material.clone();
+        if (m.material.emissive) m.material.emissive.setHex(0x1c2228);
+      });
       parkedGroup.add(body);
     }
     scene.add(parkedGroup);
