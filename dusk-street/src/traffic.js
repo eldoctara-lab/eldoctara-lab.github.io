@@ -84,10 +84,15 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     const PARK_SPOTS = [[5.65, 52, 0], [5.65, 30, 0], [5.65, -20, 0], [-5.65, 6, Math.PI], [-5.65, -30, Math.PI]];
     for (let pi = 0; pi < PARK_SPOTS.length; pi++) {
       const [px, pz, pyaw] = PARK_SPOTS[pi];
-      const body = makeFleetCar(models, (pi + 5) % Math.max(1, models.length), PAINTS[(pi * 5 + 3) % PAINTS.length]);
+      // light paints on purpose: the first pass used the dark colours of the moving traffic and a car left
+      // at the kerb at night, seen from behind, came out as a featureless black slab
+      const LIGHT_PAINTS = [0x9aa0a8, 0xc9c6bd, 0x5b7a9c, 0xa8a29a, 0x8f9a8a];
+      const body = makeFleetCar(models, (pi + 5) % Math.max(1, models.length), LIGHT_PAINTS[pi % LIGHT_PAINTS.length]);
       if (!body) continue;
       body.position.set(px, 0, pz);
       body.rotation.y = pyaw + (pi % 2 === 0 ? 0.03 : -0.04);
+      // a dim red on the rear lenses so the back of a parked car still reads as a car and not a wall
+      if (body.userData && body.userData.rearMat) body.userData.rearMat.color.setHex(0x6a1f16);
       parkedGroup.add(body);
     }
     scene.add(parkedGroup);
