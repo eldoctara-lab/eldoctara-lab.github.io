@@ -762,6 +762,29 @@ peds.onReady(() => {
       peds.waitAt(talker);
     }
   }
+  // two people standing talking outside the arcade, on the stretch the opening camera actually looks
+  // down. Every standing body on the street was either behind the player or twenty metres away, so the
+  // pavement in front of him had nobody on it. Spawned last: nothing above moves.
+  const talkPair = [];
+  {
+    const SPOTS = [
+      { x: 8.50, z: 30.55, yaw: 0 },
+      { x: 8.62, z: 31.70, yaw: Math.PI },
+    ];
+    for (const s of SPOTS) {
+      const b = peds.stand(krng);
+      if (!b) break;
+      b.position.set(s.x, 0, s.z);
+      b.rotation.y = s.yaw;
+      scene.add(b);
+      peds.waitAt(b);
+      talkPair.push(b);
+    }
+    if (talkPair.length) {
+      window.__talkers = () => ({ n: talkPair.length, show: talkPair[0].visible });
+      window.__talkersShow = (v) => { for (const b of talkPair) b.visible = !!v; return talkPair[0].visible; };
+    }
+  }
 });
 
 // ---------------- a security light over the deli door ----------------
