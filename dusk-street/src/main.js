@@ -1898,6 +1898,13 @@ function simulate(dt, c) {
     const n = clamp(1 - Math.hypot(focus.x - scx, focus.z - scz) / 9, 0, 1);
     if (n > shopNear) { shopNear = n; shopKind = s.name; }
   }
+  // music leaking out of the deli door onto the pavement: it is loudest at the doorway and gone by the
+  // kerb, which is how a shop radio actually behaves
+  let deliProx = 0;
+  for (const s of world.shops) {
+    if (s.name !== 'DELI' || !s.door) continue;
+    deliProx = clamp(1 - Math.hypot(focus.x - s.door.x, focus.z - s.door.z) / 11, 0, 1);
+  }
   sound.update(dt, {
     mode,
     speed: mode === 'car' ? car.speed : player.speed,
@@ -1915,6 +1922,7 @@ function simulate(dt, c) {
     nearVent: ventProx,
     shopKind,
     shopNear,
+    nearDeli: deliProx,
   });
   updateHud(dt);
 }
@@ -2680,12 +2688,14 @@ window.__mix = () => (sound.ready ? {
   radio: +(sound.shop ? sound.shop.radio.gain.value : 0).toFixed(3),
   wash: +(sound.shop ? sound.shop.wash.gain.value : 0).toFixed(3),
   carMusic: +(sound.carMusic ? sound.carMusic.gain.gain.value : 0).toFixed(3),
+  shopTune: +(sound.shopTune ? sound.shopTune.gain.gain.value : 0).toFixed(3),
   engine: +sound.engine.gain.gain.value.toFixed(3),
   wind: +sound.wind.gain.gain.value.toFixed(3),
 } : false);
 window.__carMusic = () => (sound.carMusic ? { level: +sound.carMusic.gain.gain.value.toFixed(3),
   step: sound.carMusic.step, scale: sound.carMusic.scale } : false);
 window.__carMusicShow = (v) => { if (!sound.carMusic) return false; sound.carMusic.scale = v ? 1 : 0; return sound.carMusic.scale; };
+window.__shopTuneShow = (v) => { if (!sound.shopTune) return false; sound.shopTune.mute = !v; return !sound.shopTune.mute; };
 window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
   if (!sound.ready) return resolve(false);
   const STATES = {
@@ -2701,6 +2711,7 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
     arcade: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'ARCADE', shopNear: 1 },
     wash: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'WASH', shopNear: 1 },
     deli: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'DELI', shopNear: 1 },
+    deliDoor: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.2, nearPed: 0.2, nearDeli: 1 },
     barber: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: true, nearCar: 0.1, nearPed: 0, shopKind: 'BARBER', shopNear: 1 },
   };
   const st = STATES[what] || STATES.still;
