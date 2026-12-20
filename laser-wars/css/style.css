@@ -185,7 +185,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .dmgnum.bad{color:#ff6b6b}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}20%{opacity:1;transform:translate(-50%,-6px) scale(1.1)}100%{opacity:0;transform:translate(-50%,-46px) scale(1)}}
 .respawn{position:absolute;top:38%;width:100%;text-align:center;font-size:20px;font-weight:800;color:#ffb3b3;text-shadow:0 2px 14px #000}
-.hud-bottom{position:absolute;left:0;right:0;bottom:calc(10px + var(--safe-b));padding:0 14px;display:flex;align-items:flex-end;gap:8px;direction:ltr;justify-content:space-between}
+.hud-bottom{position:absolute;left:0;right:0;bottom:calc(10px + var(--safe-b));padding:0 10px;display:flex;align-items:flex-end;gap:6px;direction:ltr;justify-content:space-between}
 .hpwrap{position:absolute;left:14px;right:14px;bottom:calc(120px + var(--safe-b));display:flex;align-items:center;gap:8px}
 .hp-track{flex:1;height:12px;border-radius:8px;background:rgba(0,0,0,.55);overflow:hidden;border:1px solid rgba(57,217,138,.35)}
 .hp-track i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#39d98a,#8ef7bd);transition:width .15s}
@@ -195,10 +195,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .ammo b{font-size:18px;font-weight:900}
 .ammo span{font-size:11px;color:var(--muted)}
 .btns{display:flex;align-items:flex-end;gap:10px;margin-left:auto}
-.rbtn{width:46px;height:46px;border-radius:14px;background:rgba(6,12,22,.65);border:1px solid rgba(120,200,255,.25);color:#cfe0f2;font-size:20px}
+.rbtn{width:42px;height:42px;border-radius:13px;background:rgba(6,12,22,.65);border:1px solid rgba(120,200,255,.25);color:#cfe0f2;font-size:20px}
 .aimbtn{height:46px;padding:0 12px;border-radius:14px;background:rgba(6,12,22,.65);border:1px solid rgba(120,200,255,.3);color:#cfe0f2;font-family:inherit;font-size:14px}
 .aimbtn.on{background:rgba(57,242,255,.2);border-color:var(--cy);color:#fff}
-.firebtn{width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,61,61,.7);
+.firebtn{width:86px;height:86px;border-radius:50%;border:2px solid rgba(255,61,61,.7);
   background:radial-gradient(circle at 50% 35%,rgba(255,61,61,.85),rgba(140,10,10,.9));color:#fff;font-family:inherit;
   font-size:17px;font-weight:900;box-shadow:0 0 30px rgba(255,61,61,.45),inset 0 0 20px rgba(255,255,255,.15)}
 .firebtn:active{transform:scale(.95);box-shadow:0 0 44px rgba(255,61,61,.7)}
