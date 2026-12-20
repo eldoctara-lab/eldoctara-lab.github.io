@@ -1,7 +1,7 @@
 // Traffic that actually drives: CC0 car bodies from fleet.js looping along the road in both directions.
 // Bodies, paints, speeds and spacing all vary, so the street is not the same car passing twice.
 import * as THREE from 'three';
-import { loadFleet, makeFleetCar, makeBus, makeScooter } from './fleet.js';
+import { loadFleet, makeFleetCar, makeBus, makeScooter, makeBicycle } from './fleet.js';
 import { mulberry32, damp } from './util.js';
 
 const PARKED = { x: 5.65, z: -34 };
@@ -49,6 +49,13 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     scooter2.position.set(-4.0, 0, -150 + 0.5 * 300);
     scene.add(scooter2);
     cars.push({ body: scooter2, dir: 1, lane: -4.0, speed: 10.5, len: 1.4, weave: true, weaveT: 1.7 });
+    // a bicycle in the kerb-side lane, slower than the scooters and drifting a little: the street had
+    // wheels that were all engine-powered
+    const bike = makeBicycle();
+    bike.rotation.y = 0;
+    bike.position.set(4.6, 0, -150 + 0.14 * 300);
+    scene.add(bike);
+    cars.push({ body: bike, dir: -1, lane: 4.6, speed: 5.8, len: 1.5, weave: true, weaveT: 0.9, bike: true, spin: 0 });
     // a car left at the kerb with its hazards on: the street had traffic that never stops. Parked in the
     // outer lane against the kerb, clear of the moving lanes, so nothing drives through it.
     const parked = makeFleetCar(models, 3, 0x7f8890);
@@ -304,6 +311,22 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
           c.baseX = c.lane + Math.sin(c.weaveT * 0.45) * 0.5;
           c.body.position.x = c.baseX;
           c.body.rotation.y = (c.dir === -1 ? 0 : Math.PI) - Math.cos(c.weaveT * 0.45) * 0.12;
+        }
+        // the bicycle pedals: wheels turn with the distance covered and the knees open and close
+        if (c.bike) {
+          const ud = c.body.userData;
+          c.spin += c.current * dt * 3.0;
+          if (ud.wheels) for (const w of ud.wheels) w.rotation.x = c.spin;
+          if (ud.legs) {
+            for (const leg of ud.legs) {
+              const ph = c.spin + (leg.sx > 0 ? Math.PI : 0);
+              leg.thigh.rotation.x = Math.sin(ph) * 0.5;
+              leg.shin.rotation.x = Math.max(0, Math.cos(ph)) * 0.55;
+              leg.thigh.position.z = leg.base.tz + Math.sin(ph) * 0.05;
+              leg.shin.position.z = leg.base.sz + Math.cos(ph) * 0.07;
+              leg.shin.position.y = 0.56 + Math.max(0, Math.cos(ph)) * 0.04;
+            }
+          }
         }
         // give the parked car a berth: anything in the kerb-side lane eases toward the centre line while it
         // passes, the way traffic does around a car left at the kerb, then drifts back
