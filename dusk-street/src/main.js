@@ -1679,6 +1679,7 @@ function simulate(dt, c) {
 
   peds.update(dt, {
     carNear: (x, z, r) => traffic.near(x, z, r),
+    car: mode === 'car' ? { x: car.pos.x, z: car.pos.z, yaw: car.yaw, speed: car.speed } : null,
     playerPos: player.pos,
     signal: world.signal(),
     signalZ: world.signalZ,
@@ -2748,6 +2749,7 @@ window.__carPlace = (x, z, yaw = Math.PI) => {
 window.__trafficBring = (i = 0, dz = -12) => traffic.place(i, car.group.position.z + dz);
 window.__trafficPlace = (i, z) => traffic.place(i, z);
 window.__peds = () => ({ count: peds.count(), list: peds.debug() });
+window.__dashes = () => ({ n: peds.dashes(), live: peds.dashState() });
 window.__pedStats = () => peds.stats();
 window.__sitters = () => peds.seated();
 window.__headYaw = (i = 0) => peds.headYaw(i);
