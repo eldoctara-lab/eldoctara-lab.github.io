@@ -805,6 +805,55 @@ export function buildWorld(scene, { mobile = false } = {}) {
     if (typeof window !== 'undefined') window.__cables = cables;
   }
 
+  // Bunting: every market street in this city hangs flags across the road for one occasion or another,
+  // and this one had bare sky between the cables. Three strings on a fixed z list with fixed colours (no
+  // rng draws), each a sagging cord with sixteen triangular flags, merged by colour so the whole lot
+  // costs four draw calls. A small emissive term keeps the cloth readable after dusk.
+  {
+    const spans = [44, 30, 2, -24];
+    const faceX = ROAD_HALF + 5.2;
+    const cordParts = [];
+    const flagParts = [[], [], []];
+    const cols = [0xc0392b, 0xe8b04a, 0x2f7d7a];
+    for (let i = 0; i < spans.length; i++) {
+      const z = spans[i];
+      const yA = 7.9 + (i % 2) * 0.35;
+      const yB = 7.7 + ((i + 1) % 2) * 0.3;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(faceX, yA, z),
+        new THREE.Vector3(0, (yA + yB) / 2 - 0.85, z),
+        new THREE.Vector3(-faceX, yB, z),
+      ]);
+      cordParts.push({ geo: new THREE.TubeGeometry(curve, 12, 0.03, 4, false) });
+      const N = 16;
+      for (let k = 1; k < N; k++) {
+        const p = curve.getPoint(k / N);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute([-0.2, 0, 0, 0.2, 0, 0, 0, -0.46, 0], 3));
+        g.setIndex([0, 1, 2]);
+        g.computeVertexNormals();
+        flagParts[(i + k) % 3].push({ geo: g, matrix: new THREE.Matrix4().makeTranslation(p.x, p.y - 0.02, p.z) });
+      }
+    }
+    const cord = new THREE.Mesh(mergeGeoms(cordParts), new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.9 }));
+    cord.castShadow = false;
+    buildingGroup.add(cord);
+    const flagMeshes = [];
+    for (let c = 0; c < 3; c++) {
+      if (!flagParts[c].length) continue;
+      const m = new THREE.Mesh(mergeGeoms(flagParts[c]), new THREE.MeshStandardMaterial({
+        color: cols[c], roughness: 0.85, side: THREE.DoubleSide, emissive: cols[c], emissiveIntensity: 0.24,
+      }));
+      m.castShadow = false;
+      buildingGroup.add(m);
+      flagMeshes.push(m);
+    }
+    if (typeof window !== 'undefined') {
+      window.__bunting = () => ({ n: flagMeshes.length * 15, show: flagMeshes.length ? flagMeshes[0].visible : false });
+      window.__buntingShow = (v) => { for (const m of flagMeshes) m.visible = !!v; cord.visible = !!v; return flagMeshes.length ? flagMeshes[0].visible : false; };
+    }
+  }
+
   // the display windows: one mesh per material, so six shopfronts cost six draw calls, not sixty
   if (winParts.dark.length) {
     const add = (parts, mat, shadow) => {
