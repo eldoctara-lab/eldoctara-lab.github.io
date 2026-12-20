@@ -310,12 +310,14 @@ LW.app = (function () {
       <div class="combo hidden" data-combo></div>
       <div class="crosshair" data-cross><i></i><i></i><i></i><i></i><b></b></div>
       <div class="hint hidden" data-hint><span data-hintarrow>◀</span></div>
+      <div class="flashov" data-flashov></div>
       <div class="dmgvig" data-vig></div>
       <div class="respawn hidden" data-respawn></div>
       <div class="hud-bottom">
         <div class="hpwrap"><div class="hp-track"><i data-hp></i></div><span data-hpnum>100</span></div>
         <div class="ammo"><b data-ammo>12</b><span data-wname>الأفعى</span></div>
         <div class="btns">
+          <button class="rbtn flashbtn" data-flash title="فلاش">⚡<b data-flashn>3</b></button>
           <button class="rbtn" data-swap title="بدّل السلاح">⇄</button>
           <button class="rbtn" data-reload>↻</button>
           <button class="aimbtn" data-aim>تصويب</button>
@@ -347,6 +349,7 @@ LW.app = (function () {
     aim.addEventListener("pointerup", () => { LW.play.setAim(false); aim.classList.remove("on"); });
     aim.addEventListener("pointercancel", () => { LW.play.setAim(false); aim.classList.remove("on"); });
     $("[data-reload]", hudEl).onclick = () => LW.play.startReload();
+    $("[data-flash]", hudEl).onclick = () => { LW.play.useFlash(); };
     $("[data-swap]", hudEl).onclick = () => { if (!LW.play.swapWeapon()) toast("مفيش سلاح احتياطي — اشتري سلاح تاني من الورشة"); };
     $("[data-pause]", hudEl).onclick = togglePause;
     $("[data-resume]", hudEl).onclick = togglePause;
@@ -415,6 +418,8 @@ LW.app = (function () {
     H.wname.textContent = s.weapon + (s.weapon2 ? " · " + s.weapon2 + " ⇄" : "");
     H.cross.style.setProperty("--wc", s.weaponColor || "#39f2ff");
     drawRadar(s.blips);
+    if (H.flashn) { H.flashn.textContent = (s.flash == null ? 0 : s.flash); }
+    const fb = $("[data-flash]", hudEl); if (fb) fb.classList.toggle("off", !s.flash || s.flashCd > 0);
     if (s.boss) {
       H.bossbar.classList.remove("hidden");
       H.bossname.textContent = s.bossName;
@@ -463,6 +468,8 @@ LW.app = (function () {
     else if (type === "heal") feed("+١٠ صحة");
     else if (type === "dead") feed("اتضربت…");
     else if (type === "bossDown") feed("وقّعت الزعيم! 🔥");
+    else if (type === "flash") { if (H.flashov) { H.flashov.classList.add("on"); setTimeout(() => H.flashov.classList.remove("on"), 260); } feed("فلاش! الدرونات اتلخبطت"); }
+    else if (type === "flashFail") feed("الفلاش مش جاهز");
     else if (type === "end") onMatchEnd(data);
   }
 
