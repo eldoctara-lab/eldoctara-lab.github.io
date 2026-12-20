@@ -585,6 +585,48 @@ export function buildWorld(scene, { mobile = false } = {}) {
     esc.castShadow = true;
     buildingGroup.add(esc);
   }
+  // ---------------- the far end of the street ----------------
+  // Looking straight down the road, the two rows of buildings ran out and the view ended in a bare band
+  // of sky: the block read as a film set with nothing behind it. Two rows of towers past each end close
+  // the vista - dark boxes with a sparse window texture, parked where the fog has already taken most of
+  // them, so they read as distance and haze rather than as geometry you could walk up to. Fixed list,
+  // no rng draws, all merged into one mesh.
+  {
+    const farCanvas = document.createElement('canvas');
+    farCanvas.width = 64;
+    farCanvas.height = 128;
+    const fctx = farCanvas.getContext('2d');
+    fctx.fillStyle = '#0b1120';
+    fctx.fillRect(0, 0, 64, 128);
+    for (let yy = 0; yy < 16; yy++) {
+      for (let xx = 0; xx < 6; xx++) {
+        if (((xx * 7 + yy * 11) % 5) >= 2) continue;
+        fctx.fillStyle = (yy % 3 === 0) ? '#ffd9a0' : '#cfe0ff';
+        fctx.globalAlpha = 0.5 + ((xx + yy) % 3) * 0.16;
+        fctx.fillRect(xx * 10 + 3, yy * 8 + 2, 5, 4);
+      }
+    }
+    fctx.globalAlpha = 1;
+    const farTex = new THREE.CanvasTexture(farCanvas);
+    farTex.wrapS = THREE.RepeatWrapping;
+    farTex.wrapT = THREE.RepeatWrapping;
+    const farParts = [];
+    const ends = [
+      [-218, [[-64, 22, 52], [-38, 18, 74], [-12, 26, 44], [16, 20, 66], [44, 24, 56], [70, 18, 38]]],
+      [218, [[-70, 20, 46], [-44, 24, 62], [-16, 18, 78], [12, 22, 50], [40, 26, 68], [66, 18, 42]]],
+    ];
+    for (const [ez, list] of ends) {
+      for (const [x, w, h] of list) {
+        farParts.push({ geo: new THREE.BoxGeometry(w, h, 18), matrix: new THREE.Matrix4().makeTranslation(x, h / 2 - 2, ez) });
+      }
+    }
+    const far = new THREE.Mesh(mergeGeoms(farParts), new THREE.MeshStandardMaterial({
+      map: farTex, color: 0x27324a, emissive: 0xffffff, emissiveMap: farTex, emissiveIntensity: 0.35,
+      roughness: 1, metalness: 0,
+    }));
+    far.name = 'farSkyline';
+    root.add(far);
+  }
   // ---------------- overhead cables across the street ----------------
   // The sky over the road was empty between the rooftops, so every wide shot toward the sunset ended
   // in a clean gradient. A handful of sagging cables strung from the east wall to the west wall fill
