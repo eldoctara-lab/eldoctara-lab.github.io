@@ -1752,7 +1752,78 @@ export function buildWorld(scene, { mobile = false } = {}) {
       }
     }
   }
+  // ---------------- pigeons ----------------
+  // The pavement had nothing small and alive on it. Eight pigeons on the kerb that lift off when you get
+  // close, on fixed spots taken from the building index (no rng), so the street stays deterministic.
+  const pigeons = [];
+  {
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x9aa0ab, roughness: 0.85, emissive: 0x23262c });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0x5b6069, roughness: 0.8, emissive: 0x1c1f24 });
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xb0b6c0, roughness: 0.9, emissive: 0x282c33 });
+    const spots = [[8.45, 22.5], [8.6, 21.0], [8.4, 19.6], [-8.45, 12.0], [-8.6, 10.4], [-8.4, -18.0], [8.5, 44.0], [-8.5, 36.0]];
+    for (const [px, pz] of spots) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), bodyMat);
+      body.scale.set(1, 0.9, 1.45);
+      body.position.y = 0.1;
+      g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.05, 7, 5), headMat);
+      head.position.set(0, 0.19, 0.1);
+      g.add(head);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.12), wingMat);
+      tail.position.set(0, 0.11, -0.15);
+      g.add(tail);
+      const wings = [];
+      for (const sx of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(sx * 0.05, 0.13, 0);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.022, 0.11), wingMat);
+        wing.position.x = sx * 0.05;
+        pivot.add(wing);
+        g.add(pivot);
+        wings.push({ pivot, sx });
+      }
+      g.name = 'pigeon';
+      g.scale.setScalar(2.0); // a 17 cm body is two pixels at walking distance; a chunky pigeon reads
+      g.position.set(px, 0.24, pz);
+      g.rotation.y = (px + pz) * 0.7;
+      buildingGroup.add(g);
+      pigeons.push({ g, wings, state: 'ground', t: 0, bob: (px * 3 + pz) % 6.28, vx: 0, vz: 0 });
+    }
+  }
+  function updatePigeons(dt, focus) {
+    for (const p of pigeons) {
+      if (p.state === 'gone') continue;
+      if (p.state === 'ground') {
+        p.bob += dt * 2.2;
+        p.g.position.y = 0.24 + Math.sin(p.bob) * 0.006;
+        p.g.rotation.y += Math.sin(p.bob * 0.6) * dt * 0.5;
+        for (const w of p.wings) w.pivot.rotation.z = -w.sx * 1.15; // folded down against the body, not a plank
+        if (!focus) continue;
+        const dx = p.g.position.x - focus.x;
+        const dz = p.g.position.z - focus.z;
+        if (dx * dx + dz * dz < 10.24) {
+          p.state = 'flying';
+          p.t = 0;
+          const len = Math.hypot(dx, dz) || 1;
+          p.vx = (dx / len) * 1.6;
+          p.vz = (dz / len) * 1.6;
+          p.g.rotation.y = Math.atan2(dx, dz);
+        }
+      } else {
+        p.t += dt;
+        p.g.position.y += (1.9 + p.t * 1.6) * dt;
+        p.g.position.x += p.vx * dt;
+        p.g.position.z += p.vz * dt;
+        const flap = Math.sin(p.t * 34) * 1.15;
+        for (const w of p.wings) w.pivot.rotation.z = w.sx * flap;
+        if (p.t > 3.2) { p.state = 'gone'; p.g.visible = false; }
+      }
+    }
+  }
+
   function update(dt, focus) {
+    updatePigeons(dt, focus);
     sanitizeLights();
     updateSignal(dt);
     // the failing sign: three stabs and a dropout every nine seconds
@@ -1840,6 +1911,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
   return {
     root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv,
     signal: () => signal.state, signalZ: -44, cart: CART,
+    pigeons: () => pigeons.map((p) => ({ s: p.state, y: +p.g.position.y.toFixed(2), x: +p.g.position.x.toFixed(1), z: +p.g.position.z.toFixed(1) })),
     cat: () => ({ x: CAT.x, z: CAT.z, yaw: CAT.yaw, tail: catTail ? +catTail.rotation.y.toFixed(3) : null }),
     tvs: () => tvWindows.map((w) => ({ e: +w.mat.emissiveIntensity.toFixed(2),
       sil: w.sil && w.sil.visible ? +w.sil.position.z.toFixed(2) : null,
