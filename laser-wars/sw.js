@@ -1,10 +1,10 @@
 /* حرب الليزر — شغل أوفلاين بعد أول تحميل */
-const CACHE = "lw-v16";
+const CACHE = "lw-v17";
 const ASSETS = [
-  "./", "index.html", "css/style.css?v=16", "manifest.json",
-  "vendor/three.1.txt?v=16", "vendor/three.2.txt?v=16", "vendor/three.3.txt?v=16",
-  "vendor/qrcodegen.js?v=16", "vendor/jsqr.js?v=16",
-  "js/data.js?v=16", "js/audio.js?v=16", "js/engine.js?v=16", "js/play.js?v=16", "js/net.js?v=16", "js/app.js?v=16",
+  "./", "index.html", "css/style.css?v=17", "manifest.json",
+  "vendor/three.1.txt?v=17", "vendor/three.2.txt?v=17", "vendor/three.3.txt?v=17",
+  "vendor/qrcodegen.js?v=17", "vendor/jsqr.js?v=17",
+  "js/data.js?v=17", "js/audio.js?v=17", "js/engine.js?v=17", "js/play.js?v=17", "js/net.js?v=17", "js/app.js?v=17",
   "icon-192.png", "icon-512.png"
 ];
 self.addEventListener("install", (e) => {
