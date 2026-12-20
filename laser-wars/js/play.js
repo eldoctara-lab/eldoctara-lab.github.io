@@ -54,7 +54,8 @@ LW.play = (function () {
     for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(0, 240 + i * 18); g.lineTo(640, 240 + i * 18); g.stroke(); }
     g.fillStyle = "rgba(255,255,255,0.06)";
     g.fillRect(60, 120, 140, 120); g.fillRect(430, 100, 150, 140);
-    if (videoEl) videoEl.style.backgroundImage = "url(" + simBg.toDataURL() + ")";
+    const el = document.getElementById("simBg");
+    if (el) { el.style.backgroundImage = "url(" + simBg.toDataURL() + ")"; el.style.display = "block"; }
   }
 
   /* ---------------- الحساسات ---------------- */
@@ -471,6 +472,16 @@ LW.play = (function () {
   function onHud(fn) { hudCb = fn; }
   function onEvent(fn) { evCb = fn; }
   function emit(type, data) { if (evCb) evCb(type, data || {}); }
+  function nearestHint() {
+    let best = null, bestD = 99;
+    E().drones.forEach(d => {
+      const b = E().bearingTo(d.group.position);
+      if (b.dist < bestD) { bestD = b.dist; best = b; }
+    });
+    if (!best) return null;
+    return { deg: Math.round(best.deg), dist: Math.round(best.dist * 10) / 10, onScreen: Math.abs(best.deg) < 32 };
+  }
+
   function emitHud() {
     if (!hudCb || !me) return;
     const reloadPct = me.reloading ? Math.max(0, Math.min(1, 1 - (me.reloadEnd - performance.now()) / (me.weapon.reload * 1000))) : 0;
@@ -482,7 +493,8 @@ LW.play = (function () {
       wave: me.wave, waveTotal: LW.WAVES.total, mode,
       enemies: E().drones.length, boss: me.bossActive, bossHp: me.bossHp, bossMax: me.bossMax, bossName: me.bossName,
       opponents: Array.from(opponents.values()).map(o => ({ id: o.id, name: o.name, hp: o.hp, alive: o.alive, kills: o.kills, color: o.color })),
-      respawnIn: me.respawnAt ? Math.max(0, Math.ceil((me.respawnAt - performance.now()) / 1000)) : 0
+      respawnIn: me.respawnAt ? Math.max(0, Math.ceil((me.respawnAt - performance.now()) / 1000)) : 0,
+      hint: nearestHint()
     });
   }
 
