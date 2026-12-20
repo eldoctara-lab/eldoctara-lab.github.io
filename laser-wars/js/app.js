@@ -6,7 +6,8 @@ LW.app = (function () {
   const S_KEY = "lw_save_v1";
   const S = {
     coins: 0, owned: { viper: 1 }, upgrades: {}, equipped: "viper", best: 0, name: "",
-    sens: 1, sound: true, music: true, vibe: true, fov: 70, matches: 0
+    sens: 1, sound: true, music: true, vibe: true, fov: 70, matches: 0,
+    xp: 0, soloMode: "waves", attach: {}, attachOwned: {}
   };
   let screenEl = null, appEl = null, hudEl = null, gameLayer = null;
   let lastResult = null, adShownAt = 0, owner = false, pendingStart = null;
@@ -25,7 +26,31 @@ LW.app = (function () {
   function coins(n) { return n.toLocaleString("ar-EG"); }
   function weaponById(id) { return LW.WEAPONS.find(w => w.id === id) || LW.WEAPONS[0]; }
   function upgOf(id) { return S.upgrades[id] || (S.upgrades[id] = { dmg: 0, mag: 0, reload: 0 }); }
-  function statsFor(id) { return LW.play.weaponStats(weaponById(id), upgOf(id)); }
+  function attachOf(id) {
+    if (!S.attach[id]) S.attach[id] = { scope: "none", barrel: "std", mag: "std" };
+    return S.attach[id];
+  }
+  function ownedAttach(id) {
+    if (!S.attachOwned[id]) S.attachOwned[id] = ["none", "std"];
+    return S.attachOwned[id];
+  }
+  function statsFor(id) {
+    const base = LW.play.weaponStats(weaponById(id), upgOf(id));
+    const a = attachOf(id);
+    const sc = LW.ATTACH.scope.find(x => x.id === a.scope) || LW.ATTACH.scope[0];
+    const br = LW.ATTACH.barrel.find(x => x.id === a.barrel) || LW.ATTACH.barrel[0];
+    const mg = LW.ATTACH.mag.find(x => x.id === a.mag) || LW.ATTACH.mag[0];
+    return Object.assign({}, base, {
+      dmg: base.dmg * (br.dmg || 1),
+      rate: base.rate * (br.rate || 1),
+      spread: base.spread * (br.spread || 1) * (sc.spread || 1),
+      zoom: base.zoom * (sc.zoom || 1),
+      mag: Math.max(1, Math.round(base.mag * (mg.mag || 1))),
+      reload: Math.max(0.3, base.reload * (mg.reload || 1))
+    });
+  }
+  function levelOf(xp) { return 1 + Math.floor((xp || 0) / 600); }
+  function xpPct(xp) { return Math.round(((xp || 0) % 600) / 6); }
   function ownedWeapons() { return LW.WEAPONS.filter(w => S.owned[w.id]); }
   function buzz(ms) { if (S.vibe && navigator.vibrate) { try { navigator.vibrate(ms || 12); } catch (e) {} } }
 
@@ -60,7 +85,8 @@ LW.app = (function () {
   function home() {
     LW.play.stop();
     hideGameLayer();
-    const best = S.best ? `<div class="bestline">أحسن نتيجة: <b>${coins(S.best)}</b></div>` : "";
+    const best = `<div class="bestline">أحسن نتيجة: <b>${coins(S.best)}</b></div>
+      <div class="lvl"><span>${esc(LW.STRINGS.level)} ${levelOf(S.xp)}</span><div class="lvl-track"><i style="width:${xpPct(S.xp)}%"></i></div></div>`;
     const el = h(`<div class="screen home">
       <div class="home-top">
         <div class="coinpill"><span class="coin">🪙</span><span>${coins(S.coins)}</span></div>
@@ -125,6 +151,10 @@ LW.app = (function () {
         <div class="coinpill"><span class="coin">🪙</span><span>${coins(S.coins)}</span></div>
       </div>
       <div class="pad">
+        <div class="seg">
+          <button class="segbtn ${S.soloMode === "waves" ? "on" : ""}" data-mode="waves">${esc(LW.STRINGS.modeWaves)}</button>
+          <button class="segbtn ${S.soloMode === "endless" ? "on" : ""}" data-mode="endless">${esc(LW.STRINGS.modeEndless)}</button>
+        </div>
         <h2 class="h2">اختار سلاحك</h2>
         <div class="wlist" data-list>
           ${list.map(w => weaponCard(w, true)).join("")}
@@ -138,6 +168,10 @@ LW.app = (function () {
       </div>
     </div>`);
     el.querySelector("[data-back]").onclick = () => { LW.audio.tap(); home(); };
+    el.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+      S.soloMode = b.dataset.mode; save(); LW.audio.tap();
+      el.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x.dataset.mode === S.soloMode));
+    });
     el.querySelectorAll("[data-pick]").forEach(c => c.onclick = () => {
       S.equipped = c.dataset.pick; save(); LW.audio.tap();
       el.querySelectorAll("[data-pick]").forEach(x => x.classList.toggle("sel", x.dataset.pick === S.equipped));
@@ -227,7 +261,7 @@ LW.app = (function () {
     const weapon = statsFor(S.equipped);
     LW.play.onHud(updateHud);
     LW.play.onEvent(onGameEvent);
-    LW.play.startSolo({ weapon, upgrades: upgOf(S.equipped) });
+    LW.play.startSolo({ weapon, upgrades: upgOf(S.equipped), endless: S.soloMode === "endless" });
     if (!LW.engine.hasGyro()) toast("مفيش جيرو — حرّك صباعك على الشاشة عشان تلف");
   }
 
@@ -390,6 +424,11 @@ LW.app = (function () {
     stopFiring();
     lastResult = r;
     S.matches++;
+    const xpGain = Math.round((r.score || 0) / 10) + (r.kills || 0) * 5 + (r.wave || 1) * 8;
+    const lvBefore = levelOf(S.xp);
+    S.xp = (S.xp || 0) + xpGain;
+    r.xp = xpGain;
+    r.levelUp = levelOf(S.xp) > lvBefore;
     S.coins += r.coins || 0;
     const rec = (r.score || 0) > S.best;
     if (rec) S.best = r.score || 0;
@@ -414,6 +453,7 @@ LW.app = (function () {
           <div><b>${r.wave || 1}</b><span>الموجة</span></div>
         </div>
         <div class="earned"><span class="coin">🪙</span> +${coins(r.coins || 0)} عملة</div>
+        <div class="xpnote">+${coins(r.xp || 0)} ${esc(LW.STRINGS.xp)} ${r.levelUp ? "· " + esc(LW.STRINGS.level) + " " + levelOf(S.xp) + " 🎉" : ""}</div>
         <button class="bigbtn primary wide" data-again>${esc(LW.STRINGS.playAgain)}</button>
         <button class="bigbtn wide" data-home>${esc(LW.STRINGS.home)}</button>
       </div>
@@ -461,6 +501,20 @@ LW.app = (function () {
           </div>
           ${owned
             ? `<button class="bigbtn primary wide" data-equip ${S.equipped === w.id ? "disabled" : ""}>${S.equipped === w.id ? esc(LW.STRINGS.equipped) : esc(LW.STRINGS.equip)}</button>
+               <div class="gunsmith">
+                 <div class="gs-title">${esc(LW.STRINGS.gunsmith)}</div>
+                 ${["scope", "barrel", "mag"].map(slot => `
+                   <div class="gs-row">
+                     <span class="gs-label">${slot === "scope" ? "المنظار" : slot === "barrel" ? "الماسورة" : "المخزن"}</span>
+                     <div class="gs-chips">
+                       ${LW.ATTACH[slot].map(o => {
+                         const have = ownedAttach(w.id).indexOf(o.id) >= 0;
+                         const on = attachOf(w.id)[slot] === o.id;
+                         return `<button class="chip ${on ? "on" : ""} ${have ? "" : "buy"}" data-att="${slot}:${o.id}">${esc(o.name)}${have ? "" : " · " + coins(o.price)}</button>`;
+                       }).join("")}
+                     </div>
+                   </div>`).join("")}
+               </div>
                <div class="upgrades">
                  ${LW.UPGRADES.map(u => {
                    const lv = up[u.id] || 0;
@@ -482,6 +536,18 @@ LW.app = (function () {
       };
       const eq = body.querySelector("[data-equip]");
       if (eq) eq.onclick = () => { S.equipped = w.id; save(); LW.audio.tap(); render(); };
+      body.querySelectorAll("[data-att]").forEach(b => b.onclick = () => {
+        const parts = b.dataset.att.split(":");
+        const slot = parts[0], oid = parts[1];
+        const opt = LW.ATTACH[slot].find(x => x.id === oid);
+        const have = ownedAttach(w.id).indexOf(oid) >= 0;
+        if (!have) {
+          if (S.coins < opt.price) { feed(LW.STRINGS.noCoins); LW.audio.empty(); return; }
+          S.coins -= opt.price; ownedAttach(w.id).push(oid); LW.audio.buy(); buzz(20);
+        } else LW.audio.tap();
+        attachOf(w.id)[slot] = oid;
+        save(); render();
+      });
       body.querySelectorAll("[data-up]").forEach(b => b.onclick = () => {
         const u = LW.UPGRADES.find(x => x.id === b.dataset.up);
         const lv = up[u.id] || 0;
