@@ -125,6 +125,7 @@ LW.play = (function () {
     me = {
       hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, shots: 0, hits: 0,
       coins: 0, weapon: cfg.weapon, weapon2: cfg.weapon2 || null, slot: 0, ammo: 0, reloading: false,
+      flash: 3, flashCd: 0,
       reloadEnd: 0, cd: 0, wave: 1, bossActive: false, boss: null, bossHp: 0, bossMax: 0, bossName: "",
       accuracyHits: 0, startT: performance.now()
     };
@@ -146,6 +147,7 @@ LW.play = (function () {
     me = {
       hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, deaths: 0, shots: 0, hits: 0,
       coins: 0, weapon: cfg.weapon, weapon2: cfg.weapon2 || null, slot: 0, ammo: 0, reloading: false,
+      flash: 3, flashCd: 0,
       reloadEnd: 0, cd: 0, respawnAt: 0, killsTotal: 0
     };
     me.ammo = me.weapon.mag;
@@ -202,6 +204,7 @@ LW.play = (function () {
       emit("reloaded", {});
     }
     me.cd = Math.max(0, me.cd - dt);
+    if (me.flashCd > 0) me.flashCd = Math.max(0, me.flashCd - dt);
     if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
     if (mode === "solo") updateSolo(dt);
     else updatePvp(dt);
@@ -358,6 +361,19 @@ LW.play = (function () {
     if (mode !== "solo" && net) net.send("shot", { w: me.weapon.id });
     emit("shot", { ammo: me.ammo, mag: me.weapon.mag, hit: anyHit, dmg: Math.round(totalDmg) });
     if (me.ammo <= 0) startReload();
+  }
+
+  function useFlash() {
+    if (!me || !me.alive || mode !== "solo") return false;
+    if (me.flash <= 0 || me.flashCd > 0) { emit("flashFail", {}); return false; }
+    me.flash--; me.flashCd = 14;
+    A().explosion();
+    E().shake(0.4);
+    let n = 0;
+    E().drones.forEach(d => { d.slow = Math.max(d.slow, 3.2); d.attackCd = Math.max(d.attackCd, 3.2); d.stunned = 3.2; n++; });
+    E().sprite(E().cameraPos(), "#ffffff", 14, 0.35, 0.9);
+    emit("flash", { drones: n, left: me.flash });
+    return true;
   }
 
   function swapWeapon() {
@@ -523,6 +539,7 @@ LW.play = (function () {
       ammo: me.ammo, mag: me.weapon.mag, reloading: me.reloading, reloadPct,
       weapon: me.weapon.name, weaponColor: me.weapon.color, weaponId: me.weapon.id,
       weapon2: me.weapon2 ? me.weapon2.name : null, slot: me.slot || 0,
+      flash: me.flash, flashCd: Math.ceil(me.flashCd || 0),
       score: me.score, kills: me.kills, coins: me.coins, combo,
       wave: me.wave, waveTotal: LW.WAVES.total, mode,
       enemies: E().drones.length, boss: me.bossActive, bossHp: me.bossHp, bossMax: me.bossMax, bossName: me.bossName,
@@ -536,7 +553,7 @@ LW.play = (function () {
   return {
     startCamera, stopCamera, cameraLive, startSensors, startSolo, startPvp, fire, startReload, stop,
     onHud, onEvent, onNetEvent, endMatch, weaponStats,
-    pause() { paused = true; }, resume() { paused = false; }, get paused() { return paused; }, swapWeapon,
+    pause() { paused = true; }, resume() { paused = false; }, get paused() { return paused; }, swapWeapon, useFlash,
     setAim(v) { if (me) { me.aiming = !!v; E().setZoom(v ? (me.weapon.zoom || 1) : 1); } },
     get running() { return running; },
     get state() { return me; },
