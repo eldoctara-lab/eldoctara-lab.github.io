@@ -235,6 +235,12 @@ LW.play = (function () {
     }
     // ذكاء الدرونات
     E().drones.slice().forEach(d => {
+      if (d.kind === "pickup") {
+        d.expire = (d.expire || 9) - dt;
+        d.group.position.y += Math.sin(d.t * 3) * dt * 0.15;
+        if (d.expire <= 0) E().removeDrone(d);
+        return;
+      }
       const p = d.group.position;
       const dist = Math.sqrt(p.x * p.x + p.z * p.z);
       const dir = new THREE.Vector3(-p.x, 0, -p.z).normalize();
@@ -313,6 +319,9 @@ LW.play = (function () {
       spawnQueue.push({ boss });
       if (boss.pair) spawnQueue.push({ boss });
       for (let i = 0; i < 2; i++) spawnQueue.push("scout");
+    } else if (w === 1) {
+      // موجة تسخين: ٣ راصدات بس وسريعة الشفاء
+      spawnQueue = ["scout", "scout", "scout"];
     } else {
       const n = LW.WAVES.dronesInWave(w);
       const pool = ["scout", "scout", "gunner"];
@@ -396,6 +405,7 @@ LW.play = (function () {
 
   function applyDroneDamage(d, dmg, point) {
     if (!d.alive) return;
+    if (d.kind === "pickup") { collectPickup(d); return; }
     d.hp -= dmg;
     E().spark(point || d.group.position, d.color);
     if (me.weapon.slow) { d.slow = me.weapon.slowTime || 2; }
@@ -417,6 +427,33 @@ LW.play = (function () {
     if (d === me.boss) { me.boss = null; me.bossActive = false; E().shake(0.7); emit("bossDown", {}); }
     emit("kill", { name: d.name, coins, combo, mult });
     if (Math.random() < 0.12) { me.hp = Math.min(me.maxHp, me.hp + 10); emit("heal", { hp: me.hp }); }
+    if (Math.random() < 0.22) spawnPickup(pos);
+  }
+
+  function spawnPickup(pos) {
+    const THREE = window.THREE;
+    const kind = ["ammo", "health", "coins"][Math.floor(Math.random() * 3)];
+    const color = kind === "health" ? "#39d98a" : kind === "ammo" ? "#39f2ff" : "#ffd166";
+    const p = pos.clone(); p.y = Math.max(0.8, Math.min(1.8, p.y));
+    const d = E().addDrone({
+      kind: "pickup", name: "", hp: 1, coins: 0, score: 0, size: 0.7, color,
+      attack: "none", pos: p
+    });
+    d.pickup = kind;
+    d.speedBase = 0;
+    d.vel.set(0, 0, 0);
+    d.attackCd = 999;
+    d.expire = 9;
+    return d;
+  }
+
+  function collectPickup(d) {
+    if (d.pickup === "health") { me.hp = Math.min(me.maxHp, me.hp + 25); emit("heal", { hp: me.hp }); emit("feed", { text: "صحة +٢٥" }); }
+    else if (d.pickup === "ammo") { me.ammo = me.weapon.mag; me.reloading = false; emit("reloaded", {}); emit("feed", { text: "ذخيرة اتكملت" }); }
+    else { const c = 25 + me.wave * 5; me.coins += c; emit("feed", { text: "عملات +" + c + " 🪙" }); }
+    A().buy();
+    E().sprite(d.group.position.clone(), d.color, 1.2, 0.3, 1);
+    E().removeDrone(d);
   }
 
   function applyAvatarHit(av, dmg, point) {
