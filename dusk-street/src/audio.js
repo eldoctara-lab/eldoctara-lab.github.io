@@ -4,6 +4,8 @@ export class Sound {
     this.ctx = null;
     this.ready = false;
     this.stepPhase = 0;
+    this.pedStepPhase = 0;
+    this.pedSteps = 0;
   }
 
   start() {
@@ -438,6 +440,16 @@ export class Sound {
     if (this.crowd) {
       const np = nearPed < 0 ? 0 : nearPed > 1 ? 1 : nearPed;
       this.crowd.gain.gain.setTargetAtTime(inside ? 0 : np * 0.12, now, 0.3);
+    }
+    // somebody else's shoes: a person walking past close enough to hear their steps. The murmur alone
+    // made the pavement feel like a recording of a crowd; this is the layer that says there are feet.
+    if (!inside && mode !== 'car' && nearPed > 0.55) {
+      this.pedStepPhase += dt * 1.85;
+      if (this.pedStepPhase > 1) {
+        this.pedStepPhase -= 1;
+        this.footstep(0.17);
+        this.pedSteps++;
+      }
     }
     if (this.scooter) {
       const ns = nearScooter < 0 ? 0 : nearScooter > 1 ? 1 : nearScooter;
