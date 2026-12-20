@@ -123,19 +123,31 @@ LW.engine = (function () {
     const bodyGeo = geo("body", () => new THREE.IcosahedronGeometry(0.13, 1));
     const ringGeo = geo("ring", () => new THREE.TorusGeometry(0.2, 0.012, 8, 28));
     const eyeGeo = geo("eye", () => new THREE.SphereGeometry(0.045, 10, 8));
-    const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0x101820, emissive: new THREE.Color(color), emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.35 }));
-    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.9 }));
+    const armGeo = geo("arm", () => new THREE.BoxGeometry(0.34, 0.014, 0.014));
+    const rotorGeo = geo("rotor", () => new THREE.CylinderGeometry(0.055, 0.055, 0.008, 12));
+    const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0x101820, emissive: new THREE.Color(color), emissiveIntensity: 1.0, metalness: 0.6, roughness: 0.35 }));
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.85 }));
     ring.rotation.x = Math.PI / 2;
     const eye = new THREE.Mesh(eyeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    eye.position.z = 0.11;
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(color), color: new THREE.Color(color), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
-    halo.scale.set(0.9, 0.9, 1);
+    eye.position.z = 0.115;
+    const armMat = new THREE.MeshStandardMaterial({ color: 0x1a2430, emissive: new THREE.Color(color), emissiveIntensity: 0.35 });
+    const rotors = [];
+    for (let i = 0; i < 4; i++) {
+      const arm = new THREE.Mesh(armGeo, armMat);
+      arm.rotation.z = Math.PI / 4 + i * Math.PI / 2;
+      const rotor = new THREE.Mesh(rotorGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.55 }));
+      rotor.position.set(Math.cos(Math.PI / 4 + i * Math.PI / 2) * 0.17, Math.sin(Math.PI / 4 + i * Math.PI / 2) * 0.17, 0);
+      rotors.push(rotor);
+      g.add(arm, rotor);
+    }
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(color), color: new THREE.Color(color), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.scale.set(0.62, 0.62, 1);
     g.add(body, ring, eye, halo);
     g.scale.setScalar(size);
     const d = {
       id: cfg.id || ("d" + Math.random().toString(36).slice(2, 8)),
       kind: cfg.kind || "scout", name: cfg.name || "", isBoss: !!cfg.isBoss,
-      group: g, body, ring, halo, color, size,
+      group: g, body, ring, halo, rotors, color, size,
       hp: cfg.hp, maxHp: cfg.hp, coins: cfg.coins || 0, score: cfg.score || 0,
       vel: new THREE.Vector3(), alive: true, t: Math.random() * 6,
       slow: 0, cloak: cfg.cloak || false, attack: cfg.attack || "none",
@@ -289,7 +301,8 @@ LW.engine = (function () {
       d.body.rotation.y += dt * 1.6;
       d.body.rotation.x += dt * 0.9;
       const pulse = 0.86 + Math.sin(d.t * 6) * 0.14;
-      d.halo.scale.setScalar((d.isBoss ? 3.4 : 0.95) * d.size * pulse);
+      d.halo.scale.setScalar((d.isBoss ? 2.6 : 0.66) * d.size * pulse);
+      if (d.rotors) d.rotors.forEach((r, i) => { r.rotation.y += dt * 30; });
       if (d.cloak) {
         const vis = 0.35 + 0.65 * Math.abs(Math.sin(d.t * 0.9));
         d.body.material.opacity = vis; d.body.material.transparent = true;
