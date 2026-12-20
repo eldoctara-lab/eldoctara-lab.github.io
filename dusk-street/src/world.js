@@ -362,6 +362,8 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const balconyParts = [];
   const lineParts = [];
   const clothParts = [[], [], []];
+  // the window behind each balcony, lit from inside: a balcony with nothing behind it is a shelf
+  const balWinParts = [[], []];
   // display windows for the shops you cannot walk into, merged into a handful of meshes at the end
   const winParts = { dark: [], frame: [], goodsA: [], goodsB: [], goodsC: [], goodsD: [], lit: [], glass: [] };
   // one of these signs is going to fail like a tired neon tube, so they are kept by z
@@ -584,6 +586,16 @@ export function buildWorld(scene, { mobile = false } = {}) {
             for (let b2 = 0; b2 < 4; b2++) {
               balconyParts.push({ geo: new THREE.BoxGeometry(0.05, 0.52, 0.05), matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.46, ly + 0.26, bz - bw / 2 + (b2 + 0.5) * bw / 4) });
             }
+            // the room behind the balcony, lit or dark. A balcony with a flat wall behind it is a shelf;
+            // the light coming out of the opening is what makes the railing read from the road.
+            if ((bi + fl) % 5 !== 4) {
+              const wgeo = new THREE.PlaneGeometry(Math.min(bw * 0.78, 2.2), 1.9);
+              wgeo.rotateY(-side * Math.PI / 2);
+              balWinParts[(bi + fl) % 3 === 0 ? 1 : 0].push({
+                geo: wgeo,
+                matrix: new THREE.Matrix4().makeTranslation(faceX - side * 0.07, ly + 1.06, bz),
+              });
+            }
             // washing on a line, on the balconies that are lived in
             if ((bi + fl) % 3 === 0) {
               lineParts.push({ geo: new THREE.BoxGeometry(0.03, 0.03, bw * 0.86), matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.44, ly + 1.34, bz) });
@@ -691,6 +703,13 @@ export function buildWorld(scene, { mobile = false } = {}) {
   }
   if (lineParts.length) {
     balconyGroup.add(new THREE.Mesh(mergeGeoms(lineParts), new THREE.MeshStandardMaterial({ color: 0x24272d, roughness: 0.8 })));
+  }
+  const BAL_WIN_COLORS = [0xffc98a, 0x9fc4ff];
+  for (let wi = 0; wi < balWinParts.length; wi++) {
+    if (!balWinParts[wi].length) continue;
+    balconyGroup.add(new THREE.Mesh(mergeGeoms(balWinParts[wi]), new THREE.MeshBasicMaterial({
+      color: BAL_WIN_COLORS[wi], toneMapped: false,
+    })));
   }
   const CLOTH_COLORS = [0xd9dde4, 0x7fa8d8, 0xd08fa0];
   for (let ci = 0; ci < clothParts.length; ci++) {
