@@ -1834,6 +1834,65 @@ export function buildWorld(scene, { mobile = false } = {}) {
     window.__binsShow = (v) => { binsGroup.visible = !!v; return binsGroup.visible; };
   }
 
+  // ---------------- birds over the street ----------------
+  // The sky was a flat gradient with nothing crossing it. A loose flock crosses the block every so
+  // often at roof height: dark silhouettes against the dusk, which is the one place a thin shape still
+  // reads at 30 m. Positions come from a fixed table (no rng draws), so the street stays deterministic.
+  const flock = new THREE.Group();
+  flock.name = 'flock';
+  const flockBirds = [];
+  {
+    const birdMat = new THREE.MeshStandardMaterial({ color: 0x22242a, roughness: 0.9, emissive: 0x0c0d10 });
+    const wingGeo = new THREE.BoxGeometry(0.62, 0.05, 0.22);
+    const bodyGeo = new THREE.BoxGeometry(0.16, 0.12, 0.5);
+    const offsets = [[0, 0, 0], [-1.6, 0.5, 1.2], [1.7, -0.4, 1.5], [-3.1, 1.1, 2.6], [3.2, 0.8, 2.9],
+      [-1.1, 1.7, 3.9], [1.3, -1.2, 4.2], [-4.6, 0.2, 4.6], [4.9, -0.7, 5.1], [-2.6, 2.0, 6.0]];
+    for (let i = 0; i < offsets.length; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bodyGeo, birdMat);
+      g.add(body);
+      const wings = [];
+      for (const sx of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(sx * 0.08, 0, 0);
+        const w = new THREE.Mesh(wingGeo, birdMat);
+        w.position.x = sx * 0.31;
+        pivot.add(w);
+        g.add(pivot);
+        wings.push({ pivot, sx });
+      }
+      g.position.set(offsets[i][0], offsets[i][1], offsets[i][2]);
+      flock.add(g);
+      flockBirds.push({ g, wings, phase: (i * 0.7) % 6.28 });
+    }
+    flock.position.set(-2.0, 15.5, -70);
+    root.add(flock);
+  }
+  if (typeof window !== 'undefined') {
+    window.__flock = () => ({ n: flockBirds.length, show: flock.visible,
+      x: +flock.position.x.toFixed(1), y: +flock.position.y.toFixed(1), z: +flock.position.z.toFixed(1) });
+    window.__flockShow = (v) => { flock.visible = !!v; return flock.visible; };
+    window.__flockTo = (z) => { flock.position.z = z; return flock.position.z; };
+    window.__flockAt = (t) => { flockT = Math.max(0, Math.min(0.98, t)) * 34; return flockT; };
+  }
+  let flockT = 0;
+  function updateFlock(dt) {
+    flockT += dt;
+    // a pass takes 34 s: in from the far end, across the block, out again, then a pause before the next
+    const cycle = 34;
+    const t = (flockT % (cycle + 14)) / cycle;
+    if (t > 1) { flock.visible = false; return; }
+    flock.visible = true;
+    flock.position.z = -95 + t * 190;
+    flock.position.x = -2.0 + Math.sin(t * 3.1) * 3.5;
+    flock.position.y = 15.5 + Math.sin(t * 2.2) * 1.6;
+    for (const b of flockBirds) {
+      b.phase += dt * 9.0;
+      const flap = Math.sin(b.phase) * 0.75;
+      for (const w of b.wings) w.pivot.rotation.z = w.sx * flap;
+    }
+  }
+
   // ---------------- parked mopeds ----------------
   // Nothing on the block was parked by a person: every wheel on the street belonged to a car or the
   // delivery scooter moving down the lane. Two mopeds now stand against the kerb on fixed spots (a fixed
@@ -1958,6 +2017,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
 
   function update(dt, focus) {
     updatePigeons(dt, focus);
+    updateFlock(dt);
     sanitizeLights();
     updateSignal(dt);
     // the failing sign: three stabs and a dropout every nine seconds
