@@ -7,7 +7,7 @@ LW.app = (function () {
   const S = {
     coins: 0, owned: { viper: 1 }, upgrades: {}, equipped: "viper", best: 0, name: "",
     sens: 1, sound: true, music: true, vibe: true, fov: 70, matches: 0,
-    xp: 0, soloMode: "waves", attach: {}, attachOwned: {}
+    xp: 0, soloMode: "waves", attach: {}, attachOwned: {}, secondary: null, lastDaily: 0
   };
   let screenEl = null, appEl = null, hudEl = null, gameLayer = null;
   let lastResult = null, adShownAt = 0, owner = false, pendingStart = null;
@@ -49,6 +49,12 @@ LW.app = (function () {
       reload: Math.max(0.3, base.reload * (mg.reload || 1))
     });
   }
+  function secondaryId() {
+    if (S.secondary && S.owned[S.secondary] && S.secondary !== S.equipped) return S.secondary;
+    const other = ownedWeapons().find(w => w.id !== S.equipped);
+    return other ? other.id : null;
+  }
+  function secondaryStats() { const id = secondaryId(); return id ? statsFor(id) : null; }
   function levelOf(xp) { return 1 + Math.floor((xp || 0) / 600); }
   function xpPct(xp) { return Math.round(((xp || 0) % 600) / 6); }
   function ownedWeapons() { return LW.WEAPONS.filter(w => S.owned[w.id]); }
@@ -86,7 +92,8 @@ LW.app = (function () {
     LW.play.stop();
     hideGameLayer();
     const best = `<div class="bestline">أحسن نتيجة: <b>${coins(S.best)}</b></div>
-      <div class="lvl"><span>${esc(LW.STRINGS.level)} ${levelOf(S.xp)}</span><div class="lvl-track"><i style="width:${xpPct(S.xp)}%"></i></div></div>`;
+      <div class="lvl"><span>${esc(LW.STRINGS.level)} ${levelOf(S.xp)}</span><div class="lvl-track"><i style="width:${xpPct(S.xp)}%"></i></div></div>
+      ${S.dailyBonus ? `<div class="daily">مكافأة اليوم: <b>+${coins(S.dailyBonus)}</b> 🪙</div>` : ""}`;
     const el = h(`<div class="screen home">
       <div class="home-top">
         <div class="coinpill"><span class="coin">🪙</span><span>${coins(S.coins)}</span></div>
@@ -261,7 +268,7 @@ LW.app = (function () {
     const weapon = statsFor(S.equipped);
     LW.play.onHud(updateHud);
     LW.play.onEvent(onGameEvent);
-    LW.play.startSolo({ weapon, upgrades: upgOf(S.equipped), endless: S.soloMode === "endless" });
+    LW.play.startSolo({ weapon, weapon2: secondaryStats(), upgrades: upgOf(S.equipped), endless: S.soloMode === "endless" });
     if (!LW.engine.hasGyro()) toast("مفيش جيرو — حرّك صباعك على الشاشة عشان تلف");
   }
 
@@ -287,6 +294,7 @@ LW.app = (function () {
         <div class="hpwrap"><div class="hp-track"><i data-hp></i></div><span data-hpnum>100</span></div>
         <div class="ammo"><b data-ammo>12</b><span data-wname>الأفعى</span></div>
         <div class="btns">
+          <button class="rbtn" data-swap title="بدّل السلاح">⇄</button>
           <button class="rbtn" data-reload>↻</button>
           <button class="aimbtn" data-aim>تصويب</button>
           <button class="firebtn" data-fire>اضرب</button>
@@ -317,6 +325,7 @@ LW.app = (function () {
     aim.addEventListener("pointerup", () => { LW.play.setAim(false); aim.classList.remove("on"); });
     aim.addEventListener("pointercancel", () => { LW.play.setAim(false); aim.classList.remove("on"); });
     $("[data-reload]", hudEl).onclick = () => LW.play.startReload();
+    $("[data-swap]", hudEl).onclick = () => { if (!LW.play.swapWeapon()) toast("مفيش سلاح احتياطي — اشتري سلاح تاني من الورشة"); };
     $("[data-pause]", hudEl).onclick = togglePause;
     $("[data-resume]", hudEl).onclick = togglePause;
     $("[data-quit]", hudEl).onclick = () => { togglePause(); LW.play.stop(); hideGameLayer(); home(); };
@@ -360,7 +369,7 @@ LW.app = (function () {
     H.hp.className = s.hp / s.maxHp < 0.3 ? "low" : "";
     H.hpnum.textContent = Math.max(0, Math.round(s.hp));
     H.ammo.textContent = s.reloading ? "…" : (s.ammo + "/" + s.mag);
-    H.wname.textContent = s.weapon;
+    H.wname.textContent = s.weapon + (s.weapon2 ? " · " + s.weapon2 + " ⇄" : "");
     H.cross.style.setProperty("--wc", s.weaponColor || "#39f2ff");
     if (s.boss) {
       H.bossbar.classList.remove("hidden");
@@ -501,6 +510,7 @@ LW.app = (function () {
           </div>
           ${owned
             ? `<button class="bigbtn primary wide" data-equip ${S.equipped === w.id ? "disabled" : ""}>${S.equipped === w.id ? esc(LW.STRINGS.equipped) : esc(LW.STRINGS.equip)}</button>
+               <button class="bigbtn wide" data-secondary ${S.equipped === w.id ? "disabled" : ""}>${secondaryId() === w.id ? "ده الاحتياطي ✓" : "خليه الاحتياطي"}</button>
                <div class="gunsmith">
                  <div class="gs-title">${esc(LW.STRINGS.gunsmith)}</div>
                  ${["scope", "barrel", "mag"].map(slot => `
@@ -534,6 +544,8 @@ LW.app = (function () {
         if (S.coins < w.price) { feed(LW.STRINGS.noCoins); LW.audio.empty(); return; }
         S.coins -= w.price; S.owned[w.id] = 1; S.equipped = w.id; save(); LW.audio.buy(); buzz(25); render();
       };
+      const sec = body.querySelector("[data-secondary]");
+      if (sec) sec.onclick = () => { S.secondary = w.id; save(); LW.audio.tap(); feed("بقى " + w.name + " هو السلاح الاحتياطي"); render(); };
       const eq = body.querySelector("[data-equip]");
       if (eq) eq.onclick = () => { S.equipped = w.id; save(); LW.audio.tap(); render(); };
       body.querySelectorAll("[data-att]").forEach(b => b.onclick = () => {
@@ -826,7 +838,7 @@ LW.app = (function () {
     LW.play.startPvp({
       net: LW.net, mode: data.mode, players: data.players, myId,
       mySlot: me.slot || 0, slotCount: (data.players || []).length, arenaOffset: data.arenaOffset || 0,
-      weapon: statsFor(S.equipped), upgrades: upgOf(S.equipped)
+      weapon: statsFor(S.equipped), weapon2: secondaryStats(), upgrades: upgOf(S.equipped)
     });
   }
 
@@ -853,6 +865,11 @@ LW.app = (function () {
 
   function boot() {
     load();
+    try {
+      const today = new Date().toDateString();
+      if (S.lastDaily !== today) { S.lastDaily = today; S.coins = (S.coins || 0) + 150; S.dailyBonus = 150; save(); }
+      else S.dailyBonus = 0;
+    } catch (e) {}
     appEl = document.getElementById("app");
     LW.engine.init(document.getElementById("gl"));
     LW.engine.setFov(S.fov || 70);
