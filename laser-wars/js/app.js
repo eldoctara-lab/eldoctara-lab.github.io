@@ -418,8 +418,10 @@ LW.app = (function () {
     H.wname.textContent = s.weapon + (s.weapon2 ? " · " + s.weapon2 + " ⇄" : "");
     H.cross.style.setProperty("--wc", s.weaponColor || "#39f2ff");
     drawRadar(s.blips);
-    if (H.flashn) { H.flashn.textContent = (s.flash == null ? 0 : s.flash); }
-    const fb = $("[data-flash]", hudEl); if (fb) fb.classList.toggle("off", !s.flash || s.flashCd > 0);
+    const fnEl = hudEl.querySelector("[data-flashn]");
+    if (fnEl) fnEl.textContent = (s.flash == null ? 0 : s.flash);
+    const fbEl = hudEl.querySelector("[data-flash]");
+    if (fbEl) fbEl.classList.toggle("off", !s.flash || s.flashCd > 0);
     if (s.boss) {
       H.bossbar.classList.remove("hidden");
       H.bossname.textContent = s.bossName;
