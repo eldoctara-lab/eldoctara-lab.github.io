@@ -417,6 +417,41 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
     return dx * dx + dz * dz < ANIM_RANGE * ANIM_RANGE;
   }
 
+  // The crowd is the biggest single cost in a frame: every body is a handful of skinned meshes and each
+  // one is drawn a second time into the sun's shadow map, whether it is standing on top of the player or
+  // thirty metres up the block. Only bodies close enough for their shadow to read keep a shadow.
+  const SHADOW_RANGE = 24;
+  const shadowBodies = [];
+  let shadowT = 0;
+  function collectShadowBodies() {
+    shadowBodies.length = 0;
+    for (const list of [peds, idlers, sitters, waiters]) {
+      for (const e of list) {
+        const g = e && (e.group || e);
+        if (!g || !g.traverse) continue;
+        const meshes = [];
+        g.traverse((o) => { if ((o.isMesh || o.isSkinnedMesh) && o.castShadow) meshes.push(o); });
+        if (meshes.length) shadowBodies.push({ group: g, meshes, on: true });
+      }
+    }
+  }
+  function shadowCull(pp, force) {
+    if (!pp) return;
+    if (force || shadowBodies.length !== peds.length + idlers.length + sitters.length + waiters.length) collectShadowBodies();
+    const px = pp.x;
+    const pz = pp.z;
+    const r2 = SHADOW_RANGE * SHADOW_RANGE;
+    for (const b of shadowBodies) {
+      const dx = b.group.position.x - px;
+      const dz = b.group.position.z - pz;
+      const on = dx * dx + dz * dz < r2;
+      if (on !== b.on) {
+        b.on = on;
+        for (const m of b.meshes) m.castShadow = on;
+      }
+    }
+  }
+
   return {
     stand,
     seat,
@@ -426,9 +461,15 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       return group;
     },
     ready: () => ready,
+    shadowCull: (pp, force) => shadowCull(pp, force),
+    shadowCasters: () => shadowBodies.reduce((n, b) => n + (b.on ? 1 : 0), 0),
+    shadowRestore: () => { for (const b of shadowBodies) { if (!b.on) { b.on = true; for (const m of b.meshes) m.castShadow = true; } } },
     onReady(fn) { if (ready) { try { fn(); } catch (e) { console.warn('peds ready cb', e && e.message); } } else readyFns.push(fn); },
     update(dt, opts = {}) {
       let ticked = 0;
+      // four times a second is enough for a shadow that appears at 24 m, and cheap
+      shadowT += dt;
+      if (opts.playerPos && shadowT > 0.25 && !opts.noShadowCull) { shadowT = 0; shadowCull(opts.playerPos); }
       // the bus: everybody waiting at a stop turns toward it as it comes in, and turns back when it goes
       const bus = opts.bus;
       for (const w of waiters) {
