@@ -164,3 +164,6 @@ A balcony with a flat wall behind it is a shelf, and the last pass left it at th
 
 ### Two people talking outside the arcade
 Every standing body on the street was either behind the player or twenty metres down the block, so the pavement the opening camera looks at had nobody on it. Two bodies from the same crowd now stand facing each other outside the arcade at z 30.5 and 31.7, on the idle clip. Spawned last, so every rng draw above them stays exactly where it was. A/B in one run with `__talkersShow(false)`: 4,056 of the 45,000 pixels in the box around them change by more than 8/255, and 10,515 across the frame once the walking crowd's own motion is included.
+
+### The pair outside the arcade turn their heads
+Two people standing still on a pavement are two statues. Both of them now turn their heads slowly, on their own phase, driven on top of the idle clip with a bone rotation and nothing else. Measured by stepping the sim with `__step(60)` and reading the head bone between steps: talker one sweeps -0.150 to +0.185 rad of yaw, talker two -0.242 to +0.185, over eight seconds. Worth writing down for the next pass: in the headless run the sim clock barely moves on its own (0.05 s of sim time after several seconds of wall time), so a gesture has to be measured with `__step()`, not by waiting.
