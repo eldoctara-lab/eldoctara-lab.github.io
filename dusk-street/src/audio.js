@@ -135,6 +135,23 @@ export class Sound {
       musicBeatLfo.start();
       this.carMusic = { gain: musicGain, filter: musicFilter, osc: musicOsc, sub: musicSub, beat: musicBeat, step: 0, t: 0, scale: 1 };
 
+      // a radio inside the deli, coming out of the doorway: a tinny little tune on a bandpass, so it
+      // sounds like a speaker behind a counter and not like a synth in the street. Six notes, no samples.
+      const tuneOsc = ctx.createOscillator();
+      tuneOsc.type = 'triangle';
+      tuneOsc.frequency.value = 523.25;
+      const tuneFilter = ctx.createBiquadFilter();
+      tuneFilter.type = 'bandpass';
+      tuneFilter.frequency.value = 1150;
+      tuneFilter.Q.value = 1.7;
+      const tuneGain = ctx.createGain();
+      tuneGain.gain.value = 0;
+      tuneOsc.connect(tuneFilter);
+      tuneFilter.connect(tuneGain);
+      tuneGain.connect(master);
+      tuneOsc.start();
+      this.shopTune = { gain: tuneGain, osc: tuneOsc, step: 0, t: 0, mute: false };
+
 
       // traffic passing on the road: a low roar that comes up and fades away with the nearest car, so
       // a car going by is something you hear and not only something you see
@@ -455,7 +472,7 @@ export class Sound {
     o.stop(t + decay + 0.05); o2.stop(t + decay + 0.05);
   }
 
-  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, nearCrossing = 0, nearVent = 0, shopKind = '', shopNear = 0 }) {
+  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, nearCrossing = 0, nearVent = 0, shopKind = '', shopNear = 0, nearDeli = 0 }) {
     // the mix hook the probes read is defined in main.js after this module has already been constructed,
     // so wrap it on the first frame: the step count then shows up in __mix without touching that file
     if (!this.mixHooked && typeof window.__mix === 'function') {
@@ -483,6 +500,24 @@ export class Sound {
     }
     // somebody's stereo: the bass that comes at you from a car with the windows down, louder as it gets
     // nearer and gone the moment it is past. Steps a four-note riff so it never sits on one tone.
+    // the deli radio: six notes, stepping, and it dies off by the kerb
+    if (this.shopTune) {
+      const st = this.shopTune;
+      const nd = nearDeli < 0 ? 0 : nearDeli > 1 ? 1 : nearDeli;
+      st.gain.gain.setTargetAtTime(inside || st.mute ? 0 : Math.pow(nd, 1.3) * 0.055, now, 0.25);
+      if (nd > 0.02 && !inside) {
+        st.t += dt;
+        if (st.t > 0.27) {
+          st.t -= 0.27;
+          st.step = (st.step + 1) % 6;
+          const TUNE = [523.25, 587.33, 659.25, 587.33, 523.25, 392.0];
+          st.osc.frequency.setTargetAtTime(TUNE[st.step], now, 0.02);
+        }
+      } else {
+        st.t = 0;
+        st.step = 0;
+      }
+    }
     if (this.carMusic) {
       const cm = this.carMusic;
       const nc = nearCar < 0 ? 0 : nearCar > 1 ? 1 : nearCar;
