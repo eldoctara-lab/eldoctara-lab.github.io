@@ -405,6 +405,7 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
   }
 
   let lastTicked = 0;
+  let dashCount = 0;
   let bumpCount = 0;
   // far from the camera a walking skeleton costs the same as one right in front of it. Anything past
   // this distance keeps moving but stops animating, which is what makes a bigger crowd affordable.
@@ -479,6 +480,43 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
           if (p.flinch.t <= 0 && Math.abs(rel) < 0.06) {
             p.group.rotation.y = p.flinch.base;
             p.flinch = null;
+          }
+          continue;
+        }
+        // a car bearing down on somebody: they break and get out of its path toward the nearest kerb,
+        // then carry on. Only while it is actually moving at them, so a parked car does not empty the
+        // pavement, and with a cooldown so one pass does not send the same person running twice.
+        const cv = opts.car;
+        if (p.dashCool > 0) p.dashCool = Math.max(0, p.dashCool - dt);
+        if (!p.dash && cv && cv.speed > 1.6 && !(p.dashCool > 0)) {
+          const ddx = p.group.position.x - cv.x;
+          const ddz = p.group.position.z - cv.z;
+          const dd = Math.hypot(ddx, ddz);
+          if (dd < 7.5 && dd > 0.01) {
+            const ahead = (ddx * Math.sin(cv.yaw) + ddz * Math.cos(cv.yaw)) / dd;
+            if (ahead > 0.45) {
+              p.dash = { t: 1.1, dir: p.group.position.x >= 0 ? 1 : -1 };
+              p.dashCool = 2.2;
+              dashCount++;
+            }
+          }
+        }
+        if (p.dash) {
+          p.dash.t -= dt;
+          const want = Math.atan2(cv.x - p.group.position.x, cv.z - p.group.position.z);
+          let rel = want - p.group.rotation.y;
+          while (rel > Math.PI) rel -= Math.PI * 2;
+          while (rel < -Math.PI) rel += Math.PI * 2;
+          p.group.rotation.y += rel * (1 - Math.exp(-10 * dt));
+          if (p.crossing) {
+            p.group.position.x = Math.max(-10.2, Math.min(10.2, p.group.position.x + 3.4 * dt * p.dash.dir));
+          } else {
+            p.baseX = Math.max(-10.2, Math.min(10.2, p.baseX + 3.4 * dt * p.dash.dir));
+            p.group.position.x = p.baseX + p.side;
+          }
+          if (p.dash.t <= 0) {
+            p.group.rotation.y = p.crossing ? (p.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (p.dir > 0 ? 0 : Math.PI);
+            p.dash = null;
           }
           continue;
         }
@@ -593,6 +631,9 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
     flinchState: () => peds.map((p, i) => (p.flinch
       ? { i, t: +p.flinch.t.toFixed(2), turned: +(p.group.rotation.y - p.flinch.base).toFixed(3) }
       : null)).filter(Boolean),
+    // test hook: how many people have jumped out of the car's path, and who is moving right now
+    dashes: () => dashCount,
+    dashState: () => peds.map((p, i) => (p.dash ? { i, t: +p.dash.t.toFixed(2), x: +p.group.position.x.toFixed(2) } : null)).filter(Boolean),
     // test hook: how many times the player has walked into somebody, and who is reacting right now
     bumps: () => bumpCount,
     bumpState: () => peds.map((p, i) => (p.bump
