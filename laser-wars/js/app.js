@@ -349,7 +349,9 @@ LW.app = (function () {
     aim.addEventListener("pointerup", () => { LW.play.setAim(false); aim.classList.remove("on"); });
     aim.addEventListener("pointercancel", () => { LW.play.setAim(false); aim.classList.remove("on"); });
     $("[data-reload]", hudEl).onclick = () => LW.play.startReload();
-    $("[data-flash]", hudEl).onclick = () => { LW.play.useFlash(); };
+    $("[data-flash]", hudEl).onclick = () => {
+      if (LW.play.useFlash()) syncFlash();
+    };
     $("[data-swap]", hudEl).onclick = () => { if (!LW.play.swapWeapon()) toast("مفيش سلاح احتياطي — اشتري سلاح تاني من الورشة"); };
     $("[data-pause]", hudEl).onclick = togglePause;
     $("[data-resume]", hudEl).onclick = togglePause;
@@ -363,6 +365,15 @@ LW.app = (function () {
       lastX = e.clientX; lastY = e.clientY;
     });
     hudEl.addEventListener("pointerup", () => dragging = false);
+  }
+
+  function syncFlash() {
+    if (!hudEl) return;
+    const st = LW.play.state;
+    const fn = hudEl.querySelector("[data-flashn]");
+    if (fn && st) fn.textContent = st.flash;
+    const fb = hudEl.querySelector("[data-flash]");
+    if (fb && st) fb.classList.toggle("off", !st.flash || st.flashCd > 0);
   }
 
   function startFiring() {
@@ -470,7 +481,7 @@ LW.app = (function () {
     else if (type === "heal") feed("+١٠ صحة");
     else if (type === "dead") feed("اتضربت…");
     else if (type === "bossDown") feed("وقّعت الزعيم! 🔥");
-    else if (type === "flash") { if (H.flashov) { H.flashov.classList.add("on"); setTimeout(() => H.flashov.classList.remove("on"), 260); } feed("فلاش! الدرونات اتلخبطت"); }
+    else if (type === "flash") { syncFlash(); if (H.flashov) { H.flashov.classList.add("on"); setTimeout(() => H.flashov.classList.remove("on"), 260); } feed("فلاش! الدرونات اتلخبطت"); }
     else if (type === "flashFail") feed("الفلاش مش جاهز");
     else if (type === "end") onMatchEnd(data);
   }
