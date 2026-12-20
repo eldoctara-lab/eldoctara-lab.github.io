@@ -1794,6 +1794,46 @@ export function buildWorld(scene, { mobile = false } = {}) {
       }
     }
   }
+  // ---------------- street bins ----------------
+  // The pavement had no litter furniture at all: you could walk the whole block and never see a bin.
+  // Five on fixed spots by the kerb (a fixed list, no rng draws), dark green with a black lid, so the kerb
+  // line reads as a street and not as a corridor.
+  const binsGroup = new THREE.Group();
+  binsGroup.name = 'bins';
+  {
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4a7361, roughness: 0.75, emissive: 0x1c2b24 });
+    const lidMat = new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.6, emissive: 0x121619 });
+    const bagMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.95, emissive: 0x0a0b0d });
+    const bodyGeo = new THREE.CylinderGeometry(0.235, 0.205, 0.66, 12);
+    const lidGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.07, 12);
+    const bagGeo = new THREE.SphereGeometry(0.2, 8, 6);
+    const binSpots = [[7.15, 14.0], [7.15, 41.5], [-7.15, -3.0], [-7.15, 26.0], [8.85, 17.0]];
+    for (let i = 0; i < binSpots.length; i++) {
+      const [bx, bz] = binSpots[i];
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.33;
+      g.add(body);
+      const lid = new THREE.Mesh(lidGeo, lidMat);
+      lid.position.y = 0.695;
+      g.add(lid);
+      if (i === 1) { // one bin has a bag leaning against it, so the row does not read as a set of copies
+        const bag = new THREE.Mesh(bagGeo, bagMat);
+        bag.scale.set(1, 0.85, 1.05);
+        bag.position.set(-0.42, 0.17, 0.1);
+        g.add(bag);
+      }
+      g.position.set(bx, 0.24, bz);
+      g.rotation.y = (bx + bz) * 0.5;
+      binsGroup.add(g);
+    }
+  }
+  buildingGroup.add(binsGroup);
+  if (typeof window !== 'undefined') {
+    window.__bins = () => ({ n: binsGroup.children.length, show: binsGroup.visible });
+    window.__binsShow = (v) => { binsGroup.visible = !!v; return binsGroup.visible; };
+  }
+
   // ---------------- pigeons ----------------
   // The pavement had nothing small and alive on it. Eight pigeons on the kerb that lift off when you get
   // close, on fixed spots taken from the building index (no rng), so the street stays deterministic.
@@ -1953,6 +1993,9 @@ export function buildWorld(scene, { mobile = false } = {}) {
   return {
     root, colliders, lamps, sun, sky, update, SUN_DIR, shops, benchSpots, refreshEnv,
     signal: () => signal.state, signalZ: -44, cart: CART,
+    bins: () => ({ n: binsGroup.children.length, show: binsGroup.visible,
+      list: binsGroup.children.map((g) => ({ x: +g.position.x.toFixed(2), z: +g.position.z.toFixed(2) })) }),
+    binsShow: (v) => { binsGroup.visible = !!v; return binsGroup.visible; },
     pigeons: () => pigeons.map((p) => ({ s: p.state, y: +p.g.position.y.toFixed(2), x: +p.g.position.x.toFixed(1), z: +p.g.position.z.toFixed(1) })),
     cat: () => ({ x: CAT.x, z: CAT.z, yaw: CAT.yaw, tail: catTail ? +catTail.rotation.y.toFixed(3) : null }),
     tvs: () => tvWindows.map((w) => ({ e: +w.mat.emissiveIntensity.toFixed(2),
