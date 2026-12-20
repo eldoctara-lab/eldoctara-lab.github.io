@@ -226,3 +226,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .daily{text-align:center;font-size:12.5px;color:var(--gold);margin:-6px 0 12px}
 .radar{position:absolute;top:calc(56px + var(--safe-t));left:10px;width:92px;height:92px;border-radius:50%;
   background:rgba(6,12,22,.45);border:1px solid rgba(57,242,255,.22);backdrop-filter:blur(4px)}
+.inapp{margin:14px 0;padding:12px 14px;border-radius:14px;background:rgba(255,61,61,.09);border:1px solid rgba(255,61,61,.3)}
+.inapp b{color:#ffb3b3;font-size:13.5px}
+.inapp p{margin:6px 0 8px;font-size:12.5px;color:#f3c7c7;line-height:1.7}
