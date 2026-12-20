@@ -5,9 +5,9 @@ window.LW = window.LW || {};
 LW.app = (function () {
   const S_KEY = "lw_save_v1";
   const S = {
-    coins: 0, owned: { viper: 1 }, upgrades: {}, equipped: "viper", best: 0, name: "",
+    coins: 0, owned: { viper: 1, onyx: 1 }, upgrades: {}, equipped: "viper", best: 0, name: "",
     sens: 1, sound: true, music: true, vibe: true, fov: 70, matches: 0,
-    xp: 0, soloMode: "waves", attach: {}, attachOwned: {}, secondary: null, lastDaily: 0
+    xp: 0, soloMode: "waves", attach: {}, attachOwned: {}, secondary: "onyx", lastDaily: 0
   };
   let screenEl = null, appEl = null, hudEl = null, gameLayer = null;
   let lastResult = null, adShownAt = 0, owner = false, pendingStart = null;
@@ -599,7 +599,7 @@ LW.app = (function () {
     el.querySelector("[data-reset]").onclick = () => {
       if (!confirm(LW.STRINGS.resetSure)) return;
       localStorage.removeItem(S_KEY);
-      Object.assign(S, { coins: 0, owned: { viper: 1 }, upgrades: {}, equipped: "viper", best: 0, matches: 0 });
+      Object.assign(S, { coins: 0, owned: { viper: 1, onyx: 1 }, upgrades: {}, equipped: "viper", secondary: "onyx", best: 0, matches: 0, xp: 0 });
       save(); home();
     };
     show(el);
