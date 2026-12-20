@@ -98,6 +98,43 @@ export class Sound {
       ambGain.connect(master);
       amb.start();
       this.ambience = { gain: ambGain, filter: ambFilter };
+      // a car going past with its windows down: a bass line you hear before the car arrives and for a
+      // second after it has gone. It only exists while a car is close, and it beats instead of droning,
+      // because a drone is a fridge and a beat is somebody else's music. Four notes, no samples.
+      const musicOsc = ctx.createOscillator();
+      musicOsc.type = 'triangle';
+      musicOsc.frequency.value = 55;
+      const musicSub = ctx.createOscillator();
+      musicSub.type = 'sine';
+      musicSub.frequency.value = 27.5;
+      const musicSubGain = ctx.createGain();
+      musicSubGain.gain.value = 0.5;
+      const musicFilter = ctx.createBiquadFilter();
+      musicFilter.type = 'lowpass';
+      musicFilter.frequency.value = 210;
+      musicFilter.Q.value = 1.2;
+      const musicBeat = ctx.createGain();
+      musicBeat.gain.value = 0.55;
+      const musicBeatLfo = ctx.createOscillator();
+      musicBeatLfo.type = 'sine';
+      musicBeatLfo.frequency.value = 1.9;
+      const musicBeatDepth = ctx.createGain();
+      musicBeatDepth.gain.value = 0.45;
+      const musicGain = ctx.createGain();
+      musicGain.gain.value = 0;
+      musicOsc.connect(musicFilter);
+      musicSub.connect(musicSubGain);
+      musicSubGain.connect(musicFilter);
+      musicFilter.connect(musicBeat);
+      musicBeat.connect(musicGain);
+      musicGain.connect(master);
+      musicBeatLfo.connect(musicBeatDepth);
+      musicBeatDepth.connect(musicBeat.gain);
+      musicOsc.start();
+      musicSub.start();
+      musicBeatLfo.start();
+      this.carMusic = { gain: musicGain, filter: musicFilter, osc: musicOsc, sub: musicSub, beat: musicBeat, step: 0, t: 0, scale: 1 };
+
 
       // traffic passing on the road: a low roar that comes up and fades away with the nearest car, so
       // a car going by is something you hear and not only something you see
@@ -443,6 +480,27 @@ export class Sound {
       const nc = nearCar < 0 ? 0 : nearCar > 1 ? 1 : nearCar;
       this.passing.gain.gain.setTargetAtTime(nc * 0.22, now, 0.18);
       this.passing.filter.frequency.setTargetAtTime(300 + nc * 520, now, 0.25);
+    }
+    // somebody's stereo: the bass that comes at you from a car with the windows down, louder as it gets
+    // nearer and gone the moment it is past. Steps a four-note riff so it never sits on one tone.
+    if (this.carMusic) {
+      const cm = this.carMusic;
+      const nc = nearCar < 0 ? 0 : nearCar > 1 ? 1 : nearCar;
+      const want = nc > 0.12 ? Math.pow(nc, 1.5) * 0.08 * cm.scale : 0;
+      cm.gain.gain.setTargetAtTime(want, now, 0.22);
+      if (want > 0.004) {
+        cm.t += dt;
+        if (cm.t > 0.30) {
+          cm.t -= 0.30;
+          cm.step = (cm.step + 1) % 4;
+          const RIFF = [55, 55, 65.41, 49];
+          cm.osc.frequency.setTargetAtTime(RIFF[cm.step], now, 0.03);
+          cm.sub.frequency.setTargetAtTime(RIFF[cm.step] / 2, now, 0.03);
+        }
+      } else {
+        cm.t = 0;
+        cm.step = 0;
+      }
     }
     if (this.crowd) {
       const np = nearPed < 0 ? 0 : nearPed > 1 ? 1 : nearPed;
