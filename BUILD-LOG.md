@@ -167,3 +167,6 @@ Every standing body on the street was either behind the player or twenty metres 
 
 ### The pair outside the arcade turn their heads
 Two people standing still on a pavement are two statues. Both of them now turn their heads slowly, on their own phase, driven on top of the idle clip with a bone rotation and nothing else. Measured by stepping the sim with `__step(60)` and reading the head bone between steps: talker one sweeps -0.150 to +0.185 rad of yaw, talker two -0.242 to +0.185, over eight seconds. Worth writing down for the next pass: in the headless run the sim clock barely moves on its own (0.05 s of sim time after several seconds of wall time), so a gesture has to be measured with `__step()`, not by waiting.
+
+### The deli radio, heard from the pavement
+A shop with the lights on and a doorway you can walk into had no sound coming out of it. The deli now plays a six-note tinny loop through a 1150 Hz bandpass, loudest at the doorway and gone by the kerb, stepping every 0.27 s. Measured at the door with `__audioProbe('deliDoor')` twice in one run, `__shopTuneShow(false)` between them: master RMS 0.0094 -> 0.0110, peak 0.0329 -> 0.0396, layer gain 0.055 at the door and 0 on the road. A shop radio should be the quietest thing on the street, and that is about where it sits.
