@@ -223,3 +223,4 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .chip{font-family:inherit;font-size:11.5px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:#cfe0f2}
 .chip.on{background:rgba(57,242,255,.2);border-color:var(--cy);color:#fff}
 .chip.buy{border-color:rgba(255,209,102,.4);color:var(--gold)}
+.daily{text-align:center;font-size:12.5px;color:var(--gold);margin:-6px 0 12px}
