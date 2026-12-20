@@ -778,4 +778,6 @@ LW.app = (function () {
   return { boot, home, settings, armory, howto, multiHome, maybeShowAd, get save() { return S; } };
 })();
 
-window.addEventListener("load", function () { try { LW.app.boot(); } catch (e) { console.error(e); } });
+function startApp() { try { LW.app.boot(); } catch (e) { console.error(e); } }
+if (document.readyState === "complete" || document.readyState === "interactive") startApp();
+else window.addEventListener("load", startApp);
