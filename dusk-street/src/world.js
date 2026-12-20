@@ -863,6 +863,77 @@ export function buildWorld(scene, { mobile = false } = {}) {
       lamps.push(new THREE.Vector3(headX, 7.2, z));
     }
   }
+  // Banners on the lamp posts. The block had lamps, cables and shopfronts, and above head height nothing
+  // that said this is a street with businesses on it. A banner hung to face down the street is the one
+  // piece of dressing the chase camera looks straight at, so it reads from the opening frame. Fixed list
+  // of posts (no rng draws), two cloth colours, and a small emissive term so it still shows at night.
+  const bannerParts = [];
+  const bracketParts = [];
+  {
+    const cloth = (base, stripe, ink) => {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 320;
+      const x = c.getContext('2d');
+      x.fillStyle = base;
+      x.fillRect(0, 0, 128, 320);
+      x.fillStyle = stripe;
+      x.fillRect(0, 0, 128, 54);
+      x.fillRect(0, 300, 128, 20);
+      // lettering bars rather than real text: this is 0.86 m of cloth at 10 m, and bars read as a
+      // printed banner where small type turns to mush
+      x.fillStyle = ink;
+      x.fillRect(22, 92, 84, 26);
+      x.fillRect(30, 134, 68, 16);
+      x.fillRect(30, 162, 46, 16);
+      x.fillStyle = stripe;
+      x.beginPath();
+      x.arc(64, 232, 34, 0, Math.PI * 2);
+      x.fill();
+      const t = new THREE.CanvasTexture(c);
+      t.anisotropy = 4;
+      return t;
+    };
+    const texA = cloth('#1c3f5e', '#e8b04a', '#f2ede2');
+    const texB = cloth('#5c1f2a', '#f0d9a8', '#f6f1e6');
+    const matA = new THREE.MeshStandardMaterial({ map: texA, emissive: 0xffffff, emissiveMap: texA, emissiveIntensity: 0.78, roughness: 0.82, side: THREE.DoubleSide });
+    const matB = new THREE.MeshStandardMaterial({ map: texB, emissive: 0xffffff, emissiveMap: texB, emissiveIntensity: 0.78, roughness: 0.82, side: THREE.DoubleSide });
+    const spots = [[1, 44], [1, 20], [1, -32], [-1, 38], [-1, 6], [-1, -58]];
+    const geo = new THREE.PlaneGeometry(1.15, 2.9);
+    for (let i = 0; i < spots.length; i++) {
+      const [side, z] = spots[i];
+      const px = side * (ROAD_HALF + 4.4);
+      // the cloth hangs on the road side of the post, facing down the street
+      const bx = px - side * 2.0;
+      const banner = new THREE.Mesh(geo, i % 2 ? matB : matA);
+      banner.position.set(bx, 4.3, z + 0.02);
+      banner.rotation.y = Math.PI;
+      banner.castShadow = false;
+      root.add(banner);
+      // a soft halo behind the cloth: at dusk a printed banner on a dark post reads as a coloured slab
+      // unless something around it says it is lit from behind
+      const halo = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.9, 3.9),
+        new THREE.MeshBasicMaterial({ map: glowTex, color: i % 2 ? 0xffd9b0 : 0x9fd0ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      );
+      halo.position.set(bx - side * 0.02, 4.3, z - 0.06);
+      halo.rotation.y = Math.PI;
+      halo.renderOrder = 2;
+      root.add(halo);
+      bannerParts.push(halo);
+      bracketParts.push({ geo: new THREE.BoxGeometry(2.1, 0.06, 0.06), matrix: new THREE.Matrix4().makeTranslation(px - side * 1.02, 5.78, z) });
+      bracketParts.push({ geo: new THREE.BoxGeometry(0.9, 0.04, 0.04), matrix: new THREE.Matrix4().makeTranslation(bx, 5.74, z) });
+      bannerParts.push(banner);
+    }
+    const bracket = new THREE.Mesh(mergeGeoms(bracketParts), new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.6, metalness: 0.6 }));
+    bracket.castShadow = false;
+    root.add(bracket);
+  }
+  if (typeof window !== 'undefined') {
+    window.__banners = () => ({ n: bannerParts.length, show: bannerParts.length ? bannerParts[0].visible : false });
+    window.__bannersShow = (v) => { for (const b of bannerParts) b.visible = !!v; return bannerParts.length ? bannerParts[0].visible : false; };
+  }
+
   const poleMesh = new THREE.Mesh(mergeGeoms(lampPoleParts), new THREE.MeshStandardMaterial({ color: 0x24282f, roughness: 0.55, metalness: 0.7 }));
   poleMesh.castShadow = false;
   root.add(poleMesh);
