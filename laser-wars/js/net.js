@@ -22,7 +22,7 @@ LW.net = (function () {
     sdp.split(/\r?\n/).forEach(l => {
       if (l.startsWith("a=ice-ufrag:")) o.uf = l.slice(12);
       else if (l.startsWith("a=ice-pwd:")) o.p = l.slice(10);
-      else if (l.startsWith("a=fingerprint:")) o.fp = l.split(" ").slice(1).join(" ");
+      else if (l.startsWith("a=fingerprint:")) o.fp = l.slice(14);
       else if (l.startsWith("a=setup:")) o.s = l.slice(8);
       else if (l.startsWith("a=candidate:")) {
         const c = l.slice(12);
