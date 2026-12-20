@@ -209,3 +209,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 
 .hint{position:absolute;font-size:26px;color:var(--red);text-shadow:0 0 14px rgba(255,61,61,.8);animation:pulse 1s infinite}
 @keyframes pulse{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
+
+/* level + gunsmith */
+.lvl{display:flex;align-items:center;gap:8px;margin:0 auto 14px;max-width:280px;font-size:12px;color:var(--muted)}
+.lvl-track{flex:1;height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
+.lvl-track i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),#7fe4ff);border-radius:6px}
+.xpnote{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.gunsmith{margin:14px 0 4px;padding:10px;border-radius:14px;background:rgba(57,242,255,.05);border:1px solid rgba(57,242,255,.16)}
+.gs-title{font-size:12.5px;color:var(--cy);font-weight:800;margin-bottom:8px}
+.gs-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.gs-label{font-size:11.5px;color:var(--muted);min-width:52px}
+.gs-chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-family:inherit;font-size:11.5px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:#cfe0f2}
+.chip.on{background:rgba(57,242,255,.2);border-color:var(--cy);color:#fff}
+.chip.buy{border-color:rgba(255,209,102,.4);color:var(--gold)}
