@@ -229,3 +229,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .inapp{margin:14px 0;padding:12px 14px;border-radius:14px;background:rgba(255,61,61,.09);border:1px solid rgba(255,61,61,.3)}
 .inapp b{color:#ffb3b3;font-size:13.5px}
 .inapp p{margin:6px 0 8px;font-size:12.5px;color:#f3c7c7;line-height:1.7}
+.flashbtn{position:relative;font-size:17px}
+.flashbtn b{position:absolute;bottom:2px;right:6px;font-size:10px;color:var(--gold)}
+.flashbtn.off{opacity:.4}
+.flashov{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .12s}
+.flashov.on{opacity:.85}
