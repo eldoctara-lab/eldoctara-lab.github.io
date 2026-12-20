@@ -236,6 +236,7 @@ LW.app = (function () {
       <div class="feed" data-feed></div>
       <div class="combo hidden" data-combo></div>
       <div class="crosshair" data-cross><i></i><i></i><i></i><i></i><b></b></div>
+      <div class="hint hidden" data-hint><span data-hintarrow>◀</span></div>
       <div class="dmgvig" data-vig></div>
       <div class="respawn hidden" data-respawn></div>
       <div class="hud-bottom">
@@ -259,6 +260,7 @@ LW.app = (function () {
       bossbar: $("[data-bossbar]", hudEl), bossname: $("[data-bossname]", hudEl), bosshp: $("[data-bosshp]", hudEl),
       feed: $("[data-feed]", hudEl), combo: $("[data-combo]", hudEl), cross: $("[data-cross]", hudEl),
       vig: $("[data-vig]", hudEl), respawn: $("[data-respawn]", hudEl),
+      hint: $("[data-hint]", hudEl), hintArrow: $("[data-hintarrow]", hudEl),
       hp: $("[data-hp]", hudEl), hpnum: $("[data-hpnum]", hudEl), ammo: $("[data-ammo]", hudEl), wname: $("[data-wname]", hudEl),
       pauseov: $("[data-pauseov]", hudEl)
     };
@@ -325,6 +327,18 @@ LW.app = (function () {
     else H.combo.classList.add("hidden");
     if (s.mode !== "solo" && s.respawnIn > 0) { H.respawn.classList.remove("hidden"); H.respawn.textContent = "بترجع بعد " + s.respawnIn + "…"; }
     else H.respawn.classList.add("hidden");
+    if (H.hint) {
+      const h = s.hint;
+      if (h && !h.onScreen) {
+        H.hint.classList.remove("hidden");
+        const right = h.deg > 0;
+        H.hintArrow.textContent = right ? "▶" : "◀";
+        H.hint.style.left = right ? "auto" : "8px";
+        H.hint.style.right = right ? "8px" : "auto";
+        H.hint.style.top = "46%";
+        H.hint.title = Math.abs(h.deg) + "°";
+      } else H.hint.classList.add("hidden");
+    }
   }
 
   function feed(text) {
