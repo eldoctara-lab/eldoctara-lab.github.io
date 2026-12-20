@@ -10,7 +10,7 @@ LW.app = (function () {
     xp: 0, soloMode: "waves", attach: {}, attachOwned: {}, secondary: "onyx", lastDaily: 0, seenIntro: 0
   };
   let screenEl = null, appEl = null, hudEl = null, gameLayer = null;
-  let lastResult = null, adShownAt = 0, owner = false, pendingStart = null;
+  let lastResult = null, adShownAt = 0, owner = false, pendingStart = null, installEvt = null;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -159,11 +159,22 @@ LW.app = (function () {
         </div>
       </div>
       ${inAppBrowser() ? openInChromeHint() : ""}
+      <button class="bigbtn wide hidden" data-install>📲 ثبّت اللعبة على الشاشة الرئيسية</button>
       <div class="foot">
         <div class="credit">${esc(LW.STRINGS.credit)}</div>
       </div>
     </div>`);
     wireCopy(el);
+    const inst = el.querySelector("[data-install]");
+    if (inst) {
+      if (installEvt) inst.classList.remove("hidden");
+      inst.onclick = async () => {
+        if (!installEvt) return;
+        installEvt.prompt();
+        try { await installEvt.userChoice; } catch (e) {}
+        installEvt = null; inst.classList.add("hidden");
+      };
+    }
     el.querySelector("[data-solo]").onclick = () => { LW.audio.tap(); soloReady(); };
     el.querySelector("[data-multi]").onclick = () => { LW.audio.tap(); multiHome(); };
     el.querySelector("[data-armory]").onclick = () => { LW.audio.tap(); armory(); };
@@ -263,6 +274,16 @@ LW.app = (function () {
       </div>
     </div>`);
     wireCopy(el);
+    const inst = el.querySelector("[data-install]");
+    if (inst) {
+      if (installEvt) inst.classList.remove("hidden");
+      inst.onclick = async () => {
+        if (!installEvt) return;
+        installEvt.prompt();
+        try { await installEvt.userChoice; } catch (e) {}
+        installEvt = null; inst.classList.add("hidden");
+      };
+    }
     el.querySelector("[data-back]").onclick = () => { pendingStart = null; home(); };
     el.querySelector("[data-retry]").onclick = async () => {
       LW.audio.tap();
@@ -968,6 +989,7 @@ LW.app = (function () {
     window.addEventListener("resize", () => LW.engine.resize());
     window.addEventListener("orientationchange", () => setTimeout(() => LW.engine.resize(), 300));
     document.addEventListener("pointerdown", () => LW.audio.resume(), { once: true });
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; const b = document.querySelector("[data-install]"); if (b) b.classList.remove("hidden"); });
     LW.net.on("lobby", () => {
       if (LW.net.role === "host" && (currentScreen === "lobby" || currentScreen === "pair")) renderLobby();
     });
