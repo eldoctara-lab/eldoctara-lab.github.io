@@ -1088,6 +1088,63 @@ export function buildWorld(scene, { mobile = false } = {}) {
   tl.rotation.y = -Math.PI * 0.5;
   root.add(tl);
 
+  // ---------------- the kerb where the player first stands ----------------
+  // The pavement on the opening camera was a lit empty slab: the nearest thing on it was a bin eight metres
+  // away. A hydrant, a drain grate set into the road and a few crates by the wall give the foreground
+  // something to be, and none of it needs a light.
+  const kerbDetail = new THREE.Group();
+  kerbDetail.name = 'kerbDetail';
+  {
+    const hydMat = new THREE.MeshStandardMaterial({ color: 0x8f3a2c, roughness: 0.62, metalness: 0.08 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.45, metalness: 0.35 });
+    const hyd = new THREE.Group();
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.62, 10), hydMat);
+    barrel.position.y = 0.31;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.09, 10), capMat);
+    cap.position.y = 0.66;
+    const bonnet = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6), hydMat);
+    bonnet.position.y = 0.70;
+    bonnet.scale.y = 0.6;
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.2, 8), capMat);
+    armL.rotation.z = Math.PI / 2;
+    armL.position.set(-0.17, 0.46, 0);
+    const armR = armL.clone();
+    armR.position.x = 0.17;
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.08, 10), hydMat);
+    foot.position.y = 0.04;
+    hyd.add(barrel, cap, bonnet, armL, armR, foot);
+    hyd.position.set(7.02, 0.25, 33.6);
+    hyd.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    kerbDetail.add(hyd);
+
+    // the drain: a grate flush with the road, right against the kerb
+    const grate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.05, 0.94),
+      new THREE.MeshStandardMaterial({ color: 0x5d6266, roughness: 0.55, metalness: 0.4 }),
+    );
+    grate.position.set(6.14, 0.03, 32.3);
+    kerbDetail.add(grate);
+    const barMat = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.7 });
+    for (let i = 0; i < 5; i++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.02, 0.06), barMat);
+      bar.position.set(6.14, 0.062, 32.3 - 0.34 + i * 0.17);
+      kerbDetail.add(bar);
+    }
+
+    // crates stacked by the wall, the way they sit outside every shop that takes deliveries
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.86 });
+    for (const [cx, cy, cz, rot] of [[9.5, 0.44, 34.4, 0.18], [9.55, 0.44, 35.2, -0.12], [9.5, 0.95, 34.4, 0.52]]) {
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.62), woodMat);
+      crate.position.set(cx, cy, cz);
+      crate.rotation.y = rot;
+      crate.castShadow = true;
+      kerbDetail.add(crate);
+    }
+  }
+  root.add(kerbDetail);
+  window.__kerbDetail = () => ({ n: kerbDetail.children.length, show: kerbDetail.visible });
+  window.__kerbDetailShow = (v) => { kerbDetail.visible = !!v; return kerbDetail.visible; };
+
   // ---------------- pavement detail ----------------
   // Fixed places, no rng: the buildings' random sequence must not move when props are added.
   const detailMat = new Map();
