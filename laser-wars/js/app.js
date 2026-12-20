@@ -315,10 +315,9 @@ LW.app = (function () {
       <div class="respawn hidden" data-respawn></div>
       <div class="hud-bottom">
         <div class="hpwrap"><div class="hp-track"><i data-hp></i></div><span data-hpnum>100</span></div>
-        <div class="ammo"><b data-ammo>12</b><span data-wname>الأفعى</span></div>
+        <div class="ammo" data-swap title="بدّل السلاح"><b data-ammo>12</b><span data-wname>الأفعى</span></div>
         <div class="btns">
           <button class="rbtn flashbtn" data-flash title="فلاش">⚡<b data-flashn>3</b></button>
-          <button class="rbtn" data-swap title="بدّل السلاح">⇄</button>
           <button class="rbtn" data-reload>↻</button>
           <button class="aimbtn" data-aim>تصويب</button>
           <button class="firebtn" data-fire>اضرب</button>
@@ -353,6 +352,7 @@ LW.app = (function () {
       if (LW.play.useFlash()) syncFlash();
     };
     $("[data-swap]", hudEl).onclick = () => { if (!LW.play.swapWeapon()) toast("مفيش سلاح احتياطي — اشتري سلاح تاني من الورشة"); };
+    $("[data-swap]", hudEl).style.pointerEvents = "auto";
     $("[data-pause]", hudEl).onclick = togglePause;
     $("[data-resume]", hudEl).onclick = togglePause;
     $("[data-quit]", hudEl).onclick = () => { togglePause(); LW.play.stop(); hideGameLayer(); home(); };
