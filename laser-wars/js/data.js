@@ -59,6 +59,24 @@ LW.UPGRADES = [
   { id:"reload", name:"سرعة التلقيم",max:3, cost:(l)=>90*l+70,   pct:0.15, desc:"-١٥٪ وقت التلقيم" }
 ];
 
+LW.ATTACH = {
+  scope: [
+    { id:"none", slot:"scope", name:"من غير منظار", price:0, zoom:1, spread:1 },
+    { id:"x2",   slot:"scope", name:"منظار ×٢",     price:600,  zoom:1.6, spread:0.8 },
+    { id:"x4",   slot:"scope", name:"منظار ×٤",     price:1500, zoom:2.4, spread:0.65 }
+  ],
+  barrel: [
+    { id:"std",   slot:"barrel", name:"ماسورة عادية", price:0,    dmg:1,    rate:1,   spread:1 },
+    { id:"long",  slot:"barrel", name:"ماسورة طويلة", price:900,  dmg:1.18, rate:0.9, spread:0.85 },
+    { id:"short", slot:"barrel", name:"ماسورة قصيرة", price:900,  dmg:0.9,  rate:1.2, spread:1.25 }
+  ],
+  mag: [
+    { id:"std",  slot:"mag", name:"مخزن عادي",  price:0,    mag:1,    reload:1 },
+    { id:"big",  slot:"mag", name:"مخزن كبير",  price:800,  mag:1.35, reload:1.15 },
+    { id:"fast", slot:"mag", name:"تلقيم سريع", price:1100, mag:0.9,  reload:0.7 }
+  ]
+};
+
 LW.STRINGS = {
   app: "حرب الليزر",
   tagline: "موبايلك هو السلاح",
@@ -156,7 +174,14 @@ LW.STRINGS = {
   tip1: "لف الموبايل ببطء… الدرونات بتيجي من كل ناحية.",
   tip2: "كل موجة أصعب من اللي قبلها. خد بالك من الزعيم كل ٥ موجات.",
   tip3: "العملات بتشتري أسلحة أقوى في الورشة.",
-  adWait: "ثانية وهنكمّل…"
+  adWait: "ثانية وهنكمّل…",
+  gunsmith: "تظبيط السلاح",
+  waves: "موجات",
+  endless: "بقاء",
+  level: "المستوى",
+  xp: "خبرة",
+  modeWaves: "موجات (٢٠ موجة وزعماء)",
+  modeEndless: "بقاء (مفيش آخر… أعلى موجة)"
 };
 
 LW.TIPS = [
