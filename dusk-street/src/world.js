@@ -921,6 +921,17 @@ export function buildWorld(scene, { mobile = false } = {}) {
       halo.renderOrder = 2;
       root.add(halo);
       bannerParts.push(halo);
+      // the cloth throws its colour down onto the pavement: a lit banner that leaves the ground under it
+      // untouched reads as a sticker on the wall, and this is the cheapest way to say it is a light
+      const pool = new THREE.Mesh(
+        new THREE.CircleGeometry(3.0, 20),
+        new THREE.MeshBasicMaterial({ map: glowTex, color: i % 2 ? 0xffcf9e : 0x8fc4ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      );
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(bx - side * 0.3, 0.245, z);
+      pool.renderOrder = 1;
+      root.add(pool);
+      bannerParts.push(pool);
       bracketParts.push({ geo: new THREE.BoxGeometry(2.1, 0.06, 0.06), matrix: new THREE.Matrix4().makeTranslation(px - side * 1.02, 5.78, z) });
       bracketParts.push({ geo: new THREE.BoxGeometry(0.9, 0.04, 0.04), matrix: new THREE.Matrix4().makeTranslation(bx, 5.74, z) });
       bannerParts.push(banner);
