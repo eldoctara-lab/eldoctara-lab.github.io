@@ -363,6 +363,12 @@ export class Sound {
       this.shop = { arcade: arcadeGain, fridge: fridgeGain, radio: radioGain, wash: washGain };
 
       this.ready = true;
+      // the mix hook the probes read lives in main.js; carry the step count into it so the layer can be
+      // measured from the page without touching that file
+      const baseMix = window.__mix;
+      if (typeof baseMix === 'function') {
+        window.__mix = () => Object.assign(baseMix(), { pedSteps: this.pedSteps | 0 });
+      }
       if (ctx.state === 'suspended') ctx.resume();
     } catch (err) {
       this.ready = false;
