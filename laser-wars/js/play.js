@@ -34,7 +34,14 @@ LW.play = (function () {
       await videoEl.play().catch(() => {});
       return { ok: true };
     } catch (e) {
-      return { ok: false, err: (e && e.name) || "error" };
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+        videoEl.srcObject = stream; videoEl.setAttribute("playsinline", ""); videoEl.muted = true;
+        await videoEl.play().catch(() => {});
+        return { ok: true, fallback: true };
+      } catch (e2) {
+        return { ok: false, err: (e2 && e2.name) || (e && e.name) || "error" };
+      }
     }
   }
   function stopCamera() {
@@ -497,6 +504,17 @@ LW.play = (function () {
     return { deg: Math.round(best.deg), dist: Math.round(best.dist * 10) / 10, onScreen: Math.abs(best.deg) < 32 };
   }
 
+  function allBlips() {
+    const out = [];
+    const list = mode === "solo" ? E().drones.map(d => ({ p: d.group.position, boss: d.isBoss, color: d.color }))
+                                 : E().avatars.filter(a => a.alive).map(a => ({ p: a.group.position, boss: false, color: a.color }));
+    list.forEach(o => {
+      const b = E().bearingTo(o.p);
+      out.push({ deg: Math.round(b.deg), dist: Math.round(b.dist * 10) / 10, boss: !!o.boss, color: o.color || "#ff3d3d" });
+    });
+    return out.slice(0, 10);
+  }
+
   function emitHud() {
     if (!hudCb || !me) return;
     const reloadPct = me.reloading ? Math.max(0, Math.min(1, 1 - (me.reloadEnd - performance.now()) / (me.weapon.reload * 1000))) : 0;
@@ -510,7 +528,8 @@ LW.play = (function () {
       enemies: E().drones.length, boss: me.bossActive, bossHp: me.bossHp, bossMax: me.bossMax, bossName: me.bossName,
       opponents: Array.from(opponents.values()).map(o => ({ id: o.id, name: o.name, hp: o.hp, alive: o.alive, kills: o.kills, color: o.color })),
       respawnIn: me.respawnAt ? Math.max(0, Math.ceil((me.respawnAt - performance.now()) / 1000)) : 0,
-      hint: nearestHint()
+      hint: nearestHint(),
+      blips: allBlips()
     });
   }
 
