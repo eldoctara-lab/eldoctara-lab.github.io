@@ -11,7 +11,7 @@ LW.play = (function () {
   let me = null, mode = "solo";
   let opponents = new Map();    // pvp
   let net = null;
-  let arenaOffset = 0, mySlot = 0, slotCount = 1;
+  let arenaOffset = 0, mySlot = 0, slotCount = 1, myTeam = 0, endless = false;
   let combo = 0, comboT = 0;
   let spawnQueue = [], spawnTimer = 0, waveTimer = 0, interWave = 0;
   let waveState = "gap", gapT = 0.9;
@@ -113,10 +113,11 @@ LW.play = (function () {
   /* ---------------- تشغيل فردي ---------------- */
   function startSolo(options) {
     mode = "solo"; cfg = options || {};
+    endless = !!cfg.endless;
     running = true;
     me = {
       hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, shots: 0, hits: 0,
-      coins: 0, weapon: weaponStats(cfg.weapon, cfg.upgrades), ammo: 0, reloading: false,
+      coins: 0, weapon: cfg.weapon, ammo: 0, reloading: false,
       reloadEnd: 0, cd: 0, wave: 1, bossActive: false, boss: null, bossHp: 0, bossMax: 0, bossName: "",
       accuracyHits: 0, startT: performance.now()
     };
@@ -137,7 +138,7 @@ LW.play = (function () {
     running = true;
     me = {
       hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, deaths: 0, shots: 0, hits: 0,
-      coins: 0, weapon: weaponStats(cfg.weapon, cfg.upgrades), ammo: 0, reloading: false,
+      coins: 0, weapon: cfg.weapon, ammo: 0, reloading: false,
       reloadEnd: 0, cd: 0, respawnAt: 0, killsTotal: 0
     };
     me.ammo = me.weapon.mag;
@@ -145,12 +146,13 @@ LW.play = (function () {
     opponents = new Map();
     arenaOffset = options.arenaOffset || 0;
     mySlot = options.mySlot || 0;
+    myTeam = mySlot % 2;
     slotCount = options.slotCount || 2;
     const players = options.players || [];
     players.forEach(p => {
       if (p.id === options.myId) return;
       const av = E().addAvatar(p.id, p.name || "لاعب", p.color || "#ff3d3d");
-      opponents.set(p.id, { id: p.id, name: p.name, color: p.color, hp: 100, alive: true, alpha: 0, slot: p.slot, kills: 0, av });
+      opponents.set(p.id, { id: p.id, name: p.name, color: p.color, hp: 100, alive: true, alpha: 0, slot: p.slot, team: (p.slot || 0) % 2, kills: 0, av });
     });
     layoutAvatars();
     loopStart();
@@ -292,7 +294,7 @@ LW.play = (function () {
   }
 
   function beginWave(w) {
-    if (w > LW.WAVES.total) { endMatch(true); return; }
+    if (w > LW.WAVES.total && !endless) { endMatch(true); return; }
     me.wave = w;
     const isBossWave = w % LW.WAVES.bossEvery === 0;
     spawnQueue = [];
@@ -386,6 +388,7 @@ LW.play = (function () {
   function applyAvatarHit(av, dmg, point) {
     const o = opponents.get(av.id);
     if (!o || !o.alive) return;
+    if (mode === "teams" && o.team === myTeam) return;
     o.hp = Math.max(0, o.hp - dmg);
     E().spark(point || av.group.position, av.color);
     if (net) net.send("hit", { target: av.id, dmg: Math.round(dmg) });
@@ -474,8 +477,9 @@ LW.play = (function () {
   function emit(type, data) { if (evCb) evCb(type, data || {}); }
   function nearestHint() {
     let best = null, bestD = 99;
-    E().drones.forEach(d => {
-      const b = E().bearingTo(d.group.position);
+    const targets = mode === "solo" ? E().drones.map(d => d.group.position) : E().avatars.filter(a => a.alive).map(a => a.group.position);
+    targets.forEach(pos => {
+      const b = E().bearingTo(pos);
       if (b.dist < bestD) { bestD = b.dist; best = b; }
     });
     if (!best) return null;
