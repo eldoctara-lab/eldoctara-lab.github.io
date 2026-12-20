@@ -117,7 +117,7 @@ LW.play = (function () {
     running = true;
     me = {
       hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, shots: 0, hits: 0,
-      coins: 0, weapon: cfg.weapon, ammo: 0, reloading: false,
+      coins: 0, weapon: cfg.weapon, weapon2: cfg.weapon2 || null, slot: 0, ammo: 0, reloading: false,
       reloadEnd: 0, cd: 0, wave: 1, bossActive: false, boss: null, bossHp: 0, bossMax: 0, bossName: "",
       accuracyHits: 0, startT: performance.now()
     };
@@ -138,7 +138,7 @@ LW.play = (function () {
     running = true;
     me = {
       hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, deaths: 0, shots: 0, hits: 0,
-      coins: 0, weapon: cfg.weapon, ammo: 0, reloading: false,
+      coins: 0, weapon: cfg.weapon, weapon2: cfg.weapon2 || null, slot: 0, ammo: 0, reloading: false,
       reloadEnd: 0, cd: 0, respawnAt: 0, killsTotal: 0
     };
     me.ammo = me.weapon.mag;
@@ -327,6 +327,7 @@ LW.play = (function () {
     me.shots++;
     me.cd = 1 / me.weapon.rate;
     A().shoot(me.weapon);
+    E().addRecoil(me.weapon.recoil || 0.55, (me.weapon.recoil || 0.55) * 0.7);
     const spread = (me.weapon.spread || 1) * (me.aiming ? 0.45 : 1);
     const pellets = me.weapon.pellets || 1;
     let anyHit = false, totalDmg = 0, hitPoint = null;
@@ -350,6 +351,16 @@ LW.play = (function () {
     if (mode !== "solo" && net) net.send("shot", { w: me.weapon.id });
     emit("shot", { ammo: me.ammo, mag: me.weapon.mag, hit: anyHit, dmg: Math.round(totalDmg) });
     if (me.ammo <= 0) startReload();
+  }
+
+  function swapWeapon() {
+    if (!me || !me.weapon2) return false;
+    const t = me.weapon; me.weapon = me.weapon2; me.weapon2 = t;
+    me.ammo = me.weapon.mag; me.reloading = false; me.cd = 0.35; me.slot = me.slot === 0 ? 1 : 0;
+    A().tap();
+    emit("swap", { name: me.weapon.name, slot: me.slot });
+    emitHud();
+    return true;
   }
 
   function startReload() {
@@ -493,6 +504,7 @@ LW.play = (function () {
       hp: me.hp, maxHp: me.maxHp, alive: me.alive,
       ammo: me.ammo, mag: me.weapon.mag, reloading: me.reloading, reloadPct,
       weapon: me.weapon.name, weaponColor: me.weapon.color, weaponId: me.weapon.id,
+      weapon2: me.weapon2 ? me.weapon2.name : null, slot: me.slot || 0,
       score: me.score, kills: me.kills, coins: me.coins, combo,
       wave: me.wave, waveTotal: LW.WAVES.total, mode,
       enemies: E().drones.length, boss: me.bossActive, bossHp: me.bossHp, bossMax: me.bossMax, bossName: me.bossName,
@@ -505,7 +517,7 @@ LW.play = (function () {
   return {
     startCamera, stopCamera, cameraLive, startSensors, startSolo, startPvp, fire, startReload, stop,
     onHud, onEvent, onNetEvent, endMatch, weaponStats,
-    pause() { paused = true; }, resume() { paused = false; }, get paused() { return paused; },
+    pause() { paused = true; }, resume() { paused = false; }, get paused() { return paused; }, swapWeapon,
     setAim(v) { if (me) { me.aiming = !!v; E().setZoom(v ? (me.weapon.zoom || 1) : 1); } },
     get running() { return running; },
     get state() { return me; },
