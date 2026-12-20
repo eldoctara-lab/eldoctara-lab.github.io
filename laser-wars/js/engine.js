@@ -147,7 +147,9 @@ LW.engine = (function () {
     }
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(color), color: new THREE.Color(color), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
     halo.scale.set(0.62, 0.62, 1);
-    g.add(body, ring, eye, halo);
+    const hitGeo = geo("hit", () => new THREE.SphereGeometry(0.22, 8, 6));
+    const hitMesh = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    g.add(body, ring, eye, halo, hitMesh);
     g.scale.setScalar(size);
     const d = {
       id: cfg.id || ("d" + Math.random().toString(36).slice(2, 8)),
@@ -156,7 +158,7 @@ LW.engine = (function () {
       hp: cfg.hp, maxHp: cfg.hp, coins: cfg.coins || 0, score: cfg.score || 0,
       vel: new THREE.Vector3(), alive: true, t: Math.random() * 6,
       slow: 0, cloak: cfg.cloak || false, attack: cfg.attack || "none",
-      attackCd: 1.5 + Math.random() * 2, state: "approach", hitMeshes: [body]
+      attackCd: 1.5 + Math.random() * 2, state: "approach", hitMeshes: [hitMesh, body]
     };
     g.position.copy(cfg.pos || new THREE.Vector3(0, 1.5, -4));
     droneLayer.add(g);
@@ -187,7 +189,10 @@ LW.engine = (function () {
     body.position.y = 0.55;
     g.add(ring, inner, halo, body, makeNameSprite(name, color || "#ff3d3d"));
     ring.rotation.x = -Math.PI / 2; inner.rotation.x = -Math.PI / 2;
-    const a = { id, name, color: color || "#ff3d3d", group: g, hp: 100, maxHp: 100, alive: true, hitMeshes: [body], ring, halo };
+    const aHit = new THREE.Mesh(geo("ahit", () => new THREE.CylinderGeometry(0.42, 0.42, 1.3, 10, 1, true)), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    aHit.position.y = 0.65;
+    g.add(aHit);
+    const a = { id, name, color: color || "#ff3d3d", group: g, hp: 100, maxHp: 100, alive: true, hitMeshes: [aHit, body], ring, halo };
     playerLayer.add(g);
     avatars.push(a);
     return a;
