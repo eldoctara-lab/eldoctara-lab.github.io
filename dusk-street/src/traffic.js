@@ -167,6 +167,29 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
   let hazT = 0;
   const WRAP = 155;
   const honks = [];
+  // one list of the meshes that already cast, per car, so the cull never adds a caster it did not have
+  const SHADOW_RANGE = 26;
+  let shadowT = 0;
+  function cullCarShadows(pp) {
+    const r2 = SHADOW_RANGE * SHADOW_RANGE;
+    for (const c of cars) {
+      const b = c.body;
+      if (!b) continue;
+      if (!c.castMeshes) {
+        c.castMeshes = [];
+        b.traverse((o) => { if ((o.isMesh || o.isSkinnedMesh) && o.castShadow) c.castMeshes.push(o); });
+        c.shadowOn = true;
+      }
+      const dx = b.position.x - pp.x;
+      const dz = b.position.z - pp.z;
+      const on = dx * dx + dz * dz < r2;
+      if (on !== c.shadowOn) {
+        c.shadowOn = on;
+        for (const m of c.castMeshes) m.castShadow = on;
+      }
+    }
+  }
+
   return {
     // a car that has been stopped by somebody standing in its lane leans on the horn once
     takeHonks: () => honks.splice(0, honks.length),
@@ -227,6 +250,11 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     // playerPos is passed only while the player is on foot: a car brakes for somebody standing in
     // its lane instead of driving through them. opts.blockers adds more people (the crossers).
     update(dt, playerPos, opts = {}) {
+      // Every car on the block was drawn into the sun's shadow map whether it was beside the player or a
+      // hundred metres up the street. Checked four times a second: cars past 26 m keep driving and keep
+      // their lights, they just stop casting. Their shadow at that distance is a few pixels.
+      shadowT += dt;
+      if (playerPos && shadowT > 0.25) { shadowT = 0; cullCarShadows(playerPos); }
       // the parked car's hazards: on and off together, the way a stopped car flashes them
       hazT += dt;
       const blink = (hazT % 1.1) < 0.55;
