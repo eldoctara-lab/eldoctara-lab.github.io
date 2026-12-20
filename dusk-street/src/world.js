@@ -358,6 +358,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const awningParts = [[], [], []];
   const acParts = [];
   const escapeParts = [];
+  // balconies over the shopfronts, and the washing that hangs on some of them
+  const balconyParts = [];
+  const lineParts = [];
+  const clothParts = [[], [], []];
   // display windows for the shops you cannot walk into, merged into a handful of meshes at the end
   const winParts = { dark: [], frame: [], goodsA: [], goodsB: [], goodsC: [], goodsD: [], lit: [], glass: [] };
   // one of these signs is going to fail like a tired neon tube, so they are kept by z
@@ -560,6 +564,42 @@ export function buildWorld(scene, { mobile = false } = {}) {
           }
         }
 
+        // Balconies over the shopfronts: a slab, a railing and, on some of them, washing on a line. The
+        // wall above the shops was a lit window grid with nothing in front of it, and at night a balcony
+        // is a silhouette you can read from the middle of the road. Placement comes from the building
+        // index and its width only, never from rng, so the street layout never moves.
+        if (Math.abs(zc) < 58 && h > 13) {
+          const bw = Math.min(w * 0.44, 3.4);
+          const floors = Math.min(3, Math.floor((h - 5.4) / 3.4));
+          for (let fl = 0; fl < floors; fl++) {
+            if ((bi + fl) % 4 === 3) continue;
+            const ly = 5.4 + fl * 3.4;
+            const bz = zc + ((bi % 3) - 1) * w * 0.16;
+            const bx = faceX - side * 0.5;
+            balconyParts.push({ geo: new THREE.BoxGeometry(1.24, 0.14, bw), matrix: new THREE.Matrix4().makeTranslation(bx, ly, bz) });
+            balconyParts.push({ geo: new THREE.BoxGeometry(0.06, 0.06, bw), matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.46, ly + 0.52, bz) });
+            for (const s2 of [-1, 1]) {
+              balconyParts.push({ geo: new THREE.BoxGeometry(0.9, 0.06, 0.06), matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.24, ly + 0.52, bz + s2 * bw / 2) });
+            }
+            for (let b2 = 0; b2 < 4; b2++) {
+              balconyParts.push({ geo: new THREE.BoxGeometry(0.05, 0.52, 0.05), matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.46, ly + 0.26, bz - bw / 2 + (b2 + 0.5) * bw / 4) });
+            }
+            // washing on a line, on the balconies that are lived in
+            if ((bi + fl) % 3 === 0) {
+              lineParts.push({ geo: new THREE.BoxGeometry(0.03, 0.03, bw * 0.86), matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.44, ly + 1.34, bz) });
+              const nCloth = 2 + (bi % 2);
+              for (let c2 = 0; c2 < nCloth; c2++) {
+                const cz2 = bz - bw * 0.32 + c2 * (bw * 0.64 / Math.max(1, nCloth - 1));
+                const cw = 0.3 + ((bi + c2) % 3) * 0.06;
+                clothParts[(bi + c2) % 3].push({
+                  geo: new THREE.BoxGeometry(0.02, 0.34 + ((bi + c2) % 2) * 0.16, cw),
+                  matrix: new THREE.Matrix4().makeTranslation(bx - side * 0.44, ly + 1.16, cz2),
+                });
+              }
+            }
+          }
+        }
+
         // A display window: a dark recess with goods on a lit shelf, framed and glazed, so the ground
         // floor reads as a shop with things in it instead of a flat glowing panel. Geometry comes from
         // the building's own width and index, never from rng, so the street layout is untouched.
@@ -639,6 +679,30 @@ export function buildWorld(scene, { mobile = false } = {}) {
     }));
     ac.castShadow = true;
     buildingGroup.add(ac);
+  }
+  const balconyGroup = new THREE.Group();
+  balconyGroup.name = 'balconies';
+  if (balconyParts.length) {
+    const bal = new THREE.Mesh(mergeGeoms(balconyParts), new THREE.MeshStandardMaterial({
+      color: 0x9aa1aa, roughness: 0.78, metalness: 0.06, emissive: 0x39414b, emissiveIntensity: 1.15,
+    }));
+    bal.castShadow = true;
+    balconyGroup.add(bal);
+  }
+  if (lineParts.length) {
+    balconyGroup.add(new THREE.Mesh(mergeGeoms(lineParts), new THREE.MeshStandardMaterial({ color: 0x24272d, roughness: 0.8 })));
+  }
+  const CLOTH_COLORS = [0xd9dde4, 0x7fa8d8, 0xd08fa0];
+  for (let ci = 0; ci < clothParts.length; ci++) {
+    if (!clothParts[ci].length) continue;
+    balconyGroup.add(new THREE.Mesh(mergeGeoms(clothParts[ci]), new THREE.MeshStandardMaterial({
+      color: CLOTH_COLORS[ci], roughness: 0.95, metalness: 0, emissive: 0x1b1e24, emissiveIntensity: 1.0,
+    })));
+  }
+  if (balconyGroup.children.length) {
+    buildingGroup.add(balconyGroup);
+    window.__balconies = () => ({ parts: balconyParts.length, cloths: clothParts[0].length + clothParts[1].length + clothParts[2].length, show: balconyGroup.visible });
+    window.__balconiesShow = (v) => { balconyGroup.visible = !!v; return balconyGroup.visible; };
   }
   if (escapeParts.length) {
     const esc = new THREE.Mesh(mergeGeoms(escapeParts), new THREE.MeshStandardMaterial({ color: 0xa9b0b8, roughness: 0.55, metalness: 0.15, emissive: 0x2b3138, emissiveIntensity: 1.1 }));
