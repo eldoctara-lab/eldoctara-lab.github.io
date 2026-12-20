@@ -145,6 +145,81 @@ export function makeFleetCar(models, index, color, opts = {}) {
 // A delivery scooter, built from boxes like the bus: deck, front shield, seat, two wheels and a rider
 // leaning on the bars with a lit box on the back. Cheap, and it gives the lanes something smaller and
 // quicker than another car.
+// a bicycle: the block had wheels on scooters and cars, but nobody riding a bike. Thin tubes vanish at
+// play distance in this art style, so the frame is 7 cm stock and the wheels are a torus with a 10 cm
+// tube: chunky, but it reads as a bike at 4 m instead of as a wire.
+export function makeBicycle(color = 0x9c4a3a) {
+  const g = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.35 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.9 });
+  const hubMat = new THREE.MeshStandardMaterial({ color: 0x7c848c, roughness: 0.45, metalness: 0.5 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xb07d55, roughness: 0.8 });
+  const cloth = new THREE.MeshStandardMaterial({ color: 0x35455a, roughness: 0.9 });
+
+  const wheels = [];
+  const wGeo = new THREE.TorusGeometry(0.33, 0.055, 6, 16);
+  const hGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.06, 8);
+  for (const wz of [-0.52, 0.52]) {
+    const w = new THREE.Mesh(wGeo, dark);
+    w.rotation.y = Math.PI / 2;
+    w.position.set(0, 0.33, wz);
+    g.add(w);
+    const h = new THREE.Mesh(hGeo, hubMat);
+    h.rotation.z = Math.PI / 2;
+    h.position.set(0, 0.33, wz);
+    g.add(h);
+    wheels.push(w);
+  }
+  // frame: top tube, down tube, seat tube and fork, all 7 cm stock
+  const tube = (len, x, y, z, rx, ry = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, len), paint);
+    m.position.set(x, y, z);
+    m.rotation.x = rx;
+    m.rotation.y = ry;
+    g.add(m);
+    return m;
+  };
+  tube(0.86, 0, 0.76, 0.02, 0.06);          // top tube
+  tube(0.8, 0, 0.52, -0.02, -0.55);          // down tube
+  tube(0.5, 0, 0.6, 0.28, 0.35);             // seat tube
+  tube(0.62, 0, 0.68, -0.44, -0.22);         // fork
+  const bars = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.055, 0.055), dark);
+  bars.position.set(0, 0.98, -0.5);
+  g.add(bars);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.26), dark);
+  seat.position.set(0, 0.92, 0.3);
+  g.add(seat);
+  // the rider, leaning over the bars
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.24), cloth);
+  torso.position.set(0, 1.22, -0.06);
+  torso.rotation.x = 0.42;
+  g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), skin);
+  head.position.set(0, 1.5, -0.24);
+  g.add(head);
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.5), cloth);
+    arm.position.set(sx * 0.16, 1.16, -0.34);
+    arm.rotation.x = -0.72;
+    g.add(arm);
+  }
+  // legs pedal: thigh and shin are separate so the knee can open and close
+  const legs = [];
+  for (const sx of [-1, 1]) {
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.13), dark);
+    thigh.position.set(sx * 0.11, 0.86, 0.12);
+    g.add(thigh);
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.11), dark);
+    shin.position.set(sx * 0.11, 0.56, 0.06);
+    g.add(shin);
+    legs.push({ thigh, shin, sx, base: { tz: 0.12, sz: 0.06 } });
+  }
+  g.userData.wheels = wheels;
+  g.userData.legs = legs;
+  g.userData.bike = true;
+  return g;
+}
+
 export function makeScooter(color = 0x2f6f8a) {
   const g = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.25 });
