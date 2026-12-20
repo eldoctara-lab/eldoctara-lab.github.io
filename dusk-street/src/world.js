@@ -221,6 +221,62 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const paint = new THREE.Mesh(mergeGeoms(dashParts), paintMat);
   root.add(paint);
 
+  // ---------------- the crossing has been driven over ----------------
+  // A zebra of pure white with sharp edges is the one thing in the foreground that reads as generated.
+  // Every crossing gets tyre tracks down it and blotches of worn paint, drawn once into a canvas and laid
+  // over the stripes as one transparent quad per crossing. The blotches come from their own little
+  // generator, not the street's, so the layout of the street does not move.
+  const wearCanvas = document.createElement('canvas');
+  wearCanvas.width = 128;
+  wearCanvas.height = 128;
+  {
+    const wctx = wearCanvas.getContext('2d');
+    let ws = 20261220;
+    const wrnd = () => { ws = (ws * 1103515245 + 12345) & 0x7fffffff; return ws / 0x7fffffff; };
+    // tyre tracks: four soft bands down the crossing, where the wheels actually run
+    for (const tu of [0.22, 0.38, 0.62, 0.78]) {
+      const g = wctx.createLinearGradient((tu - 0.06) * 128, 0, (tu + 0.06) * 128, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0.62)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      wctx.fillStyle = g;
+      wctx.fillRect((tu - 0.06) * 128, 0, 0.12 * 128, 128);
+    }
+    // worn paint: blotches and scuffs, denser towards the middle of the lane
+    for (let i = 0; i < 70; i++) {
+      const cx = wrnd() * 128;
+      const cy = wrnd() * 128;
+      const rx = 3 + wrnd() * 13;
+      const ry = 2 + wrnd() * 9;
+      const a = 0.10 + wrnd() * 0.3;
+      wctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+      wctx.beginPath();
+      wctx.ellipse(cx, cy, rx, ry, wrnd() * Math.PI, 0, Math.PI * 2);
+      wctx.fill();
+    }
+  }
+  const wearTex = new THREE.CanvasTexture(wearCanvas);
+  wearTex.needsUpdate = true;
+  const crossWear = new THREE.Group();
+  crossWear.name = 'crossWear';
+  {
+    const wearMat = new THREE.MeshBasicMaterial({
+      map: wearTex, color: 0x0e1014, transparent: true, opacity: 0.72,
+      depthWrite: false, toneMapped: false,
+    });
+    for (const crossZ of [-44, 16, 44]) {
+      const q = new THREE.PlaneGeometry(9.9, 5.6);
+      q.rotateX(-Math.PI / 2);
+      q.translate(0, 0.026, crossZ);
+      const m = new THREE.Mesh(q, wearMat);
+      m.renderOrder = 1;
+      crossWear.add(m);
+    }
+    root.add(crossWear);
+    window.__crossWear = () => ({ n: crossWear.children.length, show: crossWear.visible });
+    window.__crossWearShow = (v) => { crossWear.visible = !!v; return crossWear.visible; };
+  }
+
   // road patches, manhole covers and a gutter line along the curb
   const patchMat = new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.62, metalness: 0.1 });
   const patchParts = [];
