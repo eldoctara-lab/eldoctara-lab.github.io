@@ -13,7 +13,7 @@ LW.engine = (function () {
   let lastAlpha = null, alphaUnwrapped = 0, gyroSeen = false;
   let screenAngle = 0;
   const glowTex = {};
-  let shakeT = 0, shakeAmp = 0;
+  let shakeT = 0, shakeAmp = 0, recoilP = 0, recoilY = 0;
 
   function makeGlowTexture(color) {
     const c = document.createElement("canvas");
@@ -93,6 +93,10 @@ LW.engine = (function () {
     if (useTouch) {
       const e2 = new THREE.Euler(touchPitch, touchYaw, 0, "YXZ");
       q.copy(new THREE.Quaternion().setFromEuler(e2));
+    }
+    if (Math.abs(recoilP) > 0.0001 || Math.abs(recoilY) > 0.0001) {
+      const er = new THREE.Euler(recoilP * Math.PI / 180, recoilY * Math.PI / 180, 0, "YXZ");
+      q.multiply(new THREE.Quaternion().setFromEuler(er));
     }
     camera.quaternion.slerp(q, 0.45);
   }
@@ -289,6 +293,10 @@ LW.engine = (function () {
     return { deg: Math.atan2(v.dot(r), v.dot(f)) * 180 / Math.PI, dist: v.length() };
   }
   function shake(amp) { shakeAmp = Math.min(0.9, shakeAmp + amp); }
+  function addRecoil(deg, side) {
+    recoilP += deg || 0.6;
+    recoilY += (Math.random() - 0.5) * (side == null ? 0.35 : side) * (deg || 0.6);
+  }
 
   /* ---------- الحلقة ---------- */
   function render(dt) {
@@ -325,6 +333,7 @@ LW.engine = (function () {
         fx.splice(i, 1);
       }
     }
+    if (Math.abs(recoilP) > 0.0001) { recoilP *= Math.pow(0.02, dt); recoilY *= Math.pow(0.02, dt); }
     if (shakeAmp > 0.001) {
       camera.position.set((Math.random() - 0.5) * shakeAmp * 0.06, 1.45 + (Math.random() - 0.5) * shakeAmp * 0.06, (Math.random() - 0.5) * shakeAmp * 0.06);
       shakeAmp *= Math.pow(0.02, dt);
@@ -337,7 +346,7 @@ LW.engine = (function () {
     onOrientation, setScreenAngle, setYawOffset, getCompass, hasGyro, setTouchMode, isTouch, dragLook, setZoom, setFov,
     addDrone, removeDrone, clearDrones, drones,
     addAvatar, removeAvatar, clearAvatars, avatars, placeAvatar,
-    beam, explosion, spark, sprite, muzzlePoint, forward, cameraPos, bearingTo, raycastDrones, raycastAvatars, shake,
+    beam, explosion, spark, sprite, muzzlePoint, forward, cameraPos, bearingTo, raycastDrones, raycastAvatars, shake, addRecoil,
     get scene() { return scene; }, get camera() { return camera; }
   };
 })();
