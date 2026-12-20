@@ -1834,6 +1834,58 @@ export function buildWorld(scene, { mobile = false } = {}) {
     window.__binsShow = (v) => { binsGroup.visible = !!v; return binsGroup.visible; };
   }
 
+  // ---------------- parked mopeds ----------------
+  // Nothing on the block was parked by a person: every wheel on the street belonged to a car or the
+  // delivery scooter moving down the lane. Two mopeds now stand against the kerb on fixed spots (a fixed
+  // list, no rng draws), turned a little off the kerb line the way people leave them.
+  const mopedGroup = new THREE.Group();
+  mopedGroup.name = 'mopeds';
+  {
+    const paint = new THREE.MeshStandardMaterial({ color: 0x9c3b32, roughness: 0.55, metalness: 0.15, emissive: 0x1a0a09 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.95, emissive: 0x0a0b0d });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x8b9199, roughness: 0.42, metalness: 0.5, emissive: 0x14171a });
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.7, emissive: 0x0e1114 });
+    const wheelGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.07, 14);
+    const spots = [[7.0, 30.5, 0.34], [-7.05, 8.0, -2.7]];
+    for (const [mx, mz, yaw] of spots) {
+      const g = new THREE.Group();
+      for (const wz of [0.48, -0.48]) {
+        const w = new THREE.Mesh(wheelGeo, rubber);
+        w.rotation.z = Math.PI / 2;
+        w.position.set(0, 0.24, wz);
+        g.add(w);
+      }
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.95), paint);
+      body.position.set(0, 0.52, 0);
+      g.add(body);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.5), rubber);
+      seat.position.set(0, 0.74, -0.08);
+      g.add(seat);
+      const bars = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.045, 0.045), metal);
+      bars.position.set(0, 0.96, 0.42);
+      g.add(bars);
+      const fork = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.06), metal);
+      fork.position.set(0, 0.7, 0.46);
+      fork.rotation.x = 0.18;
+      g.add(fork);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), boxMat);
+      box.position.set(0, 0.74, -0.56);
+      g.add(box);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xd8d2c0, emissive: 0x6a6552, roughness: 0.4 }));
+      lamp.position.set(0, 0.92, 0.5);
+      g.add(lamp);
+      g.position.set(mx, 0.24, mz);
+      g.rotation.y = yaw;
+      mopedGroup.add(g);
+    }
+  }
+  buildingGroup.add(mopedGroup);
+  if (typeof window !== 'undefined') {
+    window.__mopeds = () => ({ n: mopedGroup.children.length, show: mopedGroup.visible });
+    window.__mopedsShow = (v) => { mopedGroup.visible = !!v; return mopedGroup.visible; };
+  }
+
   // ---------------- pigeons ----------------
   // The pavement had nothing small and alive on it. Eight pigeons on the kerb that lift off when you get
   // close, on fixed spots taken from the building index (no rng), so the street stays deterministic.
