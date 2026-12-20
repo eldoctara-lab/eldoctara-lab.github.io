@@ -76,6 +76,25 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       parkedLamps = lamps;
       parkedBody = parked;
     }
+    // more cars left at the kerb: a single one read as an accident rather than as a street. Five more on
+    // fixed spots along both kerbs (a fixed list, no rng draws), turned a hair off the kerb line the way
+    // people leave them, all outside the moving lanes so nothing drives through them.
+    const parkedGroup = new THREE.Group();
+    parkedGroup.name = 'parked';
+    const PARK_SPOTS = [[5.65, 52, 0], [5.65, 30, 0], [5.65, -20, 0], [-5.65, 6, Math.PI], [-5.65, -30, Math.PI]];
+    for (let pi = 0; pi < PARK_SPOTS.length; pi++) {
+      const [px, pz, pyaw] = PARK_SPOTS[pi];
+      const body = makeFleetCar(models, (pi + 5) % Math.max(1, models.length), PAINTS[(pi * 5 + 3) % PAINTS.length]);
+      if (!body) continue;
+      body.position.set(px, 0, pz);
+      body.rotation.y = pyaw + (pi % 2 === 0 ? 0.03 : -0.04);
+      parkedGroup.add(body);
+    }
+    scene.add(parkedGroup);
+    if (typeof window !== 'undefined') {
+      window.__parked = () => ({ n: parkedGroup.children.length, show: parkedGroup.visible });
+      window.__parkedShow = (v) => { parkedGroup.visible = !!v; return parkedGroup.visible; };
+    }
     const bus = makeBus();
     bus.rotation.y = 0;
     bus.position.set(3.2, 0, -150 + 0.62 * 300);
