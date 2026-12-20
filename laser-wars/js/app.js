@@ -737,12 +737,19 @@ LW.app = (function () {
     beginPvp(data);
   }
 
-  async function beginPvp(data) {
+  async function beginPvp(data, camAlready, sim) {
     hideApp();
     showGameLayer();
-    const r = await ensureCamera();
-    if (!r.ok) { hideGameLayer(); pendingStart = (sm) => beginPvp(data, true, sm); camErrorScreen(); return; }
-    LW.play.setSim(false);
+    if (!camAlready) {
+      if (sim) {
+        $("#simBg").style.display = "block"; $("#cam").style.display = "none";
+        LW.play.setSim(true); LW.play.startCamera($("#cam"), { sim: true });
+      } else {
+        const r = await ensureCamera();
+        if (!r.ok) { hideGameLayer(); pendingStart = (sm) => beginPvp(data, true, sm); camErrorScreen(); return; }
+      }
+    }
+    LW.play.setSim(!!sim);
     await LW.play.startSensors();
     LW.audio.resume();
     buildHud();
