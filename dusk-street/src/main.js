@@ -779,9 +779,12 @@ peds.onReady(() => {
       scene.add(b);
       peds.waitAt(b);
       talkPair.push(b);
+      let headBone = null;
+      b.traverse((o) => { if (!headBone && o.isBone && /head/i.test(o.name) && !/head(top|wear|gear)/i.test(o.name)) headBone = o; });
+      if (headBone) talkers.push({ bone: headBone, q0: headBone.quaternion.clone(), phase: talkPair.length * 1.7 });
     }
     if (talkPair.length) {
-      window.__talkers = () => ({ n: talkPair.length, show: talkPair[0].visible });
+      window.__talkers = () => ({ n: talkPair.length, show: talkPair[0].visible, heads: talkers.map((t) => +t.bone.rotation.y.toFixed(3)), ph: +talkerPhase.toFixed(2), bones: talkers.map((t) => t.bone.name) });
       window.__talkersShow = (v) => { for (const b of talkPair) b.visible = !!v; return talkPair[0].visible; };
     }
   }
@@ -2038,6 +2041,12 @@ function resetSim() {
 // then goes back to facing the door. The arm is driven on top of the idle clip: peds.update() runs the
 // mixers first, this runs after it and adds the wave to whatever pose the clip wrote this frame.
 const keepers = [];
+// the two talking outside the arcade: their heads turn now and then, so a group standing still is not
+// two statues. Bone only, no mixer work, so it costs nothing.
+const talkers = [];
+let talkerPhase = 0;
+const _tq = new THREE.Quaternion();
+const _tyAxis = new THREE.Vector3(0, 1, 0);
 let buskerArm = null;
 let atmArm = null;
 let atmUser = null;
@@ -2158,6 +2167,16 @@ function updateKeepers(dt) {
       atmArm.lower.quaternion.copy(atmArm.lowerFixed);
       _kq.setFromAxisAngle(atmArm.axisL, atmArm.signL * tap);
       atmArm.lower.quaternion.multiply(_kq);
+    }
+  }
+  if (talkers.length) {
+    talkerPhase += step;
+    for (const t of talkers) {
+      // a slow look up and down the street, the way two people talking keep checking who is coming
+      const a = 0.20 * Math.sin(talkerPhase * 0.9 + t.phase) + 0.08 * Math.sin(talkerPhase * 2.3 + t.phase * 2);
+      t.bone.quaternion.copy(t.q0);
+      _tq.setFromAxisAngle(_tyAxis, a);
+      t.bone.quaternion.multiply(_tq);
     }
   }
   for (const k of keepers) {
