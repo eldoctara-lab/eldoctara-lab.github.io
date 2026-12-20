@@ -267,6 +267,15 @@ LW.engine = (function () {
     return v.applyQuaternion(camera.quaternion).add(camera.position);
   }
   function cameraPos() { return camera.position.clone(); }
+  function bearingTo(pos) {
+    const THREE = T();
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const v = pos.clone().sub(camera.position);
+    v.y = 0;
+    if (v.lengthSq() < 0.0001) return { deg: 0, dist: 0 };
+    return { deg: Math.atan2(v.dot(r), v.dot(f)) * 180 / Math.PI, dist: v.length() };
+  }
   function shake(amp) { shakeAmp = Math.min(0.9, shakeAmp + amp); }
 
   /* ---------- الحلقة ---------- */
@@ -315,7 +324,7 @@ LW.engine = (function () {
     onOrientation, setScreenAngle, setYawOffset, getCompass, hasGyro, setTouchMode, isTouch, dragLook, setZoom, setFov,
     addDrone, removeDrone, clearDrones, drones,
     addAvatar, removeAvatar, clearAvatars, avatars, placeAvatar,
-    beam, explosion, spark, sprite, muzzlePoint, forward, cameraPos, raycastDrones, raycastAvatars, shake,
+    beam, explosion, spark, sprite, muzzlePoint, forward, cameraPos, bearingTo, raycastDrones, raycastAvatars, shake,
     get scene() { return scene; }, get camera() { return camera; }
   };
 })();
