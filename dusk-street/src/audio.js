@@ -449,6 +449,7 @@ export class Sound {
         this.pedStepPhase -= 1;
         this.footstep(0.17);
         this.pedSteps++;
+        window.__pedSteps = this.pedSteps;
       }
     }
     if (this.scooter) {
