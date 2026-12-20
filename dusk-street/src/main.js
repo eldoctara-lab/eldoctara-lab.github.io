@@ -1647,6 +1647,10 @@ window.__talkTo = () => talkToNearest();
 window.__place = (x, z) => { player.place(x, z, Math.PI); cameraRig.initialised = false; return [x, z]; };
 window.__crowd = () => peds.crowd();
 
+// shadow casters are culled to the bodies near the player (see peds.shadowCull); this only exists so a
+// capture can turn that off and shoot the same pixels with every caster back on
+let shadowCullOn = true;
+
 function simulate(dt, c) {
   simTime += dt;
   // the light: dusk at t=0, full night at half the cycle, back to dusk at the end of it
@@ -1704,6 +1708,7 @@ function simulate(dt, c) {
   }
 
   peds.update(dt, {
+    noShadowCull: !shadowCullOn,
     carNear: (x, z, r) => traffic.near(x, z, r),
     car: mode === 'car' ? { x: car.pos.x, z: car.pos.z, yaw: car.yaw, speed: car.speed } : null,
     playerPos: player.pos,
@@ -2455,6 +2460,12 @@ function frame(now) {
   if (!CAPTURE) perfSample(raw);
   requestAnimationFrame(frame);
 }
+window.__shadowCull = () => ({ bodies: peds.shadowCasters(), range: 24 });
+window.__shadowCullShow = (on) => {
+  shadowCullOn = !!on;
+  if (!shadowCullOn) peds.shadowRestore();
+  return { on: shadowCullOn, bodies: peds.shadowCasters() };
+};
 window.__perf = () => ({
   preset: settings.quality,
   median: +perf.median.toFixed(1),
