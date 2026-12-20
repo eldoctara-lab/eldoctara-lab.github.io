@@ -907,17 +907,19 @@ LW.app = (function () {
   }
 
   /* ---------------- إعلانات ---------------- */
-  const ADS_ZONE = "";   // مونيتاج — فينجيت بين الماتشات بس (يتحدد من حساب مونيتاج)
+  const ADS_ZONE = "12444721";                              // Monetag Vignette — eldoctara-lab.github.io
+  const ADS_SRC = "https://n6wxm.com/vignette.min.js";
+  let adsLoaded = 0;
   function maybeShowAd() {
-    if (owner || !ADS_ZONE) return;
-    if (Date.now() - adShownAt < 120000) return;
+    if (owner || /(?:\?|&)noads=1/.test(location.search) || !ADS_ZONE) return;
+    if (Date.now() - adShownAt < 150000) return;             // مش أكتر من إعلان كل دقيقتين ونص
     adShownAt = Date.now();
+    adsLoaded++;
     try {
       const s = document.createElement("script");
-      s.dataset.cfasync = "false";
-      s.src = "https://libtl.com/sdk.js";
-      s.setAttribute("data-zone", ADS_ZONE);
-      s.setAttribute("data-sdk", "show_" + ADS_ZONE);
+      s.dataset.zone = ADS_ZONE;
+      s.src = ADS_SRC + (adsLoaded > 1 ? "?r=" + adsLoaded : "");
+      s.async = true;
       document.body.appendChild(s);
     } catch (e) {}
   }
