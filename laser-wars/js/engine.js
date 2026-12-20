@@ -10,7 +10,7 @@ LW.engine = (function () {
   let running = false, fovBase = 70, zoom = 1;
   let yawOffset = 0;            // تصفير الاتجاه
   let touchYaw = 0, touchPitch = 0, useTouch = false;
-  let lastAlpha = null, alphaUnwrapped = 0, gyroSeen = false;
+  let lastAlpha = null, alphaUnwrapped = 0, gyroSeen = false, hasAlpha = false, fpsAcc = 0, fpsN = 0, quality = 1;
   let screenAngle = 0;
   const glowTex = {};
   let shakeT = 0, shakeAmp = 0, recoilP = 0, recoilY = 0;
@@ -65,6 +65,7 @@ LW.engine = (function () {
     if (useTouch) return;
     if (e.alpha == null && e.beta == null) return;
     gyroSeen = true;
+    if (e.alpha != null) hasAlpha = true;
     const a = (e.alpha || 0) * Math.PI / 180;
     const b = (e.beta || 0) * Math.PI / 180;
     const g = (e.gamma || 0) * Math.PI / 180;
@@ -77,7 +78,7 @@ LW.engine = (function () {
       alphaUnwrapped += diff;
     } else alphaUnwrapped = deg;
     lastAlpha = deg;
-    const alpha = (alphaUnwrapped + yawOffset) * Math.PI / 180;
+    const alpha = hasAlpha ? ((alphaUnwrapped + yawOffset) * Math.PI / 180) : touchYaw;
     applyQuat(alpha, b, g);
   }
 
@@ -108,10 +109,10 @@ LW.engine = (function () {
   function setTouchMode(v) { useTouch = !!v; }
   function isTouch() { return useTouch; }
   function dragLook(dx, dy, sens) {
-    if (!useTouch) return;
     touchYaw -= dx * 0.0035 * (sens || 1);
-    touchPitch = Math.max(-1.2, Math.min(1.2, touchPitch - dy * 0.0035 * (sens || 1)));
+    if (useTouch) touchPitch = Math.max(-1.2, Math.min(1.2, touchPitch - dy * 0.0035 * (sens || 1)));
   }
+  function hasCompass() { return hasAlpha; }
   function setZoom(z) { zoom = z || 1; if (camera) { camera.fov = fovBase / zoom; camera.updateProjectionMatrix(); } }
   function setFov(f) { fovBase = f; if (camera && zoom === 1) { camera.fov = f; camera.updateProjectionMatrix(); } }
 
@@ -301,6 +302,13 @@ LW.engine = (function () {
   /* ---------- الحلقة ---------- */
   function render(dt) {
     if (!renderer) return;
+    fpsAcc += dt; fpsN++;
+    if (fpsN >= 30) {
+      const avg = fpsAcc / fpsN;
+      if (avg > 0.034 && quality > 0.6) { quality = 0.6; renderer.setPixelRatio(1); }
+      else if (avg < 0.019 && quality < 1) { quality = 1; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); }
+      fpsAcc = 0; fpsN = 0;
+    }
     for (let i = drones.length - 1; i >= 0; i--) {
       const d = drones[i];
       d.t += dt;
@@ -343,7 +351,7 @@ LW.engine = (function () {
 
   return {
     init, resize, render,
-    onOrientation, setScreenAngle, setYawOffset, getCompass, hasGyro, setTouchMode, isTouch, dragLook, setZoom, setFov,
+    onOrientation, setScreenAngle, setYawOffset, getCompass, hasGyro, hasCompass, setTouchMode, isTouch, dragLook, setZoom, setFov,
     addDrone, removeDrone, clearDrones, drones,
     addAvatar, removeAvatar, clearAvatars, avatars, placeAvatar,
     beam, explosion, spark, sprite, muzzlePoint, forward, cameraPos, bearingTo, raycastDrones, raycastAvatars, shake, addRecoil,
