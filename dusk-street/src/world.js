@@ -306,6 +306,9 @@ export function buildWorld(scene, { mobile = false } = {}) {
   const winParts = { dark: [], frame: [], goodsA: [], goodsB: [], goodsC: [], goodsD: [], lit: [], glass: [] };
   // one of these signs is going to fail like a tired neon tube, so they are kept by z
   const signMeshes = [];
+  // the signs also get a reflection on the wet road: a night street is read as much from what the
+  // asphalt throws back as from the signs themselves, and nothing on this road reflected anything
+  const signAccents = [];
   const AW_COLORS = [0xb23a3a, 0x2f6f5e, 0x8a5a1e];
   const variants = PALETTES.map((p, i) => makeFacade(900 + i * 37, p));
   const buildingGroup = new THREE.Group();
@@ -422,6 +425,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
         sign.rotation.y = -side * Math.PI / 2;
         buildingGroup.add(sign);
         signMeshes.push({ mesh: sign, z: zc, side });
+        if (Math.abs(zc) < 74) signAccents.push({ z: zc, side, hex: SIGN_ACCENTS[bi % SIGN_ACCENTS.length] });
         // A blade sign hanging out over the pavement, every other building on the walkable stretch. A street
         // reads as a street when you can see a business name side-on as you walk down it, not only when you
         // are facing the frontage; the fascia signs all sit flat on the wall. Fixed to the building index and
@@ -772,6 +776,62 @@ export function buildWorld(scene, { mobile = false } = {}) {
     );
     spillHalo.renderOrder = 0;
     root.add(spillHalo);
+  }
+
+  // ---------------- what the signs throw back off the wet road ----------------
+  // A sign 4 m up on a wet street lands on the asphalt as a streak: brightest at the kerb under it,
+  // fading out into the road and along the street. Drawn as an additive quad per sign, so the whole
+  // layer is a dozen flat quads with no lights and no shader work.
+  const signGlowGroup = new THREE.Group();
+  signGlowGroup.name = 'signGlow';
+  if (signAccents.length) {
+    const GW = 64, GH = 128;
+    const gc = document.createElement('canvas');
+    gc.width = GW; gc.height = GH;
+    const gctx = gc.getContext('2d');
+    const gimg = gctx.createImageData(GW, GH);
+    for (let y = 0; y < GH; y++) {
+      for (let x = 0; x < GW; x++) {
+        const u = (x + 0.5) / GW;                 // 0 at the kerb edge of the quad, 1 out in the road
+        const v = Math.abs((y + 0.5) / GH - 0.5) * 2; // 0 at the sign's own z, 1 at the ends of the streak
+        const across = Math.pow(1 - u, 1.7);
+        const along = Math.pow(Math.max(0, 1 - v), 1.5);
+        const a = Math.round(255 * across * along);
+        const i = (y * GW + x) * 4;
+        gimg.data[i] = 255; gimg.data[i + 1] = 255; gimg.data[i + 2] = 255; gimg.data[i + 3] = a;
+      }
+    }
+    gctx.putImageData(gimg, 0, 0);
+    const glowStreakTex = new THREE.CanvasTexture(gc);
+    glowStreakTex.needsUpdate = true;
+    // the same streak mirrored, for the east side of the street where the kerb is the far edge
+    const glowStreakTexFlip = glowStreakTex.clone();
+    glowStreakTexFlip.needsUpdate = true;
+    glowStreakTexFlip.wrapS = THREE.RepeatWrapping;
+    glowStreakTexFlip.repeat.x = -1;
+    glowStreakTexFlip.offset.x = 1;
+    for (const sa of signAccents) {
+      const len = 11 + (Math.abs(sa.z) % 5);
+      const wide = 4.6;
+      const geo = new THREE.PlaneGeometry(wide, len);
+      geo.rotateX(-Math.PI / 2);
+      // the bright edge of the streak sits just inside the kerb, under the sign
+      const cx = sa.side * (ROAD_HALF - wide / 2 - 0.12);
+      geo.translate(cx, 0, sa.z);
+      // the u axis runs from the kerb outwards, so the mirrored side needs the texture flipped
+      const mat = new THREE.MeshBasicMaterial({
+        map: sa.side < 0 ? glowStreakTex : glowStreakTexFlip, color: new THREE.Color(sa.hex), transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+        side: THREE.DoubleSide,
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.position.y = 0.045;
+      m.renderOrder = 1;
+      signGlowGroup.add(m);
+    }
+    root.add(signGlowGroup);
+    window.__signGlow = () => ({ n: signGlowGroup.children.length, show: signGlowGroup.visible });
+    window.__signGlowShow = (v) => { signGlowGroup.visible = !!v; return signGlowGroup.visible; };
   }
 
   // a small pool of real point lights, re-homed to the nearest lamps each frame
