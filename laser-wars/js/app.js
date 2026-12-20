@@ -7,7 +7,7 @@ LW.app = (function () {
   const S = {
     coins: 0, owned: { viper: 1, onyx: 1 }, upgrades: {}, equipped: "viper", best: 0, name: "",
     sens: 1, sound: true, music: true, vibe: true, fov: 70, matches: 0,
-    xp: 0, soloMode: "waves", attach: {}, attachOwned: {}, secondary: "onyx", lastDaily: 0
+    xp: 0, soloMode: "waves", attach: {}, attachOwned: {}, secondary: "onyx", lastDaily: 0, seenIntro: 0
   };
   let screenEl = null, appEl = null, hudEl = null, gameLayer = null;
   let lastResult = null, adShownAt = 0, owner = false, pendingStart = null;
@@ -75,6 +75,12 @@ LW.app = (function () {
       b.textContent = "اتنسخ ✓ — الصقه في Chrome";
     };
   }
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if ("wakeLock" in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+  function releaseAwake() { try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
+
   function buzz(ms) { if (S.vibe && navigator.vibrate) { try { navigator.vibrate(ms || 12); } catch (e) {} } }
 
   function h(html) {
@@ -222,12 +228,14 @@ LW.app = (function () {
   /* ---------------- طبقة اللعب ---------------- */
   function gameLayerEl() { return $("#gameLayer"); }
   function showGameLayer() {
+    keepAwake();
     const g = gameLayerEl();
     g.classList.add("on");
     hudEl = $("#hud");
     LW.engine.resize();
   }
   function hideGameLayer() {
+    releaseAwake();
     const g = gameLayerEl();
     g.classList.remove("on");
     const v = $("#cam"); if (v) v.style.display = "none";
@@ -924,6 +932,22 @@ LW.app = (function () {
     } catch (e) {}
   }
 
+  function introOverlay() {
+    const el = h(`<div class="introov">
+      <div class="introbox">
+        <div class="intro-logo">🎯</div>
+        <h3>حرب الليزر</h3>
+        <div class="istep"><b>١</b><span>امسك الموبايل قدامك واسمح بالكاميرا — هتشوف أوضتك الحقيقية.</span></div>
+        <div class="istep"><b>٢</b><span>لف بجسمك يمين وشمال، والدرون هيظهر قدامك. حطّه في وسط الدايرة.</span></div>
+        <div class="istep"><b>٣</b><span>اضغط «اضرب». خلّي بالك من الرادار فوق — بيوريك اللي وراك.</span></div>
+        <div class="istep warn"><b>⚠️</b><span>${esc(LW.STRINGS.safety)}</span></div>
+        <button class="bigbtn primary wide" data-intro-ok>يلا بينا</button>
+      </div>
+    </div>`);
+    el.querySelector("[data-intro-ok]").onclick = () => { S.seenIntro = 1; save(); LW.audio.tap(); el.remove(); };
+    document.body.appendChild(el);
+  }
+
   /* ---------------- التشغيل ---------------- */
   let currentScreen = "home";
   const origShow = show;
@@ -951,6 +975,7 @@ LW.app = (function () {
     ["state", "shot", "hit", "kill", "end"].forEach(t => LW.net.on(t, (d) => LW.play.onNetEvent(t, d)));
     LW.net.on("peer-lost", () => { if (LW.play.running) feed("لاعب خرج من الغرفة"); });
     home();
+    if (!S.seenIntro) setTimeout(introOverlay, 600);
     const b = document.getElementById("boot");
     if (b) { b.classList.add("is-hidden"); setTimeout(() => b.remove(), 400); }
   }
