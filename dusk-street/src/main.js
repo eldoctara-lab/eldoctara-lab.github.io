@@ -2416,16 +2416,59 @@ window.addEventListener('resize', () => {
   checkOrientation();
 });
 
+// ---------------- adaptive quality --------------
+// The medium preset (1.5x pixel ratio, bloom, 1024 shadows) is the default on every device, which is
+// right on a desktop and a gamble on a weak phone: the same street can be 60 fps on one handset and a
+// slideshow on another. Sample real frame times and step the preset down once or twice if the device
+// cannot hold it, never back up. Judged against the best frame this device has produced, so a phone
+// that is simply vsynced at 30 Hz is not punished for it (its median and its best are the same).
+const perf = { buf: [], best: Infinity, drops: 0, skip: 90, median: 0 };
+function perfSample(ms) {
+  if (!(ms > 0)) return;
+  if (perf.skip > 0) { perf.skip--; return; }   // warm-up: shader compiles and the first uploads are not the phone's steady state
+  perf.buf.push(ms);
+  if (ms < perf.best) perf.best = ms;
+  if (perf.buf.length < 90) return;
+  const s = perf.buf.slice().sort((a, b) => a - b);
+  perf.median = s[s.length >> 1];
+  perf.buf.length = 0;
+  const floor = Math.max(8, perf.best);
+  if (perf.drops < 2 && perf.median > 24 && perf.median > floor * 1.55 && settings.quality !== 'low') {
+    settings.quality = settings.quality === 'high' ? 'medium' : 'low';
+    perf.drops++;
+    applySettings();   // session only: the preset the player saved is left alone
+  }
+}
+// one draw-call count for the whole frame (scene, shadow pass and every post pass), not just the last pass
+renderer.info.autoReset = false;
+
 function frame(now) {
   if (!running) return;
   // never let a negative or absurd frame delta through: a negative dt makes damp() explode (a lamp
   // light hit -1e12 that way and blew the whole frame out to white)
+  const raw = now - clock.last;
   const dt = Math.max(0.001, Math.min(0.05, (now - clock.last) / 1000 || 0.016));
   clock.last = now;
+  renderer.info.reset();
   simulate(dt, input.poll(mode));
   renderFrame();
+  if (!CAPTURE) perfSample(raw);
   requestAnimationFrame(frame);
 }
+window.__perf = () => ({
+  preset: settings.quality,
+  median: +perf.median.toFixed(1),
+  best: perf.best === Infinity ? null : +perf.best.toFixed(1),
+  samples: perf.buf.length,
+  drops: perf.drops,
+  calls: renderer.info.render.calls,
+  tris: renderer.info.render.triangles,
+  pr: renderer.getPixelRatio(),
+  bloom: bloomOn,
+  shadows: renderer.shadowMap.enabled,
+});
+window.__perfFeed = (ms, n = 1) => { for (let i = 0; i < n; i++) perfSample(ms); return window.__perf(); };
+window.__perfReset = () => { perf.buf.length = 0; perf.best = Infinity; perf.drops = 0; perf.skip = 0; perf.median = 0; return window.__perf(); };
 
 // ---------------- capture hooks ----------------
 window.__ready = true;
