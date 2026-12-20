@@ -322,7 +322,7 @@ LW.engine = (function () {
       d.body.rotation.y += dt * 1.6;
       d.body.rotation.x += dt * 0.9;
       const pulse = 0.86 + Math.sin(d.t * 6) * 0.14;
-      d.halo.scale.setScalar((d.isBoss ? 2.6 : 0.66) * d.size * pulse);
+      d.halo.scale.setScalar((d.isBoss ? 1.05 : 0.66) * Math.min(d.size, 2.6) * pulse);
       if (d.rotors) d.rotors.forEach((r, i) => { r.rotation.y += dt * 30; });
       if (d.cloak) {
         const vis = 0.35 + 0.65 * Math.abs(Math.sin(d.t * 0.9));
