@@ -363,12 +363,6 @@ export class Sound {
       this.shop = { arcade: arcadeGain, fridge: fridgeGain, radio: radioGain, wash: washGain };
 
       this.ready = true;
-      // the mix hook the probes read lives in main.js; carry the step count into it so the layer can be
-      // measured from the page without touching that file
-      const baseMix = window.__mix;
-      if (typeof baseMix === 'function') {
-        window.__mix = () => Object.assign(baseMix(), { pedSteps: this.pedSteps | 0 });
-      }
       if (ctx.state === 'suspended') ctx.resume();
     } catch (err) {
       this.ready = false;
@@ -425,6 +419,13 @@ export class Sound {
   }
 
   update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, nearCrossing = 0, nearVent = 0, shopKind = '', shopNear = 0 }) {
+    // the mix hook the probes read is defined in main.js after this module has already been constructed,
+    // so wrap it on the first frame: the step count then shows up in __mix without touching that file
+    if (!this.mixHooked && typeof window.__mix === 'function') {
+      const baseMix = window.__mix;
+      window.__mix = () => Object.assign(baseMix(), { pedSteps: this.pedSteps | 0 });
+      this.mixHooked = true;
+    }
     if (!this.ready) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
