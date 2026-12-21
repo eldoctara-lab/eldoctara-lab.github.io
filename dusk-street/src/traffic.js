@@ -162,6 +162,45 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
     c.topY = bb.max.y;
   }
 
+  // Headlight pools. At night a car is two bright dots and a dark shape, and the road under it stays
+  // black; a warm patch of light on the tarmac in front of each one is what makes the traffic read as
+  // moving light rather than as boxes sliding along. One additive quad per body, no light, no shader.
+  const poolTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+    g.addColorStop(0, 'rgba(255,242,214,0.95)');
+    g.addColorStop(0.45, 'rgba(255,226,172,0.34)');
+    g.addColorStop(1, 'rgba(255,208,150,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const carPools = [];
+  const poolGeo = new THREE.PlaneGeometry(3.8, 13.0);
+  // The fleet models load asynchronously, so the cars do not exist yet when this module is built: the
+  // pools are attached on the first update that finds them, once each.
+  function addCarPools() {
+    for (const c of cars) {
+      if (!c.body || c.pooled) continue;
+      c.pooled = true;
+      const pool = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({
+        map: poolTex, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+      }));
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(0, 0.26, 6.0);
+      pool.renderOrder = 1;
+      c.body.add(pool);
+      carPools.push(pool);
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.__carPools = () => ({ n: carPools.length, show: carPools.length ? carPools[0].visible : false });
+    window.__carPoolsShow = (v) => { for (const p of carPools) p.visible = !!v; return carPools.length ? carPools[0].visible : false; };
+  }
+
   let parkedLamps = [];
   let parkedBody = null;
   let hazT = 0;
@@ -254,7 +293,11 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       // hundred metres up the street. Checked four times a second: cars past 26 m keep driving and keep
       // their lights, they just stop casting. Their shadow at that distance is a few pixels.
       shadowT += dt;
-      if (playerPos && shadowT > 0.25) { shadowT = 0; cullCarShadows(playerPos); }
+      if (shadowT > 0.25) {
+        shadowT = 0;
+        addCarPools();
+        if (playerPos) cullCarShadows(playerPos);
+      }
       // the parked car's hazards: on and off together, the way a stopped car flashes them
       hazT += dt;
       const blink = (hazT % 1.1) < 0.55;
