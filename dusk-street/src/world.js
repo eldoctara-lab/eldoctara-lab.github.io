@@ -963,7 +963,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
       // unless something around it says it is lit from behind
       const halo = new THREE.Mesh(
         new THREE.PlaneGeometry(1.9, 3.9),
-        new THREE.MeshBasicMaterial({ map: glowTex, color: i % 2 ? 0xffd9b0 : 0x9fd0ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+        new THREE.MeshBasicMaterial({ map: glowTex, color: i % 2 ? 0xffd9b0 : 0xffeeda, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
       );
       halo.position.set(bx - side * 0.02, 4.3, z - 0.06);
       halo.rotation.y = Math.PI;
@@ -974,7 +974,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
       // untouched reads as a sticker on the wall, and this is the cheapest way to say it is a light
       const pool = new THREE.Mesh(
         new THREE.CircleGeometry(3.0, 20),
-        new THREE.MeshBasicMaterial({ map: glowTex, color: i % 2 ? 0xffcf9e : 0x8fc4ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+        new THREE.MeshBasicMaterial({ map: glowTex, color: i % 2 ? 0xffcf9e : 0xffe6c8, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
       );
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(bx - side * 0.3, 0.245, z);
