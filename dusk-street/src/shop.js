@@ -260,21 +260,27 @@ export function buildShop(opts) {
     );
     winLit.position.set(faceX + side * 0.2, floorY + winTop - 0.12, pz);
     group.add(winLit);
+    // The window display is what you see from the pavement. The arcade's cyan/magenta/green were
+    // full saturation with the same emissive colour, four equal blocks touching each other, so from
+    // 10 m the window read as a colour test chart. Muted, different heights and widths, and a gap
+    // between them so the shelf shows through.
     const palette = /deli/i.test(name || '')
       ? [0xe8b64a, 0xc4573f, 0x6fae63]
       : /arcade/i.test(name || '')
-        ? [0x35c8ff, 0xff33c4, 0x63ff45]
+        ? [0x2f7fa8, 0xa04a86, 0x5f9a58]
         : /wash/i.test(name || '')
           ? [0x4f8fa8, 0xe8f0f4, 0x2f5f7f]
           : [0xcfd8e0, 0xa8b4c0, 0xd8b0c0];
     for (let i = 0; i < 4; i++) {
       const gw = openW / 4.6;
       const col = palette[i % 3];
+      const iw = gw * (0.58 + (i % 3) * 0.14);
+      const ih = 0.34 + ((i * 2) % 3) * 0.09;
       const item = new THREE.Mesh(
-        new THREE.BoxGeometry(0.26, 0.42 + (i % 2) * 0.14, gw),
-        new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: 0.05, emissive: col, emissiveIntensity: 0.45 }),
+        new THREE.BoxGeometry(0.26, ih, iw),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: 0.05, emissive: col, emissiveIntensity: 0.28 }),
       );
-      item.position.set(faceX + side * 0.14, winShelfY + 0.24 + (i % 2) * 0.07, pz - openW / 2 + gw * 0.75 + i * gw);
+      item.position.set(faceX + side * 0.14, winShelfY + 0.22 + (ih - 0.34) / 2, pz - openW / 2 + gw * 0.85 + i * gw * 1.18);
       item.castShadow = true;
       group.add(item);
     }
@@ -775,16 +781,20 @@ export function buildShop(opts) {
     // An arcade needs lit cabinets, not two grey boxes. Four in a row along the side wall, screens
     // turned into the room, each with its own screen colour and a marquee above it; plus two facing
     // the door so the lit screens are the first thing you see coming off the pavement.
-    const screenColors = [0x35c8ff, 0xff33c4, 0x63ff45, 0xffc21a];
-    const marqueeColors = [0xffc21a, 0x35c8ff, 0xff33c4, 0x63ff45];
+    // Not a colour-test chart: four identical neon rectangles in a row read as UI, not as cabinets.
+    // Each screen now has its own size, the four colours are pulled down toward the room's warm light,
+    // and the cabinets stand further apart so there is wall between them.
+    const screenColors = [0x2f8fb8, 0xb04a86, 0x4f9a58, 0xc08a2a];
+    const marqueeColors = [0xc08a2a, 0x2f8fb8, 0xb04a86, 0x4f9a58];
+    const screenSizes = [[0.05, 0.52, 0.48], [0.05, 0.42, 0.40], [0.05, 0.58, 0.46], [0.05, 0.46, 0.52]];
     for (let i = 0; i < 4; i++) {
       // along the dark back wall, screens turned into the room: the row of lit cabinets is the first
       // thing you see walking in
       const cabX = inX - side * 0.5;
-      const cabZ = zc - halfW * 0.6 + i * (halfW * 0.4);
+      const cabZ = zc - halfW * 0.66 + i * (halfW * 0.46);
       put(fitParts, 0.58, 1.72, 0.64, cabX, floorY + 0.86, cabZ);
       arcadeScreens.push({
-        geo: new THREE.BoxGeometry(0.05, 0.52, 0.48),
+        geo: new THREE.BoxGeometry(...screenSizes[i % 4]),
         matrix: new THREE.Matrix4().makeTranslation(cabX - side * 0.31, floorY + 1.40, cabZ),
         color: screenColors[i % 4],
       });
@@ -801,7 +811,7 @@ export function buildShop(opts) {
       const cabZ = zc + (j === 0 ? -2.9 : 2.9);
       put(fitParts, 0.58, 1.72, 0.64, cabX, floorY + 0.86, cabZ);
       arcadeScreens.push({
-        geo: new THREE.BoxGeometry(0.05, 0.52, 0.48),
+        geo: new THREE.BoxGeometry(...screenSizes[(j + 1) % 4]),
         matrix: new THREE.Matrix4().makeTranslation(cabX - side * 0.31, floorY + 1.40, cabZ),
         color: screenColors[(j + 1) % 4],
       });
