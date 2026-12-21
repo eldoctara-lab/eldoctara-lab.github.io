@@ -13,15 +13,17 @@ LW.RARITY = {
 /* كل سلاح: ضرر الطلقة، سرعة الضرب (طلقة/ثانية)، المخزن، التلقيم بالثانية، الانتشار بالدرجات، عدد الخردق، التقريب */
 LW.WEAPONS = [
   { recoil:0.5, id:"viper",  name:"الأفعى",    rarity:"common",    price:0,     dmg:20, rate:4.5,  mag:12, reload:1.15, spread:1.3, pellets:1, zoom:1.0, color:"#39f2ff", auto:false, desc:"المسدس اللي بتبدأ بيه. خفيف وسريع في الإيد." },
-  { recoil:0.7, id:"onyx",   name:"الشبح",     rarity:"common",    price:450,   dmg:28, rate:3.6,  mag:10, reload:1.05, spread:1.0, pellets:1, zoom:1.0, color:"#8fe8ff", auto:false, desc:"مسدس تقيل شوية، الطلقة بتوجع أكتر." },
+  { recoil:0.7, id:"onyx",   name:"الشبح",     rarity:"common",    price:450,   dmg:30, rate:3.6,  mag:10, reload:1.05, spread:1.0, pellets:1, zoom:1.0, color:"#8fe8ff", auto:false, desc:"مسدس تقيل شوية، الطلقة بتوجع أكتر." },
   { recoil:0.35, id:"hornet", name:"الدبور",    rarity:"uncommon",  price:900,   dmg:13, rate:12.0, mag:30, reload:1.5,  spread:2.2, pellets:1, zoom:1.0, color:"#ffe066", auto:true,  desc:"رشاش صغير بيولّع. مش دقيق أوي بس بيغرق اللي قدامه." },
-  { recoil:0.4, id:"locust", name:"الجرادة",   rarity:"rare",      price:1800,  dmg:16, rate:13.5, mag:34, reload:1.35, spread:1.8, pellets:1, zoom:1.05,color:"#a7ff4d", auto:true,  desc:"رشاش أسرع وأظبط، أحسن نسخة من الدبور." },
+  { recoil:0.4, id:"locust", name:"الجرادة",   rarity:"rare",      price:1800,  dmg:15, rate:11.0, mag:34, reload:1.35, spread:1.8, pellets:1, zoom:1.05,color:"#a7ff4d", auto:true,  desc:"رشاش أسرع وأظبط، أحسن نسخة من الدبور." },
   { recoil:0.55, id:"gepard", name:"الفهد",     rarity:"rare",      price:2400,  dmg:24, rate:8.0,  mag:26, reload:1.6,  spread:1.2, pellets:1, zoom:1.15,color:"#5ec8ff", auto:true,  desc:"بندقية متوسطة، تظبيط حلو من بعيد." },
-  { recoil:1.4, id:"breaker",name:"المدمر",    rarity:"epic",      price:3000,  dmg:15, rate:1.5,  mag:6,  reload:2.0,  spread:7.5, pellets:7, zoom:1.0, color:"#ff8a3d", auto:false, desc:"شوزن. قريب بس بيمسح اللي قدامك." },
-  { recoil:1.8, id:"longbow",name:"القوس",     rarity:"epic",      price:3600,  dmg:95, rate:1.1,  mag:5,  reload:2.1,  spread:0.15,pellets:1, zoom:2.4, color:"#ff5ec8", auto:false, desc:"قناص بتقريب قوي. طلقة واحدة تكفي." },
-  { recoil:0.6, id:"glacier",name:"التلج",     rarity:"epic",      price:4400,  dmg:30, rate:4.0,  mag:18, reload:1.5,  spread:1.1, pellets:1, zoom:1.1, color:"#7fe4ff", auto:false, slow:0.45, slowTime:2.2, desc:"بيبطّأ الدرون اللي بتضربه." },
-  { recoil:2.0, id:"havoc",  name:"الصاروخ",   rarity:"legendary", price:6000,  dmg:130,rate:0.75, mag:3,  reload:2.6,  spread:0.6, pellets:1, zoom:1.0, color:"#ff3d3d", auto:false, splash:2.4, desc:"قاذف. بيضرب مكان ويولّع حواليه." },
-  { recoil:0.8, id:"kestrel",name:"العقرب",    rarity:"legendary", price:8000,  dmg:44, rate:6.5,  mag:20, reload:1.4,  spread:0.6, pellets:1, zoom:1.3, color:"#ffd166", auto:true,  desc:"أقوى بندقية في اللعبة. بتقطع أي حاجة." }
+  { recoil:1.4, id:"breaker",name:"المدمر",    rarity:"epic",      price:3000,  dmg:17, rate:1.5,  mag:6,  reload:2.0,  spread:7.5, pellets:8, zoom:1.0, color:"#ff8a3d", auto:false, desc:"شوزن. قريب بس بيمسح اللي قدامك." },
+  { recoil:1.8, id:"longbow",name:"القوس",     rarity:"epic",      price:3600,  dmg:150,rate:1.1,  mag:5,  reload:2.1,  spread:0.15,pellets:1, zoom:2.4, color:"#ff5ec8", auto:false, desc:"قناص بتقريب قوي. طلقة واحدة تكفي." },
+  { recoil:0.6, id:"glacier",name:"التلج",     rarity:"epic",      price:4400,  dmg:44, rate:4.0,  mag:18, reload:1.5,  spread:1.1, pellets:1, zoom:1.1, color:"#7fe4ff", auto:false, slow:0.45, slowTime:2.2, desc:"بيبطّأ الدرون اللي بتضربه." },
+  { recoil:1.2, id:"hammer", name:"المطرقة",   rarity:"epic",      price:5000,  dmg:14, rate:1.0,  mag:2,  reload:2.2,  spread:9.0, pellets:12,zoom:1.0, color:"#ffb03d", auto:false, desc:"دبل شوزن. طلقتين بس، بس لو قريب مفيش حاجة بتقيف." },
+  { recoil:2.0, id:"havoc",  name:"الصاروخ",   rarity:"legendary", price:6000,  dmg:180,rate:0.75, mag:3,  reload:2.6,  spread:0.6, pellets:1, zoom:1.0, color:"#ff3d3d", auto:false, splash:2.4, desc:"قاذف. بيضرب مكان ويولّع حواليه." },
+  { recoil:0.9, id:"spark",  name:"الشرارة",   rarity:"legendary", price:7000,  dmg:70, rate:2.2,  mag:8,  reload:1.8,  spread:0.8, pellets:1, zoom:1.2, color:"#ffd166", auto:false, splash:1.4, desc:"بندقية طلقاتها بتنفجر. بتوجع اللي حوالين اللي بتضربه." },
+  { recoil:0.8, id:"kestrel",name:"العقرب",    rarity:"legendary", price:8000,  dmg:42, rate:6.5,  mag:20, reload:1.4,  spread:0.6, pellets:1, zoom:1.3, color:"#ffd166", auto:true,  desc:"أقوى بندقية في اللعبة. بتقطع أي حاجة." }
 ];
 
 /* الدرونات */
