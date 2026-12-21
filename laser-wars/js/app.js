@@ -556,7 +556,7 @@ LW.app = (function () {
           <div><b>${coins(r.score || 0)}</b><span>النقاط</span></div>
           <div><b>${r.kills || 0}</b><span>${esc(LW.STRINGS.kills)}</span></div>
           <div><b>${r.accuracy || 0}%</b><span>${esc(LW.STRINGS.accuracy)}</span></div>
-          <div><b>${r.wave || 1}</b><span>الموجة</span></div>
+          ${r.scores ? `<div><b>${r.deaths || 0}</b><span>مرات موتك</span></div>` : `<div><b>${r.wave || 1}</b><span>الموجة</span></div>`}
         </div>
         <div class="earned"><span class="coin">🪙</span> +${coins(r.coins || 0)} عملة</div>
         <div class="xpnote">+${coins(r.xp || 0)} ${esc(LW.STRINGS.xp)} ${r.levelUp ? "· " + esc(LW.STRINGS.level) + " " + levelOf(S.xp) + " 🎉" : ""}</div>
