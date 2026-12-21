@@ -280,3 +280,14 @@ Measured on the play camera at z 44: the sign sits in the vanishing point above 
 Five parked cars sat bunched near the camera on the west kerb and nothing sat beyond them, so that whole side of the street read as empty pavement and dark road while the east pavement was full of people and light - the frame had no balance left to right. Three more cars at fixed spots down the same kerb line (z -58, -86, -114, no rng) put something on that side all the way to the vanishing point. **8 parked cars instead of 5**, cost 18 draw calls (1508 -> 1526).
 
 Checked the near corner too: the street already has a hydrant on the east pavement at x 7.02, z 33.6, so a second one would have been clutter. The lower-middle emptiness is a separate job - road paint and puddles - and is not touched here.
+
+## The bottom of the frame: road paint, and four puddles that take the neon
+The lower middle of the play camera was bare asphalt between the near crossing and the car: the lane dashes are a hairline and every crossing sits at a fixed z, so nothing was painted there at all. Now the lane carries arrows (head 1.24 m wide, 1.15 m long, shaft 2.7 m) at fixed spots down both lanes - z 40, 32, 22, 10, -12 east and 36, 14, -20 west - plus a painted **30** in the near east lane. The arrows are built into the same merged paint mesh as the dashes and the crossings, so they cost nothing: 1526 draw calls before, 1527 after.
+
+The 30 is a canvas texture on one flat quad, because lettering from geometry is not worth a font loader: +1 draw call, `depthWrite: false`, `renderOrder 2`, 0.85 opacity so the asphalt grain still shows through.
+
+Four puddles sit in the near band at (-3.5, 36), (0.6, 32), (4.3, 33.5), (-1.9, 26.5), each with a dark water body at 0.5 opacity, and inside it an additive patch of a nearby sign's colour - amber, blue, pink, mint - built from a texture with a hot core and a quick falloff, stretched down the street the way a sign lies in water when you look along it. The first attempt gave each puddle a thin bright rim; at 6 m those rims read as painted polygons, not water, so they are gone. **+5 draw calls** (1527 -> 1532).
+
+Tried and dropped: bigger puddles at 0.9 opacity with no warm tint. At that size they read as spilled paint in four colours, the exact failure the violet streak taught. Small and dark with a bright core is what reads.
+
+Checked at the play camera (2.6, 3.4, 44 -> 2.6, 0.2, 30): the arrows carry the eye up the lane, the 30 is legible at 6 m, and the four puddles are the only colour on the asphalt that is not a lamp. Nothing else in the frame moved. Regression: signGlow 11, parked 8, shops 4, objective 4 steps, crossers 3, kids 3, kerbDetail 10, crossWear 3, talkers 2, carPools 9, banners 18, bunting 45, balconies 144, mix 17 keys.
