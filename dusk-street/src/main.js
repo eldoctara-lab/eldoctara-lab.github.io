@@ -921,7 +921,7 @@ const cartPuffs = [];
 {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g2 = c.getContext('2d');
-  const blobs = [[32, 52, 24, 0.5], [26, 36, 18, 0.42], [40, 22, 13, 0.26]];
+  const blobs = [[32, 52, 26, 0.95], [26, 34, 20, 0.8], [40, 18, 15, 0.5]];
   for (const [bx, by, br, ba] of blobs) {
     const rg = g2.createRadialGradient(bx, by, 0, bx, by, br);
     rg.addColorStop(0, 'rgba(255,255,255,' + ba + ')');
@@ -932,14 +932,14 @@ const cartPuffs = [];
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const CX = world.cart.x - 0.42, CY = 1.34, CZ = world.cart.z + 0.15;
-  for (let i = 0; i < 4; i++) {
-    const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xffd7a4, transparent: true, opacity: 0,
+  const CX = world.cart.x - 0.45, CY = 1.34, CZ = world.cart.z + 0.15;
+  for (let i = 0; i < 6; i++) {
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xfff2d6, transparent: true, opacity: 0,
       depthWrite: false, toneMapped: false });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     q.position.set(CX, CY, CZ);
     scene.add(q);
-    cartPuffs.push({ q, mat, t: i * 0.92, life: 3.6, bx: CX, bz: CZ });
+    cartPuffs.push({ q, mat, t: i * 0.73, life: 4.4, bx: CX, bz: CZ });
   }
 }
 window.__cartSteam = () => ({ n: cartPuffs.length, show: cartPuffs.length ? cartPuffs[0].q.visible : false,
@@ -1788,13 +1788,16 @@ function simulate(dt, c) {
     const p = cartPuffs[i];
     p.t += dt;
     const u = (p.t % p.life) / p.life;
-    p.q.position.y = 1.34 + u * 1.35;
-    p.q.position.x = p.bx + Math.sin(p.t * 0.7 + i * 1.3) * 0.1 - u * 0.22;
-    p.q.position.z = p.bz + Math.cos(p.t * 0.5 + i) * 0.08;
-    const w = 1.25 - u * 0.55;
-    const h = 1.0 + u * 0.7;
+    p.q.position.y = 1.3 + u * 2.45;
+    p.q.position.x = p.bx + Math.sin(p.t * 0.7 + i * 1.3) * 0.12 - u * 0.3;
+    p.q.position.z = p.bz + Math.cos(p.t * 0.5 + i) * 0.1;
+    const w = 1.35 - u * 0.5;
+    const h = 1.1 + u * 0.7;
     p.q.scale.set(w, h, 1);
-    p.mat.opacity = Math.sin(Math.PI * u) * 0.55;
+    p.mat.opacity = Math.sin(Math.PI * u) * 0.72;
+    // lit from below: the griddle bulb is under the plume, so the bottom of it is warm and bright and
+    // the top cools off - a plume that is one flat colour reads as a grey smudge instead of steam
+    p.mat.color.setRGB(1, 0.95 - u * 0.22, 0.84 - u * 0.3);
     p.q.quaternion.copy(camera.quaternion);
     p.q.rotateZ(p.t * 0.18 + i);
   }
