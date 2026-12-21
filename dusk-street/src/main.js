@@ -1498,8 +1498,19 @@ function exitCar() {
   player.place(door.x, door.z, car.yaw);
   player.group.visible = true;
   cameraRig.setMode('foot');
-  cameraRig.yaw = car.yaw;
+  // Put the lens outside the car, on the pavement side of the door, and snap it there. Left to the
+  // rig's own smoothing the boom swung through the bodywork and the frame filled with red for two
+  // seconds every time the player stepped out.
+  const awayX = door.x - car.pos.x;
+  const awayZ = door.z - car.pos.z;
+  const awayLen = Math.hypot(awayX, awayZ) || 1;
+  const nx = awayX / awayLen;
+  const nz = awayZ / awayLen;
+  cameraRig.yaw = Math.atan2(-nx, -nz);
   cameraRig.pitch = -0.10;
+  cameraRig.pos.set(door.x + nx * 4.1, 2.55, door.z + nz * 4.1);
+  cameraRig.look.set(door.x, 1.42, door.z);
+  cameraRig.initialised = true;
   sound.door();
 }
 
