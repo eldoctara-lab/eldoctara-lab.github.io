@@ -165,21 +165,42 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
   // Headlight pools. At night a car is two bright dots and a dark shape, and the road under it stays
   // black; a warm patch of light on the tarmac in front of each one is what makes the traffic read as
   // moving light rather than as boxes sliding along. One additive quad per body, no light, no shader.
+  // The beam, not a puddle: the light is strongest at the bumper and dies as it travels away, so the
+  // texture is built per pixel along the length of the quad - peak just past the nose, a long fade to
+  // nothing at 13 m - and narrows toward the car so the patch reads as a cone of light instead of a
+  // white oval sprayed under the whole body.
   const poolTex = (() => {
+    const W = 64, H = 128;
     const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
+    c.width = W;
+    c.height = H;
     const x = c.getContext('2d');
-    const g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
-    g.addColorStop(0, 'rgba(255,242,214,0.95)');
-    g.addColorStop(0.45, 'rgba(255,226,172,0.34)');
-    g.addColorStop(1, 'rgba(255,208,150,0)');
-    x.fillStyle = g;
-    x.fillRect(0, 0, 64, 64);
+    const img = x.createImageData(W, H);
+    for (let py = 0; py < H; py++) {
+      // py 0 is the far end of the beam (the canvas top is the quad's far edge), py H-1 is the bumper
+      const t = 1 - py / (H - 1);
+      const along = Math.pow(1 - t, 1.35);
+      const halfW = 0.42 + 0.58 * (1 - t);
+      for (let px = 0; px < W; px++) {
+        const u = Math.abs(px / (W - 1) - 0.5) * 2 / halfW;
+        const across = u >= 1 ? 0 : Math.pow(1 - u * u, 1.5);
+        const a = along * across;
+        const i = (py * W + px) * 4;
+        img.data[i] = 255;
+        img.data[i + 1] = 238;
+        img.data[i + 2] = 202;
+        img.data[i + 3] = Math.round(255 * a * 0.92);
+      }
+    }
+    x.putImageData(img, 0, 0);
     return new THREE.CanvasTexture(c);
   })();
   const carPools = [];
-  const poolGeo = new THREE.PlaneGeometry(3.8, 13.0);
+  const poolGeo = new THREE.PlaneGeometry(3.4, 13.5);
+  // a car sitting at the red light has its headlights on, but they are not doing the work of a car
+  // that is moving: a stopped beam is dimmer, and it comes back up as the car pulls away.
+  const POOL_ON = 0.42;
+  const POOL_STOPPED = 0.16;
   // The fleet models load asynchronously, so the cars do not exist yet when this module is built: the
   // pools are attached on the first update that finds them, once each.
   function addCarPools() {
@@ -187,17 +208,25 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       if (!c.body || c.pooled) continue;
       c.pooled = true;
       const pool = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({
-        map: poolTex, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+        map: poolTex, transparent: true, opacity: POOL_ON, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
       }));
       pool.rotation.x = -Math.PI / 2;
-      pool.position.set(0, 0.26, 6.0);
+      // the body's local -z is its nose (a dir -1 car carries no yaw and drives toward -z, a dir +1
+      // car is turned by PI), so the beam hangs off the nose, not off the boot.
+      pool.position.set(0, 0.26, -6.25);
       pool.renderOrder = 1;
       c.body.add(pool);
+      c.pool = pool;
       carPools.push(pool);
     }
   }
   if (typeof window !== 'undefined') {
-    window.__carPools = () => ({ n: carPools.length, show: carPools.length ? carPools[0].visible : false });
+    window.__carPools = () => ({
+      n: carPools.length,
+      show: carPools.length ? carPools[0].visible : false,
+      dim: cars.filter((c) => c.pool && c.pool.material.opacity < POOL_ON * 0.7).length,
+      opacities: cars.filter((c) => c.pool).map((c) => +c.pool.material.opacity.toFixed(2)),
+    });
     window.__carPoolsShow = (v) => { for (const p of carPools) p.visible = !!v; return carPools.length ? carPools[0].visible : false; };
   }
 
@@ -410,6 +439,13 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
           }
         }
         c.current = c.current === undefined ? target : c.current + (target - c.current) * Math.min(1, dt * 2.5);
+        // the beam follows the speed: bright while the car is travelling, dim while it sits at the
+        // red light, and it fades between the two instead of snapping.
+        if (c.pool) {
+          const want = (c.current || 0) > 1.6 ? POOL_ON : POOL_STOPPED;
+          const m = c.pool.material;
+          m.opacity += (want - m.opacity) * Math.min(1, dt * 2.2);
+        }
         c.body.position.z += c.current * dt * c.dir;
         c.baseX = c.lane;
         if (c.weave) {
