@@ -40,7 +40,15 @@ LW.play = (function () {
         await videoEl.play().catch(() => {});
         return { ok: true, fallback: true };
       } catch (e2) {
-        return { ok: false, err: (e2 && e2.name) || (e && e.name) || "error" };
+        await new Promise((r) => setTimeout(r, 700));
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+          videoEl.srcObject = stream; videoEl.setAttribute("playsinline", ""); videoEl.muted = true;
+          await videoEl.play().catch(() => {});
+          return { ok: true, retry: true };
+        } catch (e3) {
+          return { ok: false, err: (e3 && e3.name) || (e2 && e2.name) || (e && e.name) || "error" };
+        }
       }
     }
   }
