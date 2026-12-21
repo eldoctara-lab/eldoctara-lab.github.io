@@ -170,7 +170,7 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
   // nothing at 13 m - and narrows toward the car so the patch reads as a cone of light instead of a
   // white oval sprayed under the whole body.
   const poolTex = (() => {
-    const W = 64, H = 128;
+    const W = 128, H = 192;
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
@@ -180,10 +180,16 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
       // py 0 is the far end of the beam (the canvas top is the quad's far edge), py H-1 is the bumper
       const t = 1 - py / (H - 1);
       const along = Math.pow(1 - t, 1.35);
-      const halfW = 0.42 + 0.58 * (1 - t);
+      const halfW = 0.55 + 0.45 * (1 - t);
       for (let px = 0; px < W; px++) {
         const u = Math.abs(px / (W - 1) - 0.5) * 2 / halfW;
-        const across = u >= 1 ? 0 : Math.pow(1 - u * u, 1.5);
+        // a smoothstep shoulder instead of a hard cut: the sides of the beam used to end on a
+        // visible line where the falloff hit zero, which read as the edge of a decal.
+        let across = 0;
+        if (u < 1) {
+          const k = Math.min(1, Math.max(0, (u - 0.28) / 0.72));
+          across = 1 - k * k * (3 - 2 * k);
+        }
         const a = along * across;
         const i = (py * W + px) * 4;
         img.data[i] = 255;
@@ -199,7 +205,7 @@ export function spawnTraffic(scene, { count = 4, seed = 909 } = {}) {
   const poolGeo = new THREE.PlaneGeometry(3.4, 13.5);
   // a car sitting at the red light has its headlights on, but they are not doing the work of a car
   // that is moving: a stopped beam is dimmer, and it comes back up as the car pulls away.
-  const POOL_ON = 0.42;
+  const POOL_ON = 0.55;
   const POOL_STOPPED = 0.16;
   // The fleet models load asynchronously, so the cars do not exist yet when this module is built: the
   // pools are attached on the first update that finds them, once each.
