@@ -28,8 +28,9 @@ const CROSS_Z = [-44, 16, 44];
 // Body-level props: a carrier bag in one hand or a backpack on the back, so the crowd walking toward you
 // is not the same silhouette three times over. Picked by index, never by rng, so the draw sequence, and
 // with it every body, colour, lane and speed, stays exactly as it shipped.
-const BAG_GEO = new THREE.BoxGeometry(0.23, 0.27, 0.13);
-const BAG_MATS = [0xe8dfc6, 0xc9d3dc, 0xd8c0b0].map((c) => new THREE.MeshStandardMaterial({
+const BAG_GEO = new THREE.BoxGeometry(0.24, 0.34, 0.09);
+const BAG_STRAP_GEO = new THREE.BoxGeometry(0.035, 0.32, 0.022);
+const BAG_MATS = [0x6b3a3a, 0x2c3440, 0x8a6a48, 0xb9b3a4].map((c) => new THREE.MeshStandardMaterial({
   color: c, roughness: 0.95, metalness: 0.0,
 }));
 // The backpack is a rounded capsule, not a box: a flat quad on the back reads as a hole in the body,
@@ -230,7 +231,10 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
 
       const height = 0.94 + rng() * 0.14;
       const k = tpl.unit * height;
-      body.scale.setScalar(k);
+      // build, not just height: index-derived so the rng stream, and with it every body, colour, lane
+      // and speed that already shipped, stays byte-identical. A crowd of one width reads as clones.
+      const girth = 0.92 + ((i * 7) % 5) * 0.04;
+      body.scale.set(k * girth, k, k * girth);
       body.position.y = -tpl.minY * k;
       group.add(body);
 
@@ -265,11 +269,19 @@ export function spawnPeds(scene, { count = 6, seed = 424242, maxModels = 99 } = 
       // render path before, a child of the root always shows. One in three people carries something.
       const n = peds.length - 1;
       if (n % 3 === 1) {
-        const bag = new THREE.Mesh(BAG_GEO, BAG_MATS[Math.floor(n / 3) % BAG_MATS.length]);
+        // a flat tote on a strap, not a cube in the hand: a box at knee height reads as a box, and
+        // the strap is what tells the eye it is something carried
+        const bagMat = BAG_MATS[Math.floor(n / 3) % BAG_MATS.length];
+        const bag = new THREE.Mesh(BAG_GEO, bagMat);
         bag.name = 'propBag';
-        bag.position.set(0.3, 0.62, 0.06);
+        bag.position.set(0.3, 0.6, 0.05);
         bag.castShadow = true;
         group.add(bag);
+        const bagStrap = new THREE.Mesh(BAG_STRAP_GEO, bagMat);
+        bagStrap.name = 'propBagStrap';
+        bagStrap.position.set(0.3, 0.9, 0.05);
+        bagStrap.rotation.z = -0.12;
+        group.add(bagStrap);
       } else if (n % 3 === 2) {
         // a rig scaled by the body's own height, so the pack sits on the shoulders of a short ped and a
         // tall one alike instead of floating at one fixed height
