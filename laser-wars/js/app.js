@@ -11,6 +11,7 @@ LW.app = (function () {
   };
   let screenEl = null, appEl = null, hudEl = null, gameLayer = null;
   let lastResult = null, adShownAt = 0, owner = false, pendingStart = null, installEvt = null;
+  const IN_APP = /appassets\.local$/.test(location.hostname);
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -680,6 +681,7 @@ LW.app = (function () {
         <div class="setrow"><span>${esc(LW.STRINGS.vibe)}</span><button class="toggle ${S.vibe ? "on" : ""}" data-vibe>${S.vibe ? "شغال" : "مقفول"}</button></div>
         <div class="setrow"><span>${esc(LW.STRINGS.calibrate)}</span><button class="toggle" data-cal>ظبّط</button></div>
         <div class="setrow"><span>زاوية الرؤية</span><input type="range" min="55" max="90" step="1" value="${S.fov}" data-fov></div>
+        ${IN_APP ? "" : `<a class="bigbtn wide" href="app/laser-wars.apk" download>⬇️ نزّل نسخة التطبيق (APK)</a>`}
         <button class="bigbtn wide danger" data-reset>${esc(LW.STRINGS.resetProgress)}</button>
         <div class="credit">${esc(LW.STRINGS.credit)}</div>
         <div class="ver">نسخة ١.٠</div>
