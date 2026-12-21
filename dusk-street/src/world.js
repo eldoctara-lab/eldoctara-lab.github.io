@@ -1432,6 +1432,55 @@ export function buildWorld(scene, { mobile = false } = {}) {
   addProp(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12), CART.x - 0.5, 0.28, CART.z - 0.55, 0x14161a, Math.PI / 2);
   addProp(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12), CART.x - 0.5, 0.28, CART.z + 0.55, 0x14161a, Math.PI / 2);
   addProp(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), CART.x, 2.25, CART.z, 0x8f8f96);
+  // A barber pole by the barber's door. The street already has lit signs, banners and cloth, and all
+  // of them are still; what a high street has that this one did not is one small thing on the wall
+  // that turns. A scrolling stripe costs one texture offset per frame.
+  let barberMat = null;
+  let barberPos = null;
+  const barberShop = shops.find((sp) => /barber/i.test(sp.name || ''));
+  if (barberShop) {
+    const bc = document.createElement('canvas');
+    bc.width = 32;
+    bc.height = 64;
+    const b2 = bc.getContext('2d');
+    b2.fillStyle = '#e9e4d6';
+    b2.fillRect(0, 0, 32, 64);
+    b2.lineWidth = 8;
+    b2.strokeStyle = '#b5232b';
+    for (let i = -64; i < 128; i += 22) { b2.beginPath(); b2.moveTo(-12, i); b2.lineTo(44, i + 24); b2.stroke(); }
+    b2.strokeStyle = '#22407a';
+    for (let i = -75; i < 128; i += 22) { b2.beginPath(); b2.moveTo(-12, i); b2.lineTo(44, i + 24); b2.stroke(); }
+    const btex = new THREE.CanvasTexture(bc);
+    btex.wrapS = THREE.RepeatWrapping;
+    btex.wrapT = THREE.RepeatWrapping;
+    barberMat = new THREE.MeshBasicMaterial({ map: btex, color: 0xd2d2d2, toneMapped: false });
+    const px2 = barberShop.side * 10.15;
+    const pz2 = barberShop.zc - 1.15;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 1.18, 10), barberMat);
+    pole.position.set(px2, 2.15, pz2);
+    buildingGroup.add(pole);
+    const capMat = new THREE.MeshBasicMaterial({ color: 0xdfe4ea, toneMapped: false });
+    for (const dy of [0.63, -0.63]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.08, 10), capMat);
+      cap.position.set(px2, 2.15 + dy, pz2);
+      buildingGroup.add(cap);
+    }
+    // a bracket back to the wall, so it hangs off the shop instead of floating in the air
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.06), capMat);
+    arm.position.set(px2 + barberShop.side * 0.3, 2.86, pz2);
+    buildingGroup.add(arm);
+    // a soft halo behind it: at dusk a striped cylinder on a dark shopfront is a grey stick unless
+    // something says the stripes are lit from inside the pole.
+    const halo = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 1.62),
+      new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffe2bc, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    );
+    halo.position.set(px2 + barberShop.side * 0.06, 2.15, pz2);
+    halo.rotation.y = barberShop.side * -Math.PI / 2;
+    halo.renderOrder = 2;
+    buildingGroup.add(halo);
+    barberPos = { x: px2, z: pz2 };
+  }
   // a proper umbrella: wide skirt over a narrow top, not a floating disc
   addProp(new THREE.CylinderGeometry(0.16, 1.35, 0.5, 16), CART.x, 3.05, CART.z, 0xc0392b);
   addProp(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 6), CART.x, 3.45, CART.z, 0x8f8f96);
@@ -2407,6 +2456,8 @@ export function buildWorld(scene, { mobile = false } = {}) {
     updateFlock(dt);
     sanitizeLights();
     updateSignal(dt);
+    // the barber pole: the stripe climbs, which is the whole point of it
+    if (barberMat) barberMat.map.offset.y = (barberMat.map.offset.y + dt * 0.32) % 1;
     // the failing sign: three stabs and a dropout every nine seconds
     flickerT += dt;
     if (flickerSign) flickerSign.mesh.material.color.setScalar(flickerValue(flickerT));
@@ -2504,6 +2555,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
     roadworks: () => ({ x: ROADWORKS.x, z: ROADWORKS.z, flash: rwAmberMat ? +rwAmberMat.emissiveIntensity.toFixed(2) : null }),
     flicker: () => ({ z: flickerSign ? flickerSign.z : null, side: flickerSign ? flickerSign.side : null, v: +flickerValue(flickerT).toFixed(2) }),
     flickerSet: (t) => { flickerT = t; },
+    barber: () => ({ on: !!barberMat, off: barberMat ? +barberMat.map.offset.y.toFixed(3) : null, x: barberPos ? +barberPos.x.toFixed(2) : null, z: barberPos ? +barberPos.z.toFixed(2) : null }),
   };
 }
 
