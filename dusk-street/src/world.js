@@ -1876,7 +1876,10 @@ export function buildWorld(scene, { mobile = false } = {}) {
   }
 
   // a warm little light under the canopy so the cart is a bright spot on the pavement
-  const cartLamp = new THREE.PointLight(0xffc07a, 9, 8, 2);
+  // the cart's bulb was hot enough to blow out the counter and the canopy pole it hangs from: the
+  // details around the cart were losing to it. Half the punch, a wider reach, so it lights the stand
+  // without burning it.
+  const cartLamp = new THREE.PointLight(0xffc07a, 4.2, 11, 2);
   cartLamp.position.set(CART.x - 0.4, 2.3, CART.z);
   root.add(cartLamp);
 
@@ -1912,7 +1915,7 @@ export function buildWorld(scene, { mobile = false } = {}) {
       new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({
         map: steamTex, transparent: true, opacity: 0, depthWrite: false,
-        side: THREE.DoubleSide, color: 0xf4f6f7, toneMapped: false,
+        side: THREE.DoubleSide, color: 0xfff0dc, toneMapped: false,
       }),
     );
     quad.rotation.y = -Math.PI / 2;
@@ -1920,6 +1923,12 @@ export function buildWorld(scene, { mobile = false } = {}) {
     quad.scale.setScalar(0.5);
     root.add(quad);
     steam.push({ sp: quad, phase: i / 5, off: (i - 2) * 0.16 });
+  }
+
+  if (typeof window !== 'undefined') {
+    window.__cartSteam = () => ({ n: steam.length, show: steam.length ? steam[0].sp.visible : false,
+      y: steam.map((q) => +q.sp.position.y.toFixed(2)), o: steam.map((q) => +q.sp.material.opacity.toFixed(2)) });
+    window.__cartSteamShow = (v) => { for (const q of steam) q.sp.visible = !!v; return steam.length ? steam[0].sp.visible : false; };
   }
 
   // ---------------- a produce stand outside the deli ----------------
@@ -2465,12 +2474,17 @@ export function buildWorld(scene, { mobile = false } = {}) {
     for (const s of steam) {
       s.phase = (s.phase + dt * 0.3) % 1;
       const k = s.phase;
-      s.sp.position.y = 1.45 + k * 1.15;
-      s.sp.position.x = CART.x - 0.1 - k * 0.5;
-      s.sp.position.z = CART.z - 0.4 + s.off + k * 0.35;
-      const w = 0.62 + k * 1.5;
+      // one column, counter to sky: it used to stop under the canopy, so the only part the eye ever got
+      // was the part in front of a lit shopfront. Now it keeps climbing past the red canopy and dies
+      // against the dark building above, which is where steam actually reads at night.
+      s.sp.position.y = 1.4 + k * 3.3;
+      // it leans out over the pavement as it climbs, so by the time it reaches canopy height it is in
+      // front of the canopy edge and not hidden behind it from a camera at eye level.
+      s.sp.position.x = CART.x - 0.1 - k * 2.3;
+      s.sp.position.z = CART.z - 0.4 + s.off + k * 0.4;
+      const w = 0.62 + k * 1.85;
       s.sp.scale.set(w, w, w);
-      s.sp.material.opacity = Math.sin(Math.PI * Math.min(1, k * 1.12)) * 0.46;
+      s.sp.material.opacity = Math.sin(Math.PI * Math.min(1, k * 1.06)) * 0.62;
     }
     // the manhole plume: slow, wide, leaning a little as it rises
     for (const v of vent) {
