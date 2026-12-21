@@ -684,10 +684,17 @@ LW.app = (function () {
         ${IN_APP ? "" : `<a class="bigbtn wide" href="app/laser-wars.apk" download>⬇️ نزّل نسخة التطبيق (APK)</a>`}
         <button class="bigbtn wide danger" data-reset>${esc(LW.STRINGS.resetProgress)}</button>
         <div class="credit">${esc(LW.STRINGS.credit)}</div>
+        <div class="ver" data-diag></div>
         <div class="ver">نسخة ١.٠</div>
       </div>
     </div>`);
     el.querySelector("[data-back]").onclick = () => { LW.audio.tap(); home(); };
+    const diag = el.querySelector("[data-diag]");
+    if (diag) {
+      const camOk = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+      const gy = (LW.engine.hasGyro && LW.engine.hasGyro()) ? "موجود" : "مش موجود";
+      diag.textContent = `كاميرا: ${camOk ? "المتصفح بيسمح" : "مش متاحة"} · جيرو: ${gy} · ${IN_APP ? "تطبيق" : "متصفح"}`;
+    }
     el.querySelector("[data-sens]").oninput = (e) => { S.sens = parseFloat(e.target.value); save(); };
     el.querySelector("[data-fov]").oninput = (e) => { S.fov = parseFloat(e.target.value); LW.engine.setFov(S.fov); save(); };
     el.querySelector("[data-sound]").onclick = (e) => { S.sound = !S.sound; save(); LW.audio.setEnabled(S.sound); e.target.className = "toggle " + (S.sound ? "on" : ""); e.target.textContent = S.sound ? "شغال" : "مقفول"; };
