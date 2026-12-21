@@ -291,3 +291,16 @@ Four puddles sit in the near band at (-3.5, 36), (0.6, 32), (4.3, 33.5), (-1.9, 
 Tried and dropped: bigger puddles at 0.9 opacity with no warm tint. At that size they read as spilled paint in four colours, the exact failure the violet streak taught. Small and dark with a bright core is what reads.
 
 Checked at the play camera (2.6, 3.4, 44 -> 2.6, 0.2, 30): the arrows carry the eye up the lane, the 30 is legible at 6 m, and the four puddles are the only colour on the asphalt that is not a lamp. Nothing else in the frame moved. Regression: signGlow 11, parked 8, shops 4, objective 4 steps, crossers 3, kids 3, kerbDetail 10, crossWear 3, talkers 2, carPools 9, banners 18, bunting 45, balconies 144, mix 17 keys.
+
+## The crowd: build variety, a Cairo palette, and a bag that is a bag
+The carrier bag and the backpack both drew fine - a draw-call count settled it: the seven props cost 32 calls a frame, and a close frame showed the bag in the hand. What was wrong was the reading. The bag was a cream cube at knee height, so it said "box" from 1.5 m and nothing at all from 7 m.
+
+The bag is now a flat tote (0.24 x 0.34 x 0.09 m) on a visible strap up to the shoulder, in muted leather and canvas colours instead of cream. The backpack keeps its shape.
+
+Body build now varies, not just height: `body.scale.set(k * girth, k, k * girth)` with girth stepping 0.92 - 1.08. It is derived from the ped's index (`(i * 7) % 5`), never from the rng, so every body, colour, lane and speed that already shipped stays byte-identical.
+
+The shirt palette loses the three colours that read as plastic at 5 m - mustard `0xd4a03a`, teal `0x2a6b6b`, pink `0xa04a6a` - and gains white `0xe4e2d9`, dark navy `0x1e2a44` and sand `0xa89578`. Fourteen entries either way, so the pick sequence is unchanged.
+
+Measured honestly, because it decides whether this ships: against the same camera and the same sim time, the change moves **2.7% of the pixels in a frame taken at 8-10 m** and **0.2% in the play-camera frame at z 49**, where the crowd is 20-30 m out and a 14% difference in build is five pixels tall. It is groundwork for a pass that gets people closer to the camera, not a change you can see from the opening shot.
+
+Cost: 4 extra draw calls for the four bag straps. No rng call added, no layout moved. Regression: signGlow 11, parked 8, shops 4, objective 4 steps, crossers 3, kids 3, kerbDetail 10, crossWear 3, talkers 2, carPools 9, banners 18, bunting 45, balconies 144, mix 17 keys.
