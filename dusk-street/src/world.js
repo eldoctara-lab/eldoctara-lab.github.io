@@ -2461,7 +2461,9 @@ export function buildWorld(scene, { mobile = false } = {}) {
     const bodyGeo = new THREE.CylinderGeometry(0.235, 0.205, 0.66, 12);
     const lidGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.07, 12);
     const bagGeo = new THREE.SphereGeometry(0.2, 8, 6);
-    const binSpots = [[7.15, 14.0], [7.15, 41.5], [-7.15, -3.0], [-7.15, 26.0], [8.85, 17.0]];
+    // the bin that stood at 7.15/41.5 sat in the middle of the opening frame and hid the road behind
+    // it; same bin, moved along the pavement out of the camera's centre line
+    const binSpots = [[7.15, 14.0], [8.65, 45.8], [-7.15, -3.0], [-7.15, 26.0], [8.85, 17.0]];
     for (let i = 0; i < binSpots.length; i++) {
       const [bx, bz] = binSpots[i];
       const g = new THREE.Group();
