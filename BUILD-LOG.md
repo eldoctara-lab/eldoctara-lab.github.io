@@ -304,3 +304,10 @@ The shirt palette loses the three colours that read as plastic at 5 m - mustard 
 Measured honestly, because it decides whether this ships: against the same camera and the same sim time, the change moves **2.7% of the pixels in a frame taken at 8-10 m** and **0.2% in the play-camera frame at z 49**, where the crowd is 20-30 m out and a 14% difference in build is five pixels tall. It is groundwork for a pass that gets people closer to the camera, not a change you can see from the opening shot.
 
 Cost: 4 extra draw calls for the four bag straps. No rng call added, no layout moved. Regression: signGlow 11, parked 8, shops 4, objective 4 steps, crossers 3, kids 3, kerbDetail 10, crossWear 3, talkers 2, carPools 9, banners 18, bunting 45, balconies 144, mix 17 keys.
+
+## The coloured blocks on the right wall were a shop window's display items
+Four saturated rectangles in a row on the east side, same size, touching: at 10 m they read as a colour test chart, and the eye reads UI. Two wrong guesses first - the world.js shop signs (muting their accents changed nothing) and the arcade cabinets' screens and marquees (muting those changed nothing either) - before `shop.js` line 264 turned out to be the answer: the shop **window display**, four boxes on the shelf inside the glass, coloured from a per-shop palette where the arcade's was `[0x35c8ff, 0xff33c4, 0x63ff45]` - cyan, magenta, green - each with `emissive` set to its own colour at 0.45 and `gw` wide, placed `i * gw` apart so they touched.
+
+Now: muted `[0x2f7fa8, 0xa04a86, 0x5f9a58]`, emissive down to 0.28, each item its own width (`gw * (0.58 + (i % 3) * 0.14)`) and height (`0.34 + ((i * 2) % 3) * 0.09`), spaced `gw * 1.18` apart so the shelf shows between them. Same crop before/after: the four flat bars are gone, and what is left reads as goods in a window.
+
+Added `window.__ray(x, y)` to main.js while chasing this: it raycasts from an NDC point and returns the first hits with name, parent chain, material colour and emissive, geometry size and world point. It settled in one call what four renders of elimination could not, and it stays for the next time a mystery object has to be named.
