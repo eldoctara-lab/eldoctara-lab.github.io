@@ -2979,6 +2979,27 @@ window.__pinfo = () => {
 };
 
 window.__camera = camera;
+// dev hook: what is actually under this screen point (NDC). First hit is what the eye sees.
+window.__ray = (x, y) => {
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2(x, y), camera);
+  const hits = rc.intersectObjects(scene.children, true);
+  return hits.slice(0, 4).map((h) => {
+    const m = h.object.material;
+    return {
+      n: h.object.name || '(unnamed)',
+      parent: (h.object.parent && (h.object.parent.name || h.object.parent.type)) || null,
+      d: +h.distance.toFixed(1),
+      col: m && m.color ? m.color.getHexString() : null,
+      em: m && m.emissive ? m.emissive.getHexString() : null,
+      ei: m ? m.emissiveIntensity : null,
+      p: [+h.point.x.toFixed(1), +h.point.y.toFixed(1), +h.point.z.toFixed(1)],
+      chain: (() => { const a = []; let q = h.object; for (let i = 0; i < 6 && q; i++) { a.push(q.name || q.type); q = q.parent; } return a.join('<'); })(),
+      size: (() => { const g = h.object.geometry; if (!g) return null; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; return [+(b.max.x - b.min.x).toFixed(1), +(b.max.y - b.min.y).toFixed(1), +(b.max.z - b.min.z).toFixed(1)]; })(),
+      tex: m && m.map ? 'map' : 'none',
+    };
+  });
+};
 window.__audit = (minH = 2.6) => {
   const out = [];
   const box = new THREE.Box3();
