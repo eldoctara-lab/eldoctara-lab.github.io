@@ -218,8 +218,86 @@ export function buildWorld(scene, { mobile = false } = {}) {
       dashParts.push({ geo: stripeGeo, matrix: new THREE.Matrix4().makeTranslation(-4.6 + i * 1.15, 0.012, crossZ) });
     }
   }
+  // Lane arrows. The bottom third of the frame was bare asphalt: the dashes are a hairline and the
+  // crossings sit at fixed z, so between them the road had nothing on it at all. Painted arrows in
+  // the lanes give the eye something at 8-30 m, and they are the one road marking that catches a
+  // lamp or a headlight the way paint does.
+  {
+    const head = new THREE.Shape();
+    head.moveTo(-0.62, 0);
+    head.lineTo(0.62, 0);
+    head.lineTo(0, 1.15);
+    head.closePath();
+    const headGeo = new THREE.ShapeGeometry(head);
+    headGeo.rotateX(-Math.PI / 2);
+    const shaftGeo = new THREE.BoxGeometry(0.42, 0.012, 2.7);
+    // Placed by eye at the play camera (z 44 looking down the lane): the first two sit in the 6-16 m band
+    // that was pure asphalt, the rest carry the lane to the junction.
+    for (const [ax, az, dir] of [[2.7, 40, -1], [2.7, 32, -1], [2.7, 22, -1], [2.7, 10, -1], [2.7, -12, -1], [-2.7, 36, 1], [-2.7, 14, 1], [-2.7, -20, 1]]) {
+      const m4 = new THREE.Matrix4();
+      if (dir < 0) {
+        m4.makeTranslation(ax, 0.014, az);
+      } else {
+        m4.makeRotationY(Math.PI).premultiply(new THREE.Matrix4().makeTranslation(ax, 0.014, az));
+      }
+      const h = headGeo.clone();
+      h.applyMatrix4(m4);
+      dashParts.push({ geo: h });
+      const sh = shaftGeo.clone();
+      sh.applyMatrix4(new THREE.Matrix4().makeTranslation(ax, 0.013, az + (dir < 0 ? 1.35 : -1.35)));
+      dashParts.push({ geo: sh });
+    }
+  }
   const paint = new THREE.Mesh(mergeGeoms(dashParts), paintMat);
   root.add(paint);
+
+  // A painted 30 in the near lane. Arrows alone still left the bottom of the frame with nothing to read;
+  // a speed marking is the one road paint a driver's eye picks up without being told to look for it.
+  {
+    const nc = document.createElement('canvas');
+    nc.width = 256;
+    nc.height = 256;
+    const nx = nc.getContext('2d');
+    nx.clearRect(0, 0, 256, 256);
+    // grey, not white: road paint sits a shade below the lane lines, and a clean white numeral read as a
+    // sticker on the asphalt. The erosion is a fixed little pseudo-random pass (own seed, so the street
+    // is the same every load) that punches blotches out of the glyphs.
+    nx.fillStyle = 'rgba(196,200,206,0.95)';
+    nx.font = 'bold 210px Arial, Helvetica, sans-serif';
+    nx.textAlign = 'center';
+    nx.textBaseline = 'middle';
+    nx.fillText('30', 128, 138);
+    let seed = 0x2f6b;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    nx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 90; i++) {
+      const rx = rnd() * 256, ry = rnd() * 256;
+      const rr = 3 + rnd() * 13;
+      nx.beginPath();
+      nx.arc(rx, ry, rr, 0, Math.PI * 2);
+      nx.globalAlpha = 0.35 + rnd() * 0.55;
+      nx.fill();
+    }
+    // and a pass that nibbles the edges, so no stroke keeps a clean contour
+    for (let i = 0; i < 160; i++) {
+      const rx = rnd() * 256, ry = rnd() * 256;
+      nx.beginPath();
+      nx.arc(rx, ry, 1 + rnd() * 3.2, 0, Math.PI * 2);
+      nx.globalAlpha = 0.5 + rnd() * 0.5;
+      nx.fill();
+    }
+    nx.globalAlpha = 1;
+    nx.globalCompositeOperation = 'source-over';
+    const numTex = new THREE.CanvasTexture(nc);
+    numTex.needsUpdate = true;
+    const numGeo = new THREE.PlaneGeometry(1.75, 1.75);
+    numGeo.rotateX(-Math.PI / 2);
+    const numMat = new THREE.MeshBasicMaterial({ map: numTex, transparent: true, depthWrite: false, opacity: 0.72 });
+    const num = new THREE.Mesh(numGeo, numMat);
+    num.position.set(2.7, 0.016, 35.4);
+    num.renderOrder = 2;
+    root.add(num);
+  }
 
   // ---------------- the crossing has been driven over ----------------
   // A zebra of pure white with sharp edges is the one thing in the foreground that reads as generated.
@@ -1154,6 +1232,85 @@ export function buildWorld(scene, { mobile = false } = {}) {
     root.add(signGlowGroup);
     window.__signGlow = () => ({ n: signGlowGroup.children.length, show: signGlowGroup.visible });
     window.__signGlowShow = (v) => { signGlowGroup.visible = !!v; return signGlowGroup.visible; };
+  }
+
+  // ---------------- puddles ----------------
+  // Four small patches of standing water in the near band. The road already throws the signs back as long
+  // streaks; a puddle is the same light landing on something with an edge, so each one is a dark water
+  // body with a smaller additive patch of a nearby sign's colour inside it, pushed toward the kerb the
+  // light comes from. Positions and outlines are fixed numbers, so the street is identical every load.
+  {
+    const PUDDLES = [
+      [-3.5, 36.0, 2.5, '#ffcf8a', -1],
+      [0.6, 32.0, 2.3, '#4fc3ff', 1],
+      [4.3, 33.5, 1.9, '#ff5f7e', 1],
+      [-1.9, 26.5, 2.2, '#7cf0a8', -1],
+    ];
+    const RIM = [1.0, 0.9, 1.05, 0.86, 1.02, 0.94, 0.84, 1.06, 0.92, 1.0, 0.88, 1.04, 0.9, 0.98, 0.85, 1.02];
+    const puddleBody = [];
+    const shapeAt = (px, pz, r, sx, sz, y) => {
+      const sh = new THREE.Shape();
+      const N = RIM.length;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const rr = r * RIM[i];
+        const x = Math.cos(a) * rr * sx;
+        const z = Math.sin(a) * rr * sz;
+        if (i === 0) sh.moveTo(x, z); else sh.lineTo(x, z);
+      }
+      sh.closePath();
+      const g = new THREE.ShapeGeometry(sh, 1);
+      g.rotateX(-Math.PI / 2);
+      g.translate(px, y, pz);
+      return g;
+    };
+    // the water needs a hot core, not the soft radial the lamp pools use: a puddle is a sharp reflection
+    // with a quick falloff, so the falloff curve is its own little texture.
+    const PW = 96;
+    const pc = document.createElement('canvas');
+    pc.width = PW; pc.height = PW;
+    const pctx = pc.getContext('2d');
+    const pimg = pctx.createImageData(PW, PW);
+    for (let y = 0; y < PW; y++) {
+      for (let x = 0; x < PW; x++) {
+        const dx = (x + 0.5) / PW * 2 - 1;
+        const dy = (y + 0.5) / PW * 2 - 1;
+        const u = Math.min(1, Math.sqrt(dx * dx + dy * dy));
+        const soft = Math.pow(1 - u, 1.9);
+        const core = Math.pow(Math.max(0, 1 - u * 2.4), 1.5);
+        const a = Math.round(255 * Math.min(1, soft * 0.6 + core * 0.85));
+        const i = (y * PW + x) * 4;
+        pimg.data[i] = 255; pimg.data[i + 1] = 255; pimg.data[i + 2] = 255; pimg.data[i + 3] = a;
+      }
+    }
+    pctx.putImageData(pimg, 0, 0);
+    const puddleTex = new THREE.CanvasTexture(pc);
+    puddleTex.needsUpdate = true;
+    const puddleGroup = new THREE.Group();
+    puddleGroup.name = 'puddles';
+    for (const [px, pz, r, hex, side] of PUDDLES) {
+      puddleBody.push({ geo: shapeAt(px, pz, r, 1.3, 1.0, 0.05) });
+      // the reflection is stretched down the street, the way a neon sign lies in water when you look
+      // along it, and it sits off-centre toward the kerb the sign is on.
+      const refl = new THREE.Mesh(
+        shapeAt(px + side * -0.3, pz, r, 0.8, 1.0, 0.056),
+        new THREE.MeshBasicMaterial({
+          map: puddleTex, color: new THREE.Color(hex).lerp(new THREE.Color(0xffe6c8), 0.05),
+          transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+        })
+      );
+      refl.renderOrder = 2;
+      puddleGroup.add(refl);
+    }
+    const body = new THREE.Mesh(
+      mergeGeoms(puddleBody),
+      new THREE.MeshBasicMaterial({ color: 0x04060a, transparent: true, opacity: 0.62, depthWrite: false })
+    );
+    body.renderOrder = 1;
+    puddleGroup.add(body);
+    root.add(puddleGroup);
+    window.__puddles = () => PUDDLES.length;
+    window.__puddlesShow = (v) => { puddleGroup.visible = !!v; return puddleGroup.visible; };
   }
 
   // a small pool of real point lights, re-homed to the nearest lamps each frame
