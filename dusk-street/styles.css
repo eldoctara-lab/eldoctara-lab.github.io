@@ -25,13 +25,14 @@ html, body {
 
 #app { position: fixed; inset: 0; }
 
-#view { display: block; width: 100%; height: 100%; outline: none; }
+#view { display: block; width: 100%; height: 100%; outline: none; position: absolute; inset: 0; z-index: 0; }
 
 /* ---------- HUD ---------- */
 .hud {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  z-index: 4;
   opacity: 0;
   transition: opacity 0.6s ease;
 }
@@ -431,10 +432,16 @@ html, body {
 .load-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--amber), #ffd9a0); transition: width 0.18s ease; }
 .load-step { margin-top: 12px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(238,243,255,0.45); }
 
-.rotate-screen { background: #05070d; z-index: 45; }
-.rotate-inner { text-align: center; color: rgba(238,243,255,0.8); }
-.phone-ico { font-size: 54px; transform: rotate(90deg); display: inline-block; color: var(--amber); }
-.rotate-inner p { font-size: 13.5px; margin-top: 14px; }
+/* a hint, not a gate: in portrait the game keeps playing and this floats over the top of the frame
+   for a few seconds. A black screen that says "rotate" is the first thing a phone shows, and a player
+   who thinks the page is stuck closes it. */
+.rotate-screen { background: transparent; z-index: 45; pointer-events: none; }
+.rotate-screen.on { display: block; }
+.rotate-inner { position: absolute; left: 50%; bottom: 300px; transform: translateX(-50%); white-space: nowrap;
+  text-align: center; color: rgba(238,243,255,0.92); background: rgba(5,7,13,0.82);
+  border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; padding: 8px 14px 7px; }
+.phone-ico { display: inline-flex; color: var(--amber); transform: rotate(90deg); }
+.rotate-inner p { font-size: 12px; margin-top: 6px; letter-spacing: 0.02em; }
 
 .pause-screen { background: rgba(4, 6, 12, 0.7); backdrop-filter: blur(5px); z-index: 30; }
 .pause-btn {
