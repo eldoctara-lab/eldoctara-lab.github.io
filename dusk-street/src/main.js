@@ -913,6 +913,39 @@ const exhaustPuffs = [];
 }
 window.__exhaust = () => exhaustPuffs.map((p) => ({ y: +p.q.position.y.toFixed(2), z: +p.q.position.z.toFixed(2), o: +p.mat.opacity.toFixed(3) }));
 
+// ---------------- steam off the food cart ----------------
+// The cart on the east pavement has a canopy, a bulb and a griddle, and nothing came off it: a food cart
+// that is not steaming at night reads as a closed stall. Four slow warm wisps, wider and gentler than the
+// manhole steam, because this one is being cooked on rather than vented. Fixed spot, no rng draws.
+const cartPuffs = [];
+{
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g2 = c.getContext('2d');
+  const blobs = [[32, 52, 24, 0.5], [26, 36, 18, 0.42], [40, 22, 13, 0.26]];
+  for (const [bx, by, br, ba] of blobs) {
+    const rg = g2.createRadialGradient(bx, by, 0, bx, by, br);
+    rg.addColorStop(0, 'rgba(255,255,255,' + ba + ')');
+    rg.addColorStop(0.45, 'rgba(255,255,255,' + (ba * 0.38).toFixed(3) + ')');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = rg;
+    g2.fillRect(0, 0, 64, 64);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const CX = world.cart.x - 0.42, CY = 1.34, CZ = world.cart.z + 0.15;
+  for (let i = 0; i < 4; i++) {
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xffd7a4, transparent: true, opacity: 0,
+      depthWrite: false, toneMapped: false });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    q.position.set(CX, CY, CZ);
+    scene.add(q);
+    cartPuffs.push({ q, mat, t: i * 0.92, life: 3.6, bx: CX, bz: CZ });
+  }
+}
+window.__cartSteam = () => ({ n: cartPuffs.length, show: cartPuffs.length ? cartPuffs[0].q.visible : false,
+  y: cartPuffs.map((p) => +p.q.position.y.toFixed(2)), o: cartPuffs.map((p) => +p.mat.opacity.toFixed(3)) });
+window.__cartSteamShow = (v) => { for (const p of cartPuffs) p.q.visible = !!v; return cartPuffs.length ? cartPuffs[0].q.visible : false; };
+
 // ---------------- a payphone on the west pavement ----------------
 // The wall between the deli and the barber was flat for ten metres at night: no door, no window, nothing
 // at eye height. A phone booth now stands against it at (-10.05, -8.0) with its light on, so there is one
@@ -1749,6 +1782,21 @@ function simulate(dt, c) {
     p.mat.opacity = Math.sin(Math.PI * u) * 0.42;
     p.q.quaternion.copy(camera.quaternion);
     p.q.rotateZ(p.t * 0.22 + i);
+  }
+  // the steam off the cart: slower and wider than the manhole, and warm, because the griddle is hot
+  for (let i = 0; i < cartPuffs.length; i++) {
+    const p = cartPuffs[i];
+    p.t += dt;
+    const u = (p.t % p.life) / p.life;
+    p.q.position.y = 1.34 + u * 1.35;
+    p.q.position.x = p.bx + Math.sin(p.t * 0.7 + i * 1.3) * 0.1 - u * 0.22;
+    p.q.position.z = p.bz + Math.cos(p.t * 0.5 + i) * 0.08;
+    const w = 1.25 - u * 0.55;
+    const h = 1.0 + u * 0.7;
+    p.q.scale.set(w, h, 1);
+    p.mat.opacity = Math.sin(Math.PI * u) * 0.55;
+    p.q.quaternion.copy(camera.quaternion);
+    p.q.rotateZ(p.t * 0.18 + i);
   }
   // the exhaust off the kerb car: three short wisps that climb a little and drift back off the bumper
   for (let i = 0; i < exhaustPuffs.length; i++) {
