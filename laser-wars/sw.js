@@ -1,5 +1,5 @@
 /* حرب الليزر — شغل أوفلاين بعد أول تحميل */
-const CACHE = "lw-v28";
+const CACHE = "lw-v29";
 const ASSETS = [
   "./", "index.html", "css/style.css?v=24", "manifest.json",
   "vendor/three.1.txt?v=24", "vendor/three.2.txt?v=24", "vendor/three.3.txt?v=24",
