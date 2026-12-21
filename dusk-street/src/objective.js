@@ -77,11 +77,11 @@ export function createObjective(scene, hudRoot, opts = {}) {
   const panel = document.createElement('div');
   panel.id = 'objective';
   panel.style.cssText = [
-    'position:absolute', 'left:12px', 'top:50px', 'padding:5px 6px', 'border-radius:9px',
+    'position:absolute', 'left:12px', 'top:60px', 'padding:5px 9px', 'border-radius:9px',
     'background:rgba(8,10,16,0.6)', 'border:1px solid rgba(255,214,120,0.4)',
     'color:#f4e7c8', 'font:600 12px/1.45 system-ui,sans-serif', 'letter-spacing:.02em',
     'text-shadow:0 1px 2px rgba(0,0,0,.8)', 'pointer-events:none', 'z-index:5',
-    'max-width:min(85vw,320px)', 'max-height:22vh', 'overflow:hidden', 'opacity:0',
+    'max-width:min(84vw,300px)', 'max-height:22vh', 'overflow:hidden', 'opacity:0',
     'direction:rtl', 'text-align:right',
     'display:flex', 'flex-direction:column', 'gap:2px',
   ].join(';');
@@ -108,8 +108,8 @@ export function createObjective(scene, hudRoot, opts = {}) {
     const d = distText === undefined ? (statsEl.dataset.dist || '') : distText;
     statsEl.dataset.dist = d;
     statsEl.innerHTML = (d ? d + '<span style="opacity:.45"> · </span>' : '')
-      + 'المكافأة <span id="payVal">' + ar(reward) + '</span> ج.م'
-      + '<span style="opacity:.45"> · </span><span id="balVal" style="color:#d8f5d0">رصيدك ' + ar(Math.round(shown)) + ' ج.م</span>';
+      + '<span id="payVal">' + ar(reward) + '</span> ج.م'
+      + '<span style="opacity:.45"> · </span><span id="balVal" style="color:#d8f5d0">رصيدك ' + ar(Math.round(shown)) + '</span>';
   };
   const setReward = (v) => { reward = v; paintStats(); };
   paintStats('');
@@ -332,7 +332,7 @@ export function createObjective(scene, hudRoot, opts = {}) {
         advance();
         return;
       }
-      paintStats(ar(Math.round(state.dist)) + ' متر');
+      paintStats(ar(Math.round(state.dist)) + ' م');
     },
     // test hooks: warp the marker to the player so a screenshot can show the pickup happening
     debug: () => ({

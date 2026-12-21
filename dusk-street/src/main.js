@@ -2385,9 +2385,9 @@ function setState(next) {
 }
 
 function startGame() {
-  if (checkOrientation()) return;
   resetSim();
   setState('playing');
+  checkOrientation();
 }
 
 function quitToMenu() {
@@ -2395,11 +2395,16 @@ function quitToMenu() {
   setState('menu');
 }
 
+let rotateHintTimer = 0;
 function checkOrientation() {
   const portrait = window.innerHeight > window.innerWidth;
   const need = isCoarse && portrait;
-  show(rotateEl, need);
-  if (need && state === 'playing') setState('paused');
+  // portrait is a hint, never a gate: the game keeps running and the line fades on its own
+  show(rotateEl, need && state === 'playing');
+  if (need && state === 'playing') {
+    clearTimeout(rotateHintTimer);
+    rotateHintTimer = setTimeout(() => show(rotateEl, false), 6500);
+  }
   return need;
 }
 
