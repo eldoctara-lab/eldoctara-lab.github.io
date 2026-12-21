@@ -1457,7 +1457,9 @@ export function buildWorld(scene, { mobile = false } = {}) {
     // disappears into the pavement
     const strip = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 0.06, 4.5),
-      new THREE.MeshStandardMaterial({ color: 0x2a241c, emissive: 0xfff0cf, emissiveIntensity: 1.5, roughness: 0.5 }),
+      // 1.5 blew out under the bloom pass: at 30 m the shelter strip was a white blob with no shape.
+      // 0.9 still lights the shelter but keeps its edges.
+      new THREE.MeshStandardMaterial({ color: 0x2a241c, emissive: 0xfff0cf, emissiveIntensity: 0.9, roughness: 0.5 }),
     );
     strip.position.set(stopX - 0.42, 2.3, stopZ);
     root.add(strip);
