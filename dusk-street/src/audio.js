@@ -135,6 +135,40 @@ export class Sound {
       musicBeatLfo.start();
       this.carMusic = { gain: musicGain, filter: musicFilter, osc: musicOsc, sub: musicSub, beat: musicBeat, step: 0, t: 0, scale: 1 };
 
+      // the queue at the lights: a car waiting at a red is not silent, it sits there with its engine
+      // turning over. Two detuned saws an octave apart through a lowpass, with a slow tremolo, so the
+      // whole street breathes at the crossing instead of going quiet every time the light goes red.
+      const idleFilter = ctx.createBiquadFilter();
+      idleFilter.type = 'lowpass';
+      idleFilter.frequency.value = 150;
+      idleFilter.Q.value = 0.9;
+      const idleGain = ctx.createGain();
+      idleGain.gain.value = 0;
+      const idleOsc = ctx.createOscillator();
+      idleOsc.type = 'sawtooth';
+      idleOsc.frequency.value = 48;
+      const idleOsc2 = ctx.createOscillator();
+      idleOsc2.type = 'sawtooth';
+      idleOsc2.frequency.value = 72.4;
+      const idleTrem = ctx.createGain();
+      idleTrem.gain.value = 0.7;
+      const idleLfo = ctx.createOscillator();
+      idleLfo.type = 'sine';
+      idleLfo.frequency.value = 0.7;
+      const idleLfoDepth = ctx.createGain();
+      idleLfoDepth.gain.value = 0.3;
+      idleOsc.connect(idleFilter);
+      idleOsc2.connect(idleFilter);
+      idleFilter.connect(idleTrem);
+      idleTrem.connect(idleGain);
+      idleGain.connect(master);
+      idleLfo.connect(idleLfoDepth);
+      idleLfoDepth.connect(idleTrem.gain);
+      idleOsc.start();
+      idleOsc2.start();
+      idleLfo.start();
+      this.trafficIdle = { gain: idleGain, filter: idleFilter, osc: idleOsc, osc2: idleOsc2, scale: 1 };
+
       // a radio inside the deli, coming out of the doorway: a tinny little tune on a bandpass, so it
       // sounds like a speaker behind a counter and not like a synth in the street. Six notes, no samples.
       const tuneOsc = ctx.createOscillator();
@@ -472,7 +506,7 @@ export class Sound {
     o.stop(t + decay + 0.05); o2.stop(t + decay + 0.05);
   }
 
-  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, nearCrossing = 0, nearVent = 0, shopKind = '', shopNear = 0, nearDeli = 0 }) {
+  update(dt, { mode, speed, throttle, brake, handbrake, walking, onGround, inside, nearCar = 0, nearPed = 0, nearScooter = 0, nearBusker = 0, nearCrossing = 0, nearVent = 0, shopKind = '', shopNear = 0, nearDeli = 0, nearStop = 0, signalRed = false }) {
     // the mix hook the probes read is defined in main.js after this module has already been constructed,
     // so wrap it on the first frame: the step count then shows up in __mix without touching that file
     if (!this.mixHooked && typeof window.__mix === 'function') {
@@ -517,6 +551,15 @@ export class Sound {
         st.t = 0;
         st.step = 0;
       }
+    }
+    if (this.trafficIdle) {
+      const ti = this.trafficIdle;
+      const ns = nearStop < 0 ? 0 : nearStop > 1 ? 1 : nearStop;
+      // only a red light builds a queue: on green the same cars are moving and their engines are the
+      // passing layer's job, not this one
+      const want = signalRed ? ns * 0.05 * ti.scale : 0;
+      ti.gain.gain.setTargetAtTime(want, now, 0.4);
+      ti.filter.frequency.setTargetAtTime(120 + ns * 60, now, 0.3);
     }
     if (this.carMusic) {
       const cm = this.carMusic;
