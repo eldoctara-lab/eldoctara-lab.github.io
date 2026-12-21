@@ -271,16 +271,19 @@ export function buildShop(opts) {
         : /wash/i.test(name || '')
           ? [0x4f8fa8, 0xe8f0f4, 0x2f5f7f]
           : [0xcfd8e0, 0xa8b4c0, 0xd8b0c0];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const gw = openW / 4.6;
       const col = palette[i % 3];
-      const iw = gw * (0.58 + (i % 3) * 0.14);
-      const ih = 0.34 + ((i * 2) % 3) * 0.09;
+      const iw = 0.1 + (i % 3) * 0.05;
+      const ih = 0.15 + ((i * 2) % 3) * 0.07;
       const item = new THREE.Mesh(
         new THREE.BoxGeometry(0.26, ih, iw),
-        new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: 0.05, emissive: col, emissiveIntensity: 0.28 }),
+        // no emissive at all: a shelf of flat self-lit panels reads as UI whatever colour it is.
+        // The shop's own room light (roomLight, below) is what lights these, so they shade like
+        // everything else on the shelf.
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.78, metalness: 0.04 }),
       );
-      item.position.set(faceX + side * 0.14, winShelfY + 0.22 + (ih - 0.34) / 2, pz - openW / 2 + gw * 0.85 + i * gw * 1.18);
+      item.position.set(faceX + side * 0.14, winShelfY + 0.19, pz - openW / 2 + gw * 0.7 + i * gw * 0.72);
       item.castShadow = true;
       group.add(item);
     }
