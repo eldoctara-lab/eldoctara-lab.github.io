@@ -313,3 +313,11 @@ Now: muted `[0x2f7fa8, 0xa04a86, 0x5f9a58]`, emissive down to 0.28, each item it
 Added `window.__ray(x, y)` to main.js while chasing this: it raycasts from an NDC point and returns the first hits with name, parent chain, material colour and emissive, geometry size and world point. It settled in one call what four renders of elimination could not, and it stays for the next time a mystery object has to be named.
 
 Then the emissive came off. A shelf of flat self-lit panels reads as UI whatever colour it is, so the display items now use plain `MeshStandardMaterial` with no emissive at all and are lit by the shop's own `roomLight`. That alone still read as four rectangles, so they are six small items now - 0.10-0.20 m wide, 0.15-0.29 m tall - instead of four panels filling the shelf. Checked against an empty window: empty reads dead, six small muted items on a lit shelf read as goods.
+
+## Stepping out of the car no longer puts the lens inside the bodywork
+Recorded the 30-second slice and the exit was the worst frame in it: from 20 s to 22 s the screen was solid red, then a close-up of the player's own hair. The boom is 4.35 m and it was being aimed straight back from the door, which put it on the far side of the car; the rig's wall test never saw the car, because the car is not a wall.
+
+Three attempts, two of them wrong, are worth recording. Blending the exit like the entry made it worse (the lens travelled across the bodywork). Lifting the boom over the car gave a two-second bird's-eye of the player's head. What works is to stop asking the rig to solve it: `exitCar` now places the camera itself, 4.1 m out along the door's outward normal at 2.55 m, looks at the player's chest, and sets `initialised = true` so the next update keeps it there instead of easing toward it. Frames at 16.2, 16.6, 17.0, 17.5, 18.0, 19.0, 20.0, 21.0 are now a clean shot of the player standing beside the car with the shopfront behind him.
+
+## The white blob on the west kerb was the bus shelter's lit strip
+A hard white patch with no shape at 30 m, most visible around 4-5 s. Raycast from the frame point named it in one call: the shelter's strip light, `emissiveIntensity: 1.5` on a warm white, which the bloom pass turned into a blob. Down to 0.9: pixels above the clip point in that frame went from 7 to 1, and the shelter still reads as lit.
