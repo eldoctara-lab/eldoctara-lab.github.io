@@ -1928,6 +1928,8 @@ function simulate(dt, c) {
     shopKind,
     shopNear,
     nearDeli: deliProx,
+    nearStop: crossProx,
+    signalRed: world.signal() === 'red',
   });
   updateHud(dt);
 }
@@ -2743,12 +2745,16 @@ window.__mix = () => (sound.ready ? {
   wash: +(sound.shop ? sound.shop.wash.gain.value : 0).toFixed(3),
   carMusic: +(sound.carMusic ? sound.carMusic.gain.gain.value : 0).toFixed(3),
   shopTune: +(sound.shopTune ? sound.shopTune.gain.gain.value : 0).toFixed(3),
+  trafficIdle: +(sound.trafficIdle ? sound.trafficIdle.gain.gain.value : 0).toFixed(3),
   engine: +sound.engine.gain.gain.value.toFixed(3),
   wind: +sound.wind.gain.gain.value.toFixed(3),
 } : false);
 window.__carMusic = () => (sound.carMusic ? { level: +sound.carMusic.gain.gain.value.toFixed(3),
   step: sound.carMusic.step, scale: sound.carMusic.scale } : false);
 window.__carMusicShow = (v) => { if (!sound.carMusic) return false; sound.carMusic.scale = v ? 1 : 0; return sound.carMusic.scale; };
+window.__trafficIdle = () => (sound.trafficIdle ? { level: +sound.trafficIdle.gain.gain.value.toFixed(4),
+  scale: sound.trafficIdle.scale } : false);
+window.__trafficIdleShow = (v) => { if (!sound.trafficIdle) return false; sound.trafficIdle.scale = v ? 1 : 0; return sound.trafficIdle.scale; };
 window.__shopTuneShow = (v) => { if (!sound.shopTune) return false; sound.shopTune.mute = !v; return !sound.shopTune.mute; };
 window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
   if (!sound.ready) return resolve(false);
@@ -2756,6 +2762,8 @@ window.__audioProbe = (what = 'still', ms = 900) => new Promise((resolve) => {
     idle: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0 },
     scooter: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 1 },
     crossing: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0, nearCrossing: 1 },
+    queue: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0, nearCrossing: 1, nearStop: 1, signalRed: true },
+    queueGreen: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0, nearCrossing: 1, nearStop: 1, signalRed: false },
     busker: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0, nearPed: 0, nearScooter: 0, nearBusker: 1 },
     still: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6 },
     vent: { mode: 'foot', speed: 0, throttle: 0, brake: 0, handbrake: false, walking: false, onGround: true, inside: false, nearCar: 0.9, nearPed: 0.6, nearVent: 1 },
