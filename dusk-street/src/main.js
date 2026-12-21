@@ -2948,6 +2948,7 @@ window.__player = player;
 window.__rig = cameraRig;
 window.__pedsObj = peds;
 window.__carObj = car;
+window.__barber = () => world.barber();
 window.__shops = () => world.shops.map((s) => ({ name: s.name, side: s.side, zc: +s.zc.toFixed(1), door: s.door, counter: s.counter, inside: s.inside, chair: s.chair || null }));
 window.__keepers = () => world.shops.map((s) => (s.keeperBody ? +s.keeperBody.rotation.y.toFixed(2) : null));
 window.__pinfo = () => {
